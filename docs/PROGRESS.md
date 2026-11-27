@@ -103,6 +103,11 @@
 - Gate tích hợp đã qua lint (4 cảnh báo có sẵn), typecheck, build, production guard, Vitest (933/933 test, 204 suite) và 7 ca Chromium desktop về hai client, kho/xưởng và kết nối lại, kể cả remote join. Hai ca đã qua khi chạy lại riêng sau lỗi WebGL và bước chờ link tunnel. PostgreSQL nhúng chạy đủ 29 migration, với 15/15 script cài mới và 16/16 script nâng cấp.
 - Còn chờ iPhone Safari/PWA thật qua Quick Tunnel (Wi-Fi ↔ 5G và khóa màn hình/mở lại) và kiểm tra migration cùng giao dịch đồng thời trên Supabase Cloud.
 
+## M3g — Câu cá chuyên sâu
+
+- Phase A có 5 cơ chế trong sandbox DEV, hồ sơ cá, độ bền, bộ sinh lượt theo trọng số, lượt nhiều chặng và bộ kiểm tra replay phía server cô lập. [Bàn giao và số liệu mô phỏng](handovers/M3G_FISHING_PHASE_A.md).
+- Phase B chờ Inventory Authority Hotfix, M3d và M3e trên origin/main. Phiên production, dữ liệu bền vững, thưởng, journal và nghiệm thu iPhone Safari thuộc Phase B.
+
 ## CANONICAL RC2 INTEGRATION (`integration/olw-canonical-rc2` → `main`)
 
 - **Hợp nhất thống nhất Canonical RC2 (`M0 Phase 1` + `M1 Billiards V4.1` + `M3a–M3c.2` + Multiplayer Maintenance):**

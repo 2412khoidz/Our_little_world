@@ -1,0 +1,50 @@
+import {
+  beginTidefallCast, createTidefallFishingIdle, isPointerInTidefallZone, tickTidefallFishing,
+  tidefallHookStrike, tidefallMinigameTap, type TidefallFishingState,
+} from '../../donor/tidefall-phaser/tidefallFishingFsm';
+import { FISH_BEHAVIORS, RODS } from './catalog';
+import { clamp, FISHING_DT, type FishingEncounter } from './encounter';
+
+export interface PrecisionState {
+  readonly bar: TidefallFishingState;
+  readonly cooldown: number;
+  readonly result: 'hit' | 'miss' | 'perfect' | null;
+}
+
+export function castMeter(ticks: number): number {
+  return 1 - Math.abs(((ticks * .0205) % 2) - 1);
+}
+
+export function createPrecision(encounter: FishingEncounter, accuracy: number): PrecisionState {
+  const fish = encounter.fish;
+  const profile = FISH_BEHAVIORS[fish.behavior];
+  const rod = RODS[encounter.equipment.rod];
+  const personality = fish.behavior === 'legendary' ? 'LEGENDARY' : profile.burst > .52 ? 'AGGRESSIVE' : profile.speed < .15 ? 'TIMID' : 'NORMAL';
+  const bar = beginTidefallCast(createTidefallFishingIdle(), {
+    waitMs: encounter.waitTicks * FISHING_DT * 1000,
+    targetWidth: clamp(.145 + .34 * encounter.safeWidth + .11 * rod.control + .048 * accuracy, .17, .52),
+    pointerSpeed: 1.68 + 1.55 * profile.hook + .82 * fish.pace,
+    personality,
+    targetDriftAmp: .06 + .17 * profile.turn,
+    targetDriftFreq: 1.6 + 2 * profile.frequency,
+    speedSurgeAmp: .1 + .44 * profile.burst,
+    hitGain: .26 + .08 * accuracy,
+    missPenalty: .25 + .12 * profile.hook,
+  });
+  return { bar: tidefallHookStrike({ ...bar, phase: 'bite' }), cooldown: 0, result: null };
+}
+
+export function stepPrecision(old: PrecisionState, pressed: boolean): PrecisionState {
+  let { bar, cooldown, result } = old;
+  if (pressed && cooldown <= 0) {
+    const aligned = isPointerInTidefallZone(bar);
+    const perfect = aligned && Math.abs(bar.pointerNorm - bar.targetCenter) <= bar.targetWidth * .15;
+    if (perfect) bar = { ...bar, hitGain: bar.hitGain + .075 };
+    bar = tidefallMinigameTap(bar);
+    if (perfect) bar = { ...bar, hitGain: old.bar.hitGain };
+    result = perfect ? 'perfect' : aligned ? 'hit' : 'miss';
+    cooldown = 25;
+  }
+  if (cooldown <= 0) result = null;
+  return { bar: tickTidefallFishing(bar, FISHING_DT), cooldown: Math.max(0, cooldown - 1), result };
+}

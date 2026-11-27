@@ -1,0 +1,139 @@
+import { createRng, deriveSeed } from '../../rng';
+import {
+  BAITS, FISH_BEHAVIORS, FISHING_LOCATIONS, HOOKS, LINES, PROGRESSION_FISH, RODS,
+  type FishingLoadout, type FishingLocation, type FishingMode, type ProgressionFish,
+} from './catalog';
+import { chooseFishingStages } from './profiles';
+
+export const FISHING_HZ = 60;
+export const FISHING_DT = 1 / FISHING_HZ;
+export const MAX_FISHING_TICKS = FISHING_HZ * 75;
+export const FISHING_SIM_VERSION = 2;
+
+export interface FishingEnvironment {
+  readonly weather: 'clear' | 'rain';
+  readonly light: 'day' | 'dusk' | 'night';
+  readonly season: 'spring' | 'summer' | 'autumn' | 'winter';
+}
+
+/** Authenticated location, equipment and randomness resolved by the caller on the server. */
+export interface FishingCastContext {
+  readonly sessionId: string;
+  readonly worldId: string;
+  readonly anglerId: string;
+  readonly seed: number;
+  readonly location: FishingLocation;
+  readonly environment: FishingEnvironment;
+  readonly equipment: FishingLoadout;
+}
+
+export interface FishingEncounter extends Readonly<FishingCastContext> {
+  readonly version: typeof FISHING_SIM_VERSION;
+  readonly depth: number;
+  readonly mode: FishingMode;
+  readonly stages: readonly [FishingMode, ...FishingMode[]];
+  readonly fish: ProgressionFish;
+  readonly sizeCm: number;
+  readonly weightGrams: number;
+  readonly strength: number;
+  readonly initialStamina: number;
+  readonly fightVariant: number;
+  readonly hookFit: number;
+  readonly safeWidth: number;
+  readonly waitTicks: number;
+  readonly biteTicks: number;
+  readonly nibbles: readonly number[];
+}
+
+export function clamp(value: number, min = 0, max = 1): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+const RARITY_WIDTH = { common: .70, uncommon: .55, rare: .40, epic: .26, legendary: .14 };
+const RARITY_WEIGHT = { common: 65, uncommon: 28, rare: 9, epic: 3.1, legendary: .25 };
+
+export function effectiveSafeWidth(rarity: ProgressionFish['rarity'], strength: number, power: number): number {
+  const adjustedWidth = clamp(RARITY_WIDTH[rarity] - .08 * strength, .08, .70);
+  const compensation = clamp((power - .12) / (1.40 + .58 * strength), 0, .48);
+  return adjustedWidth + (.82 - adjustedWidth) * compensation * (rarity === 'legendary' ? .59 : 1);
+}
+
+/** The normal cast boundary accepts location and casting depth only. */
+export function parseFishingCastIntent(raw: unknown, context: FishingCastContext): number {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new RangeError('Invalid fishing cast');
+  const keys = Object.keys(raw);
+  if (keys.length !== 2 || !keys.includes('location') || !keys.includes('depth')) throw new RangeError('Invalid fishing cast fields');
+  const { location, depth } = raw as { location: unknown; depth: unknown };
+  const range = RODS[context.equipment.rod]?.range;
+  if (!Object.hasOwn(FISHING_LOCATIONS, context.location) || location !== context.location || typeof depth !== 'number'
+      || !Number.isFinite(depth) || !range || depth < 0 || depth > range) throw new RangeError('Invalid fishing location or depth');
+  return depth;
+}
+
+export function generateFishingEncounter(context: FishingCastContext, rawIntent: unknown): FishingEncounter {
+  const depth = parseFishingCastIntent(rawIntent, context);
+  const { equipment, location, environment, seed } = context;
+  const rod = RODS[equipment.rod];
+  const bait = BAITS[equipment.bait];
+  if (!bait) throw new RangeError('Invalid bait');
+  const pool = PROGRESSION_FISH.filter((fish) => fish.habitat.includes(location)
+    && getCompatibleModes(fish, location).length > 0);
+  const fish = createRng(deriveSeed(seed, 'species', location)).weighted(pool.map((candidate) => {
+    const depthFit = clamp(1 - 2.6 * Math.abs(depth - candidate.depth), candidate.rarity === 'common' ? .43 : .15);
+    const reachable = candidate.depth <= rod.range + .1;
+    const flavor = bait.flavor === candidate.flavor ? 1.65 : 1;
+    const preference = Object.values(environment).includes(candidate.preference ?? 'none') ? 1.28 : 1;
+    const luck = candidate.rarity !== 'common' ? 1 + rod.luck : 1;
+    return { value: candidate, weight: reachable ? RARITY_WEIGHT[candidate.rarity] * depthFit ** 2 * flavor * preference * luck : 0 };
+  }));
+  return buildFishingEncounter(context, depth, fish, chooseFishingStages(fish, location, environment, seed));
+}
+
+export function getCompatibleModes(fish: ProgressionFish, location: FishingLocation): readonly FishingMode[] {
+  const modes: readonly FishingMode[] = FISHING_LOCATIONS[location].modes;
+  return fish.modes.filter((mode) => modes.includes(mode));
+}
+
+/** Builds the immutable simulation input from a trusted plan. No transport calls this directly. */
+export function buildFishingEncounter(
+  context: FishingCastContext, depth: number, fish: ProgressionFish, stages: readonly [FishingMode, ...FishingMode[]],
+): FishingEncounter {
+  const { equipment, location, environment, seed } = context;
+  const rod = RODS[equipment.rod];
+  const line = LINES[equipment.line];
+  const bait = BAITS[equipment.bait];
+  const hook = HOOKS[equipment.hook];
+  const mode = stages[0];
+  if (!context.sessionId || !context.worldId || !context.anglerId || !equipment.rodInstanceId ||
+      !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
+      !rod || !line || !bait || !hook || rod.power < line.minimumPower ||
+      !getCompatibleModes(fish, location).includes(mode) ||
+      !['clear', 'rain'].includes(environment.weather) || !['day', 'dusk', 'night'].includes(environment.light) ||
+      !['spring', 'summer', 'autumn', 'winter'].includes(environment.season) ||
+      !Number.isFinite(depth) || depth < 0 || depth > rod.range ||
+      !Number.isFinite(equipment.durability) || equipment.durability <= 0 || equipment.durability > rod.maximum) {
+    throw new RangeError('Invalid fishing encounter or loadout');
+  }
+
+  const size = createRng(deriveSeed(seed, 'size', fish.sku));
+  const sizeT = size.next();
+  const sizeCm = Math.round(fish.sizeCm[0] + (fish.sizeCm[1] - fish.sizeCm[0]) * sizeT);
+  const weightGrams = Math.round(sizeCm ** 3 * (.008 + .009 * size.next()));
+  const strength = clamp(fish.strength * (.77 + .36 * sizeT), .05, 1.2);
+  const hookFit = clamp(1 - Math.abs(hook.sizeCm - sizeCm) / Math.max(24, sizeCm + hook.sizeCm), .25);
+  const behavior = FISH_BEHAVIORS[fish.behavior];
+  const fight = createRng(deriveSeed(seed, 'fight-variant', fish.sku, location));
+  const timing = createRng(deriveSeed(seed, 'bite', location, mode));
+  const waitTicks = Math.round(timing.int(108, 230) * bait.speed);
+  const biteTicks = Math.round((mode === 'relaxed' ? 2.35 : 1.72) * FISHING_HZ
+    + 21 * rod.sensitivity + 12 * hookFit - 37 * behavior.hook);
+  return {
+    ...context, depth, mode, stages: [...stages],
+    equipment: { ...equipment }, environment: { ...environment }, version: FISHING_SIM_VERSION,
+    fish, sizeCm, weightGrams, strength, initialStamina: .84 + .16 * fight.next(), fightVariant: fight.int(0, 3), hookFit,
+    safeWidth: effectiveSafeWidth(fish.rarity, strength, rod.power), waitTicks, biteTicks,
+    nibbles: fish.behavior === 'trickster'
+      ? [Math.round(waitTicks * .32), Math.round(waitTicks * .75)]
+      : [Math.round(waitTicks * .56)],
+  };
+}
