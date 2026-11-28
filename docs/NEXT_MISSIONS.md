@@ -1,6 +1,6 @@
 # Next Development Missions (`docs/NEXT_MISSIONS.md`)
 
-**M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào nhánh tích hợp chuẩn bị đưa lên main. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
+**M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
 
 *Cập nhật: 27/11/2026 | Canonical Baseline: `main` (`v0.2.5+`) | Đã phê duyệt & hợp nhất kiểm kê tài nguyên **`M3a`** ([ASSET_LIBRARY_INVENTORY.md](art/ASSET_LIBRARY_INVENTORY.md), [ASSET_REUSE_BACKLOG.md](art/ASSET_REUSE_BACKLOG.md), [asset-library-inventory.json](art/asset-library-inventory.json))*
 *Mọi mission dưới đây bắt buộc khởi tạo worktree riêng bằng `npm run worktree:new -- --name <slug>` từ `origin/main` và tuân thủ [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md).*
