@@ -1,5 +1,7 @@
 # Our Little World — Master Roadmap V3 (Reconciled Source of Truth)
 
+**M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào nhánh tích hợp chuẩn bị đưa lên main. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
+
 *Cập nhật: 27/11/2026 | Canonical Branch: `main` (`e5de4ac`) | Release Tag: `v0.2.5` + Accepted Hotfixes (`5de7317`)*
 *Kiến trúc vận hành hiện tại: **Windows-hosted Dev LAN + Cloudflare Quick Tunnel** (`npm run host:couple`, chi phí bổ sung `0₫`). Tài liệu này là lộ trình tổng thể chuẩn duy nhất; lịch sử V0.1/V0.2 cũ được giữ tham chiếu tại [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md) và [V02_ROADMAP.md](V02_ROADMAP.md).*
 

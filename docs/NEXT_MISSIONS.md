@@ -1,5 +1,7 @@
 # Next Development Missions (`docs/NEXT_MISSIONS.md`)
 
+**M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào nhánh tích hợp chuẩn bị đưa lên main. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
+
 *Cập nhật: 27/11/2026 | Canonical Baseline: `main` (`v0.2.5+`) | Đã phê duyệt & hợp nhất kiểm kê tài nguyên **`M3a`** ([ASSET_LIBRARY_INVENTORY.md](art/ASSET_LIBRARY_INVENTORY.md), [ASSET_REUSE_BACKLOG.md](art/ASSET_REUSE_BACKLOG.md), [asset-library-inventory.json](art/asset-library-inventory.json))*
 *Mọi mission dưới đây bắt buộc khởi tạo worktree riêng bằng `npm run worktree:new -- --name <slug>` từ `origin/main` và tuân thủ [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md).*
 
@@ -93,7 +95,7 @@
 ## Sau RC3 — Deep Fishing và Deep Farming
 
 - **M3g Deep Fishing:** Tiếp tục Phase A trong worktree hiện tại. Phase B nối artwork câu đã duyệt và nguồn ô, ID cá thể và độ bền trong kho vật lý Dev LAN.
-- **FARM.0 — Simulation Foundation:** Tích lũy tăng trưởng, thời gian và môi trường, quyền quyết định của máy chủ, đồng nhất backend, hiệu năng và mô phỏng xác định.
+- **FARM.0 — Simulation Foundation:** Xác thực tầm tương tác nông trại phía máy chủ; Tích lũy tăng trưởng, thời gian và môi trường, quyền quyết định của máy chủ, đồng nhất backend, hiệu năng và mô phỏng xác định.
 - **FARM.1 — Soil & Farming Ecology:** Dinh dưỡng đất, ủ phân, luân canh và trồng xen hỗ trợ.
 - **FARM.2 — Crop Progression:** Chuyên hóa phân bón, phẩm cấp, nâng cấp dụng cụ/kỹ năng và cơ chế cây trồng nâng cao.
 - **FARM.3 — Genetics & Breeding:** Gene hoa, lai qua nhiều thế hệ, giống cây và metadata genotype lưu bền.
@@ -176,3 +178,7 @@ FARM.0–FARM.5 là kế hoạch. Xem [nghiên cứu R1/R1.1](research/farming/0
 - **Focused Acceptance:** `worldReconstructionGraph.test.ts` pass 100% reachability & collision không tường tàng hình, mèo & 2 người chơi xuyên suốt mọi khu mới.
 - **Donor sẵn có:** `Tuxemon`, `Hollowmere`, `Cabacos`, `FarmRanchLife_v1.0.zip`, `food-bluecarrot16`, `yoshinos`.
 - **Agent / Model đề xuất:** **Pro**.
+
+## MAINT.1 — Dọn worktree sau tích hợp
+
+Sau khi xác nhận `ed9801d` đã nằm trong main, đưa `C:/Users/admin/Downloads/OLW-feat-mobile-touch-controls` vào đợt MAINT.1. Kiểm kê và bảo toàn các save riêng, tài nguyên private và thay đổi duy nhất trước khi dọn worktree.
