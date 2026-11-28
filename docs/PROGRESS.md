@@ -2,6 +2,10 @@
 
 *Cập nhật lần cuối: 28/11/2026*
 
+## M0.2 — Đang thực hiện
+
+- Joystick xóa input khi đổi bản đồ/bố cục và bỏ ngưỡng chết thứ hai; kiểm tra tự động tập trung đạt trên Chromium giả lập. HUD editor, farming cảm ứng trực tiếp và save QA riêng chưa hoàn thành; chưa nghiệm thu trên iPhone thật.
+
 ## RC3.2 — Nghiệm thu giao diện và chồng đồ
 
 - Lưới trao đổi dùng khung kho vật lý. Cửa hàng và bảng xưởng có vùng cuộn tách, thanh điều hướng ẩn khi mở modal. Nhãn món đang cầm neo trên thanh nhanh mobile.

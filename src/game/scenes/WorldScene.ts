@@ -2877,7 +2877,9 @@ export class WorldScene extends Phaser.Scene {
     const speed = 78 * (running ? 1.45 : 1) * (this.tilePx() >= 64 ? 2.5 : 1);
     const manualMag = Math.hypot(vx, vy);
 
-    if (manualMag > 0.15) {
+    // The joystick controller already applies its radial deadzone. Applying a
+    // second threshold here discards the lowest part of its analog range.
+    if (manualMag > 0.0001) {
       this.pendingTapAction = null;
       this.coupleApproachTarget = null;
       this.clearTemporaryStaticPosture();

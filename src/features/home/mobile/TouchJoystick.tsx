@@ -64,6 +64,10 @@ export function TouchJoystick({
     }
   }, [visible, disabled, resetAll]);
 
+  useEffect(() => {
+    resetAll();
+  }, [mode, layoutMode, resetAll]);
+
   // Guaranteed cleanup on blur, tab hide, orientation change, and unmount so the character never gets stuck walking.
   useEffect(() => {
     const onVisibility = () => {
@@ -164,8 +168,8 @@ export function TouchJoystick({
         e.stopPropagation();
         commitState(joystickPointerRelease(stateRef.current, e.pointerId));
       }}
-      onLostPointerCapture={() => {
-        resetAll();
+      onLostPointerCapture={(e) => {
+        if (stateRef.current.activePointerId === e.pointerId) resetAll();
       }}
     >
       {isFloating ? (

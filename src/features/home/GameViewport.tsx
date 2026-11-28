@@ -256,6 +256,7 @@ export function GameViewport({
       )}
 
       <TouchJoystick
+        key={currentMapId}
         visible={showJoystick}
         disabled={decorateActive || isModalOpen || petCareActive}
         mode={joystickMode}

@@ -272,6 +272,10 @@ test.describe('M0 — Mobile-first Game HUD, Touch Controls & Global Fullscreen'
     await expect(page.getByTestId('hotbar-slot-1')).toHaveAttribute('aria-pressed', 'true');
     await expect(joy).toHaveAttribute('data-joy-active', '1');
 
+    // Losing capture for another finger must not release the movement thumb.
+    await joy.dispatchEvent('lostpointercapture', { pointerId: 202, pointerType: 'touch' });
+    await expect(joy).toHaveAttribute('data-joy-active', '1');
+
     // Pointercancel resets joystick to zero immediately (never stuck walking)
     await joy.dispatchEvent('pointercancel', {
       pointerId: 101,
