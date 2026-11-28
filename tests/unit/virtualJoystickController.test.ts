@@ -56,6 +56,18 @@ describe('virtualJoystickController — multi-touch isolation, deadzone & zero-s
     expect(s5.vy).toBe(0);
   });
 
+  it('follows overshoot only in floating mode and stays inside its bounds', () => {
+    const active = joystickPointerDown(createJoystickState(), 7, 50, 50, 50, 50, cfg);
+    const fixed = joystickPointerMove(active, 7, 190, 50, cfg);
+    expect(fixed.originX).toBe(50);
+    const floating = { ...cfg, followBounds: { left: 10, top: 10, right: 53, bottom: 100 } };
+    expect(joystickPointerMove(active, 7, 60, 50, floating).originX).toBe(50);
+    const followed = joystickPointerMove(active, 7, 190, 50, floating);
+    expect(followed.originX).toBe(53);
+    expect(followed.vx).toBe(1);
+    expect(joystickPointerMove(followed, 8, 50, 80, floating)).toBe(followed);
+  });
+
   it('resets unconditionally on cancel/blur/visibility/modal', () => {
     const s1 = joystickPointerDown(createJoystickState(), 7, 100, 100, 100, 60, cfg);
     expect(s1.vy).toBeCloseTo(-1, 4);

@@ -3,10 +3,10 @@ import { gameEventBus } from '../../../game/eventBus';
 import {
   createJoystickState,
   DEFAULT_JOYSTICK_CONFIG,
+  type JoystickConfig,
   joystickCancelAll,
   joystickPointerDown,
   joystickPointerMove,
-  joystickPointerRelease,
   type JoystickControllerState,
 } from '../../../shared/input/virtualJoystickController';
 import type { HudLayoutMode, JoystickMode } from '../../../shared/viewport/viewportPolicy';
@@ -15,6 +15,7 @@ interface TouchJoystickProps {
   visible: boolean;
   disabled: boolean;
   mode: JoystickMode;
+  deadzone?: number;
   layoutMode: HudLayoutMode;
 }
 
@@ -22,15 +23,13 @@ export function TouchJoystick({
   visible,
   disabled,
   mode,
+  deadzone = DEFAULT_JOYSTICK_CONFIG.deadzoneRatio,
   layoutMode,
 }: TouchJoystickProps) {
   const [joyState, setJoyState] = useState<JoystickControllerState>(() => createJoystickState());
-  const [floatingLocalPos, setFloatingLocalPos] = useState<{ left: number; top: number }>({
-    left: 44,
-    top: 44,
-  });
+  const [floatingRect, setFloatingRect] = useState<DOMRect | null>(null);
+  const gesture = useRef<{ config: JoystickConfig; offsetX: number; offsetY: number } | null>(null);
   const stateRef = useRef<JoystickControllerState>(joyState);
-  const zoneRef = useRef<HTMLDivElement | null>(null);
   const lastEmittedRef = useRef<{ vx: number; vy: number }>({ vx: 0, vy: 0 });
 
   const emitIfChanged = useCallback((next: JoystickControllerState) => {
@@ -52,6 +51,7 @@ export function TouchJoystick({
   );
 
   const resetAll = useCallback(() => {
+    gesture.current = null;
     const next = joystickCancelAll(stateRef.current);
     if (next !== stateRef.current || lastEmittedRef.current.vx !== 0 || lastEmittedRef.current.vy !== 0) {
       commitState(next);
@@ -64,6 +64,10 @@ export function TouchJoystick({
     }
   }, [visible, disabled, resetAll]);
 
+  useEffect(() => {
+    resetAll();
+  }, [mode, deadzone, layoutMode, resetAll]);
+
   // Guaranteed cleanup on blur, tab hide, orientation change, and unmount so the character never gets stuck walking.
   useEffect(() => {
     const onVisibility = () => {
@@ -74,12 +78,14 @@ export function TouchJoystick({
     window.addEventListener('blur', onResetEvent);
     window.addEventListener('pagehide', onResetEvent);
     window.addEventListener('orientationchange', onResetEvent);
+    window.addEventListener('resize', onResetEvent);
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       window.removeEventListener('blur', onResetEvent);
       window.removeEventListener('pagehide', onResetEvent);
       window.removeEventListener('orientationchange', onResetEvent);
+      window.removeEventListener('resize', onResetEvent);
       document.removeEventListener('visibilitychange', onVisibility);
       resetAll();
     };
@@ -88,18 +94,17 @@ export function TouchJoystick({
   if (!visible || disabled) return null;
 
   const isFloating = mode === 'floating' && layoutMode !== 'desktop';
-  const maxRadiusPx = layoutMode === 'mobile-landscape' ? 32 : 34;
-  const config = {
-    maxRadiusPx,
-    deadzoneRatio: DEFAULT_JOYSTICK_CONFIG.deadzoneRatio,
-  };
+  const floatingLocalPos = floatingRect ? {
+    left: joyState.originX - floatingRect.left,
+    top: joyState.originY - floatingRect.top,
+  } : undefined;
 
   return (
     <div
-      ref={zoneRef}
       className={`olw-touch-joystick ${isFloating ? 'olw-touch-joystick--floating' : 'olw-touch-joystick--fixed'} ${joyState.active ? 'is-active' : ''}`}
       data-testid="touch-joystick"
       data-joy-mode={mode}
+      data-joy-deadzone={deadzone}
       data-joy-active={joyState.active ? '1' : '0'}
       data-joy-vx={String(Math.round(joyState.vx * 100) / 100)}
       data-joy-vy={String(Math.round(joyState.vy * 100) / 100)}
@@ -108,16 +113,22 @@ export function TouchJoystick({
       onPointerDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (stateRef.current.activePointerId !== null) return;
+        if (e.button !== 0 || stateRef.current.activePointerId !== null) return;
         const rect = e.currentTarget.getBoundingClientRect();
-        const originX = isFloating ? e.clientX : rect.left + rect.width / 2;
-        const originY = isFloating ? e.clientY : rect.top + rect.height / 2;
-        if (isFloating) {
-          setFloatingLocalPos({
-            left: e.clientX - rect.left,
-            top: e.clientY - rect.top,
-          });
-        }
+        const ring = e.currentTarget.querySelector('.olw-touch-joystick__ring')?.getBoundingClientRect();
+        const radius = Math.min(rect.width, rect.height, ring?.width ?? rect.width) / 2;
+        const safeArea = document.querySelector('.olw-custom-hud-frame')?.getBoundingClientRect() ?? rect;
+        const bounds = {
+          left: safeArea.left + radius, top: safeArea.top + radius,
+          right: safeArea.right - radius, bottom: safeArea.bottom - radius,
+        };
+        const config = { maxRadiusPx: radius * 0.82, deadzoneRatio: deadzone, followBounds: isFloating ? bounds : undefined };
+        const originX = isFloating ? Math.min(Math.max(e.clientX, bounds.left), bounds.right) : rect.left + rect.width / 2;
+        const originY = isFloating ? Math.min(Math.max(e.clientY, bounds.top), bounds.bottom) : rect.top + rect.height / 2;
+        const offsetX = isFloating ? originX - e.clientX : 0;
+        const offsetY = isFloating ? originY - e.clientY : 0;
+        gesture.current = { config, offsetX, offsetY };
+        if (isFloating) setFloatingRect(rect);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -128,8 +139,8 @@ export function TouchJoystick({
           e.pointerId,
           originX,
           originY,
-          e.clientX,
-          e.clientY,
+          e.clientX + offsetX,
+          e.clientY + offsetY,
           config,
         );
         commitState(next);
@@ -138,12 +149,14 @@ export function TouchJoystick({
         if (stateRef.current.activePointerId !== e.pointerId) return;
         e.preventDefault();
         e.stopPropagation();
+        const active = gesture.current;
+        if (!active) return;
         const next = joystickPointerMove(
           stateRef.current,
           e.pointerId,
-          e.clientX,
-          e.clientY,
-          config,
+          e.clientX + active.offsetX,
+          e.clientY + active.offsetY,
+          active.config,
         );
         commitState(next);
       }}
@@ -157,25 +170,22 @@ export function TouchJoystick({
         } catch {
           // ignore
         }
-        commitState(joystickPointerRelease(stateRef.current, e.pointerId));
+        resetAll();
       }}
       onPointerCancel={(e) => {
         if (stateRef.current.activePointerId !== e.pointerId) return;
         e.stopPropagation();
-        commitState(joystickPointerRelease(stateRef.current, e.pointerId));
-      }}
-      onLostPointerCapture={() => {
         resetAll();
+      }}
+      onLostPointerCapture={(e) => {
+        if (stateRef.current.activePointerId === e.pointerId) resetAll();
       }}
     >
       {isFloating ? (
         joyState.active ? (
           <div
             className="olw-touch-joystick__ring olw-touch-joystick__ring--floating"
-            style={{
-              left: floatingLocalPos.left,
-              top: floatingLocalPos.top,
-            }}
+            style={floatingLocalPos}
           >
             <div
               className="olw-touch-joystick__knob"

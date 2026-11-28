@@ -73,6 +73,7 @@ interface MobileNavDrawerProps {
   onOpenDonorWorkshop?: () => void;
   onOpenOrderBoard?: () => void;
   onOpenPwaGuide: () => void;
+  onOpenHudEditor: () => void;
   onOpenSpikeLab?: () => void;
   onOpenDevConsole?: () => void;
   onOpenV03Prototypes?: () => void;
@@ -107,6 +108,7 @@ export function MobileNavDrawer({
   onOpenDonorWorkshop,
   onOpenOrderBoard,
   onOpenPwaGuide,
+  onOpenHudEditor,
   onOpenSpikeLab,
   onOpenDevConsole,
   onOpenV03Prototypes,
@@ -122,6 +124,9 @@ export function MobileNavDrawer({
     canLockOrientation,
     orientationPreference,
     joystickMode,
+    layoutMode,
+    mobileHud,
+    saveMobileHud,
     joystickEnabled,
     setOrientationPreference,
     setJoystickMode,
@@ -133,6 +138,14 @@ export function MobileNavDrawer({
   useEffect(() => gameAudio.subscribe(setAudioSettings), []);
 
   if (!open) return null;
+  const orientation = layoutMode === 'mobile-landscape' ? 'landscape' : 'portrait';
+  const custom = mobileHud[orientation];
+  const activeJoystickMode = custom?.mode ?? joystickMode;
+  const changeJoystickMode = (mode: typeof joystickMode) => {
+    setJoystickEnabled(true);
+    if (custom) saveMobileHud({ ...mobileHud, [orientation]: { ...custom, mode } });
+    else setJoystickMode(mode);
+  };
 
   const outdoorUnlocked = isOutdoorMapUnlocked();
   const showDevSection = import.meta.env.DEV && !isRemoteClient;
@@ -387,6 +400,9 @@ export function MobileNavDrawer({
           <section className="olw-m-drawer__section">
             <div className="olw-m-drawer__section-label">Điều khiển &amp; Màn hình</div>
 
+            <button className="btn btn--secondary" type="button" onClick={onOpenHudEditor}>
+              <Gamepad2 size={16} /> Tùy chỉnh điều khiển
+            </button>
             <div className="olw-m-drawer__control-row">
               <span>
                 <Gamepad2 size={14} /> Cần điều khiển
@@ -394,23 +410,17 @@ export function MobileNavDrawer({
               <div className="olw-m-segmented">
                 <button
                   type="button"
-                  className={joystickEnabled && joystickMode === 'fixed' ? 'is-active' : ''}
+                  className={joystickEnabled && activeJoystickMode === 'fixed' ? 'is-active' : ''}
                   data-testid="joystick-mode-fixed"
-                  onClick={() => {
-                    setJoystickEnabled(true);
-                    setJoystickMode('fixed');
-                  }}
+                  onClick={() => changeJoystickMode('fixed')}
                 >
                   Cố định
                 </button>
                 <button
                   type="button"
-                  className={joystickEnabled && joystickMode === 'floating' ? 'is-active' : ''}
+                  className={joystickEnabled && activeJoystickMode === 'floating' ? 'is-active' : ''}
                   data-testid="joystick-mode-floating"
-                  onClick={() => {
-                    setJoystickEnabled(true);
-                    setJoystickMode('floating');
-                  }}
+                  onClick={() => changeJoystickMode('floating')}
                 >
                   Tự do
                 </button>

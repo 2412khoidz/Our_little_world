@@ -1,3 +1,4 @@
+import { MobileHudControl } from '../../features/home/mobile/MobileHudControl';
 import { useRef, useState } from 'react';
 import { Backpack, ChevronDown, ChevronUp } from 'lucide-react';
 import type { HeldItemState, HotbarSlot } from '../../shared/interaction/interactionTypes';
@@ -104,7 +105,7 @@ export function GameHotbar({
     .join(' ');
 
   return (
-    <div
+    <MobileHudControl id="hotbar"><div
       className={trayClasses}
       role="toolbar"
       aria-label="Thanh vật phẩm nhanh"
@@ -258,7 +259,7 @@ export function GameHotbar({
         </button>
       )}
       {onOpenInventory ? (
-        <button
+        <MobileHudControl id="backpack"><button
           type="button"
           className="olw-hotbar-slot olw-hotbar-slot--inventory"
           data-testid="hotbar-open-inventory-btn"
@@ -308,7 +309,7 @@ export function GameHotbar({
               {inventoryItemCount}
             </span>
           ) : null}
-        </button>
+        </button></MobileHudControl>
       ) : null}
       {onToggleCompact && !mobileMode ? (
         <button
@@ -326,6 +327,6 @@ export function GameHotbar({
           {compact ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
         </button>
       ) : null}
-    </div>
+    </div></MobileHudControl>
   );
 }

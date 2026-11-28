@@ -166,7 +166,8 @@ import { FarmActionEffects, WorkshopMachineVisuals } from '../farming/RanchActio
 import { RanchFishingVisuals } from '../farming/RanchFishingVisuals';
 import { harvestDropAnimation, RANCH_ACTIONS_ATLAS, RANCH_FISHING_ATLAS } from '../../shared/art/ranchActionAtlas';
 import { confirmedDeepFarmEffects, confirmedPlotEffects, type PlotEffect } from '../../shared/farming/confirmedFarmVisualEffects';
-import { farmPlotTileForIndex } from '../../shared/farming/farmPlotIndex';
+import { resolveDirectCropPlotAction } from '../../shared/interaction/interactionResolver';
+import { farmPlotAnchorIdForIndex, farmPlotTileForIndex } from '../../shared/farming/farmPlotIndex';
 import { FARM_WORLD_INTERACTABLES } from '../../shared/world/farmPlotContract';
 import type { DeepFarmSnapshot } from '../../shared/farming/deepFarmState';
 
@@ -385,7 +386,22 @@ export class WorldScene extends Phaser.Scene {
   private farmPlotVisual: FarmPlotVisualController | null = null;
   private orchardVisual: OrchardVisualController | null = null;
   private livestockVisual: LivestockVisualController | null = null;
+  private farmTouchGraphics: Phaser.GameObjects.Graphics | null = null;
   private farmHoverGraphics: Phaser.GameObjects.Graphics | null = null;
+  private farmTouch: {
+    pointerId: number | null;
+    releasedAt?: number;
+    startX: number;
+    startY: number;
+    startedAt: number;
+    dragged: boolean;
+    tile: GridPoint | null;
+    visited: Set<number>;
+    queue: GridPoint[];
+  } | null = null;
+  private touchFarmApproach: (GridPoint & { expires: number }) | null = null;
+  private lastTouchFarmAt = -Infinity;
+  private touchFarmListeners: AbortController | null = null;
   private hoveredFarmPlotId: number | null = null;
   private hoveredFarmTile: GridPoint | null = null;
   private farmVisualRevision: { worldId: string; version: number; nowMs: number } | null = null;
@@ -406,6 +422,7 @@ export class WorldScene extends Phaser.Scene {
     this.decoratePreviewGraphics = this.add.graphics().setDepth(9050);
     this.tapMarker = this.add.graphics().setDepth(4);
     this.farmHoverGraphics = this.add.graphics().setDepth(4.2);
+    this.farmTouchGraphics = this.add.graphics().setDepth(4.3);
 
     this.input.once('pointerdown', () => {
       void gameAudio.unlock();
@@ -726,6 +743,7 @@ export class WorldScene extends Phaser.Scene {
     this.clearLocalPosture(true);
     this.prePosturePos = null;
     this.pendingTapAction = null;
+    this.cancelFarmTouch();
     this.pathQueue = [];
     this.hoveredFarmPlotId = null;
     this.hoveredFarmTile = null;
@@ -1524,8 +1542,237 @@ export class WorldScene extends Phaser.Scene {
     this.farmHoverGraphics.strokeRect(x + 0.5, y + 0.5, tPx - 1, tPx - 1);
   }
 
+  private touchFarmAvailable(): boolean {
+    return this.currentMapId === 'farm' && !this.paused && !this.renderSuspended
+      && !this.decorateState.active && !this.petCareMode && !document.hidden && Boolean(this.localSprite);
+  }
+
+  private setupFarmTouchInput(): void {
+    this.touchFarmListeners?.abort();
+    const controller = new AbortController();
+    this.touchFarmListeners = controller;
+    const options = { signal: controller.signal };
+    const canvas = this.game.canvas;
+    const worldPoint = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      return this.cameras.main.getWorldPoint(
+        (event.clientX - rect.left) * this.scale.gameSize.width / rect.width,
+        (event.clientY - rect.top) * this.scale.gameSize.height / rect.height,
+      );
+    };
+    const tileAt = (event: PointerEvent): GridPoint | null => {
+      const point = worldPoint(event);
+      const tileX = Math.floor(point.x / this.tilePx());
+      const tileY = Math.floor(point.y / this.tilePx());
+      return farmPlotIndexForTile(tileX, tileY) === null ? null : { tileX, tileY };
+    };
+
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'touch' || !this.touchFarmAvailable() || this.farmTouch?.pointerId != null) return;
+      this.cancelFarmTouch();
+      void gameAudio.unlock();
+      const tile = tileAt(event);
+      this.farmTouch = {
+        pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+        startedAt: performance.now(), dragged: false, tile, visited: new Set(), queue: [],
+      };
+      this.drawTouchFarmTarget(tile);
+      // Touch pointers already have implicit capture, but requesting it also handles canvas exits.
+      if (!canvas.hasPointerCapture(event.pointerId)) {
+        try { canvas.setPointerCapture(event.pointerId); } catch { /* Synthetic pointer. */ }
+      }
+    }, options);
+    canvas.addEventListener('pointermove', (event) => {
+      const gesture = this.farmTouch;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 8 && !gesture.dragged) return;
+      const tile = tileAt(event);
+      if (!gesture.dragged && gesture.tile && this.isNearTouchPlot(gesture.tile)) gesture.queue.push(gesture.tile);
+      gesture.dragged = true;
+      if (this.touchFarmApproach) this.cancelTouchFarmApproach();
+      if (tile?.tileX === gesture.tile?.tileX && tile?.tileY === gesture.tile?.tileY) return;
+      gesture.tile = tile;
+      if (tile && this.isNearTouchPlot(tile) && gesture.queue.length < 6
+        && !gesture.queue.some((entry) => entry.tileX === tile.tileX && entry.tileY === tile.tileY)) {
+        gesture.queue.push(tile);
+      }
+      this.drawTouchFarmTarget(tile);
+      this.updateFarmTouch();
+    }, options);
+    canvas.addEventListener('pointerup', (event) => {
+      const gesture = this.farmTouch;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      if (!this.touchFarmAvailable()) {
+        this.cancelFarmTouch();
+        return;
+      }
+      if (!gesture.dragged) {
+        const tile = gesture.tile;
+        if (!tile || !gesture.visited.has(farmPlotIndexForTile(tile.tileX, tile.tileY)!)) {
+          if (tile && this.isTouchFarmAction(tile)) this.approachTouchPlot(tile);
+          else this.handleWorldTap(worldPoint(event));
+        }
+      } else {
+        gesture.pointerId = null;
+        gesture.releasedAt = performance.now();
+        this.updateFarmTouch();
+        return;
+      }
+      this.farmTouch = null;
+      if (!this.touchFarmApproach) this.drawTouchFarmTarget(null);
+    }, options);
+    const cancelPointer = (event: PointerEvent) => {
+      if (this.farmTouch?.pointerId === event.pointerId) this.cancelFarmTouch();
+    };
+    canvas.addEventListener('pointercancel', cancelPointer, options);
+    canvas.addEventListener('lostpointercapture', cancelPointer, options);
+    window.addEventListener('orientationchange', () => this.cancelFarmTouch(), options);
+    window.addEventListener('resize', () => this.cancelFarmTouch(), options);
+    window.addEventListener('blur', () => this.cancelFarmTouch(), options);
+    window.addEventListener('pagehide', () => this.cancelFarmTouch(), options);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.cancelFarmTouch();
+    }, options);
+  }
+
+  private isNearTouchPlot(tile: GridPoint): boolean {
+    return isFarmPlotPixelAdjacent(
+      this.localSprite.x, this.localSprite.y - 2, tile.tileX, tile.tileY, this.tilePx(),
+    );
+  }
+
+  private isTouchFarmAction(tile: GridPoint): boolean {
+    const plotId = farmPlotIndexForTile(tile.tileX, tile.tileY);
+    const id = plotId === null ? null : farmPlotAnchorIdForIndex(plotId);
+    const plot = this.farmPlotsCache.find((entry) => entry.plotId === plotId);
+    if (!id || !plot) return false;
+    return resolveDirectCropPlotAction(id, this.heldItem, plot, this.farmVisualRevision?.nowMs ?? Date.now()) !== null;
+  }
+
+  private drawTouchFarmTarget(tile: GridPoint | null): void {
+    const graphics = this.farmTouchGraphics;
+    if (!graphics) return;
+    graphics.clear();
+    const canvas = this.game.canvas;
+    if (import.meta.env.DEV) {
+      if (tile) canvas.dataset.touchFarmTile = `${tile.tileX},${tile.tileY}`;
+      else delete canvas.dataset.touchFarmTile;
+    }
+    if (!tile) return;
+    const size = this.tilePx();
+    const x = tile.tileX * size;
+    const y = tile.tileY * size;
+    graphics.fillStyle(0xffd275, 0.30);
+    graphics.fillRect(x, y, size, size);
+    graphics.lineStyle(1.5, 0xffdd73, 1);
+    graphics.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+  }
+
+  private cancelTouchFarmApproach(): void {
+    if (!this.touchFarmApproach) return;
+    this.touchFarmApproach = null;
+    this.pathQueue = [];
+    this.tapMarker?.clear();
+    if (!this.farmTouch) this.drawTouchFarmTarget(null);
+  }
+
+  private cancelFarmTouch(): void {
+    const pointerId = this.farmTouch?.pointerId;
+    this.farmTouch = null;
+    this.cancelTouchFarmApproach();
+    const canvas = this.game?.canvas;
+    if (pointerId != null && canvas?.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+    this.drawTouchFarmTarget(null);
+  }
+
+  private requestTouchFarm(tile: GridPoint): boolean {
+    const now = performance.now();
+    if (now - this.lastTouchFarmAt < 170 || !this.isNearTouchPlot(tile) || !this.isTouchFarmAction(tile)) return false;
+    const plotId = farmPlotIndexForTile(tile.tileX, tile.tileY)!;
+    let accepted = false;
+    gameEventBus.emit('evt:touch-farm-request', {
+      plotId, held: this.heldItem,
+      accept: () => { accepted = true; },
+    });
+    if (accepted) {
+      this.lastTouchFarmAt = now;
+      this.farmTouch?.visited.add(plotId);
+      if (!this.localMoving) {
+        const size = this.tilePx();
+        this.localFacing = facingTowardPoint(
+          this.localSprite.x, this.localSprite.y - 2,
+          (tile.tileX + 0.5) * size, (tile.tileY + 0.5) * size, this.localFacing,
+        );
+        this.localFacing8 = this.localFacing;
+      }
+    }
+    return accepted;
+  }
+
+  private approachTouchPlot(tile: GridPoint): void {
+    if (this.touchFarmApproach || !this.isTouchFarmAction(tile)) return;
+    const now = performance.now();
+    if (this.isNearTouchPlot(tile)) {
+      if (!this.requestTouchFarm(tile)) {
+        this.touchFarmApproach = { ...tile, expires: now + 900 };
+      }
+      return;
+    }
+    if (this.joystickVector.vx || this.joystickVector.vy) return;
+    const path = this.pathTowardFarmPlot(tile.tileX, tile.tileY, true);
+    if (!path.length) return;
+    this.clearTemporaryStaticPosture();
+    this.pendingTapAction = null;
+    this.pathQueue = path;
+    this.touchFarmApproach = { ...tile, expires: now + 8_000 };
+    this.drawTapMarker(path[path.length - 1]!.tileX, path[path.length - 1]!.tileY);
+  }
+
+  private updateFarmTouch(): void {
+    if (!this.farmTouch && !this.touchFarmApproach) return;
+    if (!this.touchFarmAvailable()) {
+      this.cancelFarmTouch();
+      return;
+    }
+    const now = performance.now();
+    const approach = this.touchFarmApproach;
+    if (approach) {
+      if (now >= approach.expires || !this.isTouchFarmAction(approach)
+        || (!this.isNearTouchPlot(approach) && !this.pathQueue.length)
+        || this.requestTouchFarm(approach)) this.cancelTouchFarmApproach();
+      return;
+    }
+    const gesture = this.farmTouch;
+    if (!gesture) return;
+    if (gesture.releasedAt !== undefined && now - gesture.releasedAt >= 900) {
+      this.cancelFarmTouch();
+      return;
+    }
+    if (gesture.dragged) {
+      while (gesture.queue.length) {
+        const tile = gesture.queue[0]!;
+        const plotId = farmPlotIndexForTile(tile.tileX, tile.tileY)!;
+        if (!gesture.visited.has(plotId) && this.isNearTouchPlot(tile) && this.isTouchFarmAction(tile)) {
+          if (!this.requestTouchFarm(tile)) return;
+        }
+        gesture.queue.shift();
+      }
+      if (gesture.releasedAt !== undefined) {
+        this.cancelFarmTouch();
+        return;
+      }
+    }
+    const tile = gesture.tile;
+    if (!tile || now - gesture.startedAt < 150
+      || gesture.visited.has(farmPlotIndexForTile(tile.tileX, tile.tileY)!)) return;
+    if (gesture.dragged || this.joystickVector.vx || this.joystickVector.vy) this.requestTouchFarm(tile);
+    else this.approachTouchPlot(tile);
+  }
+
   private setupPointerInput(): void {
+    this.setupFarmTouchInput();
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.wasTouch && this.currentMapId === 'farm' && !this.decorateState.active) return;
       const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       if (!Number.isFinite(worldPt.x) || !Number.isFinite(worldPt.y)) return;
       const tileX = Math.floor(worldPt.x / this.tilePx());
@@ -1552,140 +1799,145 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       void gameAudio.unlock();
       if (this.paused || this.renderSuspended || document.hidden) return;
-      // Ignore slight drag gestures
+      if (pointer.wasTouch && this.currentMapId === 'farm' && !this.decorateState.active) return;
       if (pointer.getDistance() > 14) return;
-
-      const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      if (!Number.isFinite(worldPt.x) || !Number.isFinite(worldPt.y)) return;
-      const tPx = this.tilePx();
-      const tileX = Math.floor(worldPt.x / tPx);
-      const tileY = Math.floor(worldPt.y / tPx);
-      const mapDef = getMapDefinition(this.currentMapId);
-      if (tileX < 0 || tileY < 0 || tileX >= mapDef.widthTiles || tileY >= mapDef.heightTiles) {
-        return;
-      }
-
-      if (this.decorateState.active) {
-        this.pendingTapAction = null;
-        this.handleDecorateTap(tileX, tileY);
-        return;
-      }
-
-      this.pendingTapAction = null;
-
-      if (this.tiledNpcs.length > 0 && this.localSprite) {
-        const tappedNpc = this.tiledNpcs.find(
-          (npc) => Math.hypot(worldPt.x - npc.body.x, worldPt.y - (npc.body.y - 8)) <= 16,
-        );
-        if (tappedNpc) {
-          const distToPlayer = Math.hypot(
-            tappedNpc.body.x - this.localSprite.x,
-            tappedNpc.body.y - this.localSprite.y,
-          );
-          if (distToPlayer <= 68) {
-            this.clearTemporaryStaticPosture();
-            this.pathQueue = [];
-            this.tapMarker?.clear();
-            this.localFacing = facingTowardPoint(
-              this.localSprite.x,
-              this.localSprite.y,
-              tappedNpc.body.x,
-              tappedNpc.body.y,
-              this.localFacing,
-            );
-            this.playLocalMoveAnim(false, false);
-            this.openDialogueWithNpc(tappedNpc);
-            return;
-          }
-        }
-      }
-
-      if (this.tryHandleDirectInteractiveTap(worldPt.x, worldPt.y)) {
-        return;
-      }
-
-      if (this.currentMapId === 'farm') {
-        const plotId = farmPlotIndexForTile(tileX, tileY);
-        const farmAction = plotId !== null ? this.resolveClickFarmAction(plotId) : null;
-        if (plotId !== null && farmAction) {
-          const tPx = this.tilePx();
-          const plotCenterX = (tileX + 0.5) * tPx;
-          const plotCenterY = (tileY + 0.5) * tPx;
-          if (isFarmPlotPixelAdjacent(this.localSprite.x, this.localSprite.y - 2, tileX, tileY, tPx)) {
-            this.clearTemporaryStaticPosture();
-            this.pathQueue = [];
-            this.tapMarker?.clear();
-            this.localFacing = facingTowardPoint(
-              this.localSprite.x,
-              this.localSprite.y - 2,
-              plotCenterX,
-              plotCenterY,
-              this.localFacing,
-            );
-            this.localFacing8 = this.localFacing;
-            this.playLocalMoveAnim(false, false);
-            gameEventBus.emit('evt:farm-plot-click-request', {
-              plotId,
-              action: farmAction.action,
-              seedSku: farmAction.seedSku,
-            });
-            return;
-          }
-          // Non-adjacent click: walk toward nearest reachable tile only, NEVER auto-farm on arrival.
-          const startTile = {
-            tileX: Math.floor(this.localSprite.x / tPx),
-            tileY: Math.floor((this.localSprite.y - 2) / tPx),
-          };
-          const candidates = [
-            { tileX, tileY: tileY + 1 },
-            { tileX: tileX - 1, tileY },
-            { tileX: tileX + 1, tileY },
-            { tileX, tileY: tileY - 1 },
-            { tileX, tileY },
-          ];
-          for (const cand of candidates) {
-            if (cand.tileX < 0 || cand.tileY < 0 || cand.tileX >= mapDef.widthTiles || cand.tileY >= mapDef.heightTiles) {
-              continue;
-            }
-            if (this.blockedGrid.has(`${cand.tileX},${cand.tileY}`)) continue;
-            const path = findTilePath(
-              startTile,
-              cand,
-              mapDef.widthTiles,
-              mapDef.heightTiles,
-              this.blockedGrid,
-              mapDef.canStepElevation,
-            );
-            if (path.length > 0) {
-              this.clearTemporaryStaticPosture();
-              this.pathQueue = path;
-              const destTile = path[path.length - 1]!;
-              this.drawTapMarker(destTile.tileX, destTile.tileY);
-              return;
-            }
-          }
-        }
-      }
-
-      const startTile = {
-        tileX: Math.floor(this.localSprite.x / this.tilePx()),
-        tileY: Math.floor((this.localSprite.y - 2) / this.tilePx()),
-      };
-      const path = findTilePath(
-        startTile,
-        { tileX, tileY },
-        mapDef.widthTiles,
-        mapDef.heightTiles,
-        this.blockedGrid,
-        mapDef.canStepElevation,
-      );
-      if (path.length > 0) {
-        this.clearTemporaryStaticPosture();
-        this.pathQueue = path;
-        const finalTile = path[path.length - 1]!;
-        this.drawTapMarker(finalTile.tileX, finalTile.tileY);
-      }
+      this.handleWorldTap(this.cameras.main.getWorldPoint(pointer.x, pointer.y));
     });
+  }
+
+  private handleWorldTap(worldPt: { x: number; y: number }): void {
+    this.cancelTouchFarmApproach();
+    if (!Number.isFinite(worldPt.x) || !Number.isFinite(worldPt.y)) return;
+    const tPx = this.tilePx();
+    const tileX = Math.floor(worldPt.x / tPx);
+    const tileY = Math.floor(worldPt.y / tPx);
+    const mapDef = getMapDefinition(this.currentMapId);
+    if (tileX < 0 || tileY < 0 || tileX >= mapDef.widthTiles || tileY >= mapDef.heightTiles) {
+      return;
+    }
+
+    if (this.decorateState.active) {
+      this.pendingTapAction = null;
+      this.handleDecorateTap(tileX, tileY);
+      return;
+    }
+
+    this.pendingTapAction = null;
+
+    if (this.tiledNpcs.length > 0 && this.localSprite) {
+      const tappedNpc = this.tiledNpcs.find(
+        (npc) => Math.hypot(worldPt.x - npc.body.x, worldPt.y - (npc.body.y - 8)) <= 16,
+      );
+      if (tappedNpc) {
+        const distToPlayer = Math.hypot(
+          tappedNpc.body.x - this.localSprite.x,
+          tappedNpc.body.y - this.localSprite.y,
+        );
+        if (distToPlayer <= 68) {
+          this.clearTemporaryStaticPosture();
+          this.pathQueue = [];
+          this.tapMarker?.clear();
+          this.localFacing = facingTowardPoint(
+            this.localSprite.x,
+            this.localSprite.y,
+            tappedNpc.body.x,
+            tappedNpc.body.y,
+            this.localFacing,
+          );
+          this.playLocalMoveAnim(false, false);
+          this.openDialogueWithNpc(tappedNpc);
+          return;
+        }
+      }
+    }
+
+    if (this.tryHandleDirectInteractiveTap(worldPt.x, worldPt.y)) {
+      return;
+    }
+
+    if (this.currentMapId === 'farm') {
+      const plotId = farmPlotIndexForTile(tileX, tileY);
+      const farmAction = plotId !== null ? this.resolveClickFarmAction(plotId) : null;
+      if (plotId !== null && farmAction) {
+        const tPx = this.tilePx();
+        const plotCenterX = (tileX + 0.5) * tPx;
+        const plotCenterY = (tileY + 0.5) * tPx;
+        if (isFarmPlotPixelAdjacent(this.localSprite.x, this.localSprite.y - 2, tileX, tileY, tPx)) {
+          this.clearTemporaryStaticPosture();
+          this.pathQueue = [];
+          this.tapMarker?.clear();
+          this.localFacing = facingTowardPoint(
+            this.localSprite.x,
+            this.localSprite.y - 2,
+            plotCenterX,
+            plotCenterY,
+            this.localFacing,
+          );
+          this.localFacing8 = this.localFacing;
+          this.playLocalMoveAnim(false, false);
+          gameEventBus.emit('evt:farm-plot-click-request', {
+            plotId,
+            action: farmAction.action,
+            seedSku: farmAction.seedSku,
+          });
+          return;
+        }
+        // Desktop clicks approach without chaining a farm action.
+        const path = this.pathTowardFarmPlot(tileX, tileY);
+        if (path.length) {
+          this.clearTemporaryStaticPosture();
+          this.pathQueue = path;
+          const destination = path[path.length - 1]!;
+          this.drawTapMarker(destination.tileX, destination.tileY);
+          return;
+        }
+      }
+    }
+
+    const startTile = {
+      tileX: Math.floor(this.localSprite.x / this.tilePx()),
+      tileY: Math.floor((this.localSprite.y - 2) / this.tilePx()),
+    };
+    const path = findTilePath(
+      startTile,
+      { tileX, tileY },
+      mapDef.widthTiles,
+      mapDef.heightTiles,
+      this.blockedGrid,
+      mapDef.canStepElevation,
+    );
+    if (path.length > 0) {
+      this.clearTemporaryStaticPosture();
+      this.pathQueue = path;
+      const finalTile = path[path.length - 1]!;
+      this.drawTapMarker(finalTile.tileX, finalTile.tileY);
+    }
+  }
+
+  private pathTowardFarmPlot(tileX: number, tileY: number, shortest = false): GridPoint[] {
+    const map = getMapDefinition(this.currentMapId);
+    const size = this.tilePx();
+    const start = {
+      tileX: Math.floor(this.localSprite.x / size),
+      tileY: Math.floor((this.localSprite.y - 2) / size),
+    };
+    const candidates = [
+      { tileX, tileY: tileY + 1 },
+      { tileX: tileX - 1, tileY },
+      { tileX: tileX + 1, tileY },
+      { tileX, tileY: tileY - 1 },
+      { tileX, tileY },
+    ];
+    let best: GridPoint[] = [];
+    for (const candidate of candidates) {
+      if (candidate.tileX < 0 || candidate.tileY < 0
+        || candidate.tileX >= map.widthTiles || candidate.tileY >= map.heightTiles
+        || this.blockedGrid.has(candidate.tileX + ',' + candidate.tileY)) continue;
+      const path = findTilePath(start, candidate, map.widthTiles, map.heightTiles, this.blockedGrid, map.canStepElevation);
+      if (path.length && !shortest) return path;
+      if (path.length && (!best.length || path.length < best.length)) best = path;
+    }
+    return best;
   }
 
   private handleDecorateTap(tileX: number, tileY: number): void {
@@ -2034,6 +2286,8 @@ export class WorldScene extends Phaser.Scene {
         this.ranchEffects.play('fx_pet', target.x, target.y - 15 * scale, Math.round(target.y) + 1, scale);
       }),
       gameEventBus.on('cmd:sync-held-item', (held) => {
+        if (this.heldItem.itemSku !== held.itemSku || this.heldItem.slotIndex !== held.slotIndex
+          || this.heldItem.physicalSource?.stackId !== held.physicalSource?.stackId) this.cancelFarmTouch();
         this.heldItem = held;
         if (this.currentMapId === 'farm' && this.hoveredFarmTile) {
           this.redrawFarmHoverHighlight(this.hoveredFarmTile.tileX, this.hoveredFarmTile.tileY);
@@ -2126,6 +2380,7 @@ export class WorldScene extends Phaser.Scene {
 
       gameEventBus.on('cmd:set-paused', ({ paused, keepAnimating }) => {
         this.paused = paused;
+        if (paused) this.cancelFarmTouch();
         if (this.petCareMode) return;
         if (paused) this.emitLocalMovement('idle');
         if (paused && !keepAnimating) {
@@ -2138,6 +2393,7 @@ export class WorldScene extends Phaser.Scene {
       gameEventBus.on('cmd:set-render-suspended', ({ suspended }) => {
         this.renderSuspended = suspended;
         if (suspended) {
+          this.cancelFarmTouch();
           this.emitLocalMovement('idle');
           this.pathQueue = [];
           this.joystickVector = { vx: 0, vy: 0 };
@@ -2570,6 +2826,7 @@ export class WorldScene extends Phaser.Scene {
     const moved = this.updateLocalMovement(dtSec);
     this.localMoving = moved;
     this.updatePendingTapAction();
+    this.updateFarmTouch();
     const isNight = Boolean(this.worldClockPresentation?.lighting.night);
     const weatherKind = this.worldClockPresentation?.weather.kind ?? 'sunny';
     const mapDef = getMapDefinition(this.currentMapId);
@@ -2849,10 +3106,14 @@ export class WorldScene extends Phaser.Scene {
       return false;
     }
 
-    if (this.donorToolController.isMovementLocked()) {
+    const touchToolMoving = this.currentMapId === 'farm' && this.farmTouch !== null
+      && (this.joystickVector.vx !== 0 || this.joystickVector.vy !== 0);
+    if (this.donorToolController.isMovementLocked() && !touchToolMoving) {
       this.pendingTapAction = null;
-      this.pathQueue = [];
-      this.tapMarker?.clear();
+      if (!this.touchFarmApproach) {
+        this.pathQueue = [];
+        this.tapMarker?.clear();
+      }
       return false;
     }
 
@@ -2877,7 +3138,10 @@ export class WorldScene extends Phaser.Scene {
     const speed = 78 * (running ? 1.45 : 1) * (this.tilePx() >= 64 ? 2.5 : 1);
     const manualMag = Math.hypot(vx, vy);
 
-    if (manualMag > 0.15) {
+    // The joystick controller already applies its radial deadzone. Applying a
+    // second threshold here discards the lowest part of its analog range.
+    if (manualMag > 0.0001) {
+      this.cancelTouchFarmApproach();
       this.pendingTapAction = null;
       this.coupleApproachTarget = null;
       this.clearTemporaryStaticPosture();
@@ -4622,6 +4886,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    this.touchFarmListeners?.abort();
+    this.touchFarmListeners = null;
+    this.cancelFarmTouch();
     this.physicalDrops?.clear();
     this.destroyRanchVisuals();
     this.farmPlotVisual?.destroy();
@@ -4635,6 +4902,8 @@ export class WorldScene extends Phaser.Scene {
     this.coupleAffectionIcon = null;
     this.coupleAnimationRenderer?.destroy();
     this.coupleAnimationRenderer = null;
+    this.farmTouchGraphics?.destroy();
+    this.farmTouchGraphics = null;
     this.farmHoverGraphics?.destroy();
     this.farmHoverGraphics = null;
     this.mapDebugOverlay?.destroy();
