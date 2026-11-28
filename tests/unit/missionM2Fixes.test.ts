@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { DonorPydewToolController, toolKindFromItemSku } from '../../src/game/interaction/donorPydewToolController';
-import { PetLivingMainGameDriver } from '../../src/game/pet/PetLivingMainGameDriver';
+import { PetLivingMainGameDriver } from '../../src/shared/petLiving/mainGame/PetLivingMainGameDriver';
 import { CatAnimationAdapter } from '../../src/game/pet/care/CatAnimationAdapter';
 import { getParsedTiledWorld } from '../../src/shared/world/tiledMapRegistry';
 import { isTileBlockedFromParsed } from '../../src/shared/world/parseTiledWorldMap';

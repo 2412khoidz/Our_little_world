@@ -52,7 +52,7 @@ export function registerLivingPetDevAcceptanceHooks(): () => void {
   };
 
   const onCareEnter = () => {
-    gameEventBus.emit('cmd:pet-care-mode', { active: true });
+    gameEventBus.emit('cmd:request-pet-care');
   };
   const onCareFast = () => {
     (window as unknown as { __OLW_PET_CARE_FAST?: boolean }).__OLW_PET_CARE_FAST = true;

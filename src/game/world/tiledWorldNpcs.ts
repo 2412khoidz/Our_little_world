@@ -1,9 +1,11 @@
+import type { LivingEntity, LivingReaction } from '../../shared/world/livingWorldState';
+import { buildWalkableNpcWaypoints } from '../../shared/world/livingWorldSpawns';
 import Phaser from 'phaser';
 import { getIdleFrameIndex } from '../art/avatarSpriteBuilder';
 import { ensurePhaserAvatarTexture } from '../art/phaserAvatarTexture';
 import { avatarWalkAnimKey } from '../art/avatarAtlasLayout';
 import { createCompactNameTag, placeSoftShadow } from '../artDemos/demoHelpers';
-import { getMapDefinition, TILE_SIZE } from '../../shared/maps';
+import { TILE_SIZE } from '../../shared/maps';
 import type { CouplePostureKind } from '../../shared/couple/coupleTypes';
 import type { AvatarConfig, Direction, MapId } from '../../shared/types';
 import { getParsedTiledWorld } from '../../shared/world/tiledMapRegistry';
@@ -11,7 +13,6 @@ import {
   createNpcRoutineState,
   stepNpcRoutine,
   type NpcRoutineState,
-  type NpcWaypoint,
 } from '../../shared/world/emergentWorldBehavior';
 import type { ActorCollider } from '../../shared/movement/actorCollision';
 import { NPC_PROFILES } from '../../shared/npc/npcDialogueRegistry';
@@ -33,12 +34,14 @@ export interface TiledWorldNpcEntity {
   routine: NpcRoutineState;
   phase: number;
   lastWasNear: boolean;
+  lastReactionId?: string;
   emoteUntilMs: number;
   greetHopUntilMs: number;
   lastAmbientEmoteAtMs: number;
 }
 
 export interface NpcTickContext {
+  authority?: (id: string) => (LivingEntity & { reaction?: LivingReaction }) | undefined;
   playerX: number | null;
   playerY: number | null;
   playerPosture?: CouplePostureKind;
@@ -60,37 +63,6 @@ function npcAvatarForSpawn(id: string, role: string): AvatarConfig {
   if (role.includes('mayor')) return NPC_PROFILES.thi_truong.avatarConfig;
   if (role.includes('forest')) return NPC_PROFILES.be_na.avatarConfig;
   return NPC_PROFILES.bac_hai.avatarConfig;
-}
-
-function buildWalkableNpcWaypoints(
-  mapId: MapId,
-  spawnTileX: number,
-  spawnTileY: number,
-  homeX: number,
-  homeY: number,
-): NpcWaypoint[] {
-  // Indoor shopkeepers hold their shop counter post cleanly and perform animated Zelda idle gestures.
-  if (mapId === 'shop' || mapId.startsWith('shop_')) {
-    return [{ x: homeX, y: homeY }];
-  }
-  const def = getMapDefinition(mapId);
-  const waypoints: NpcWaypoint[] = [{ x: homeX, y: homeY }];
-  const offsets: readonly [number, number][] = [
-    [-2, 0],
-    [2, 0],
-    [0, 1],
-    [0, -1],
-  ];
-  for (const [dx, dy] of offsets) {
-    const tx = spawnTileX + dx;
-    const ty = spawnTileY + dy;
-    if (tx < 1 || ty < 1 || tx >= def.widthTiles - 1 || ty >= def.heightTiles - 1) continue;
-    if (!def.isStaticBlocked(tx, ty) && (!def.canStepElevation || def.canStepElevation(spawnTileX, spawnTileY, tx, ty))) {
-      waypoints.push({ x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.85) * TILE_SIZE });
-      if (waypoints.length >= 3) break;
-    }
-  }
-  return waypoints;
 }
 
 const IDLE_GLANCE_SEQ: readonly Direction[] = ['down', 'left', 'down', 'right', 'down'];
@@ -171,7 +143,18 @@ export function tickTiledWorldNpcs(
 ): void {
   const t = timeMs / 1000;
   for (const npc of npcs) {
-    stepNpcRoutine(npc.routine, {
+    const authoritative = ctx?.authority?.(npc.id);
+    if (ctx?.authority) {
+      npc.body.setVisible(Boolean(authoritative));
+      npc.shadow.setVisible(Boolean(authoritative));
+      npc.label.setVisible(Boolean(authoritative));
+      if (!authoritative) {
+        npc.emoteBadge.setVisible(false);
+        continue;
+      }
+      const { x, y, facing, activity } = authoritative;
+      Object.assign(npc.routine, { x, y, facing, activity, moving: activity === 'wandering' });
+    } else stepNpcRoutine(npc.routine, {
       nowMs: timeMs,
       dtSec,
       tilePx: TILE_SIZE,
@@ -186,10 +169,16 @@ export function tickTiledWorldNpcs(
       actorObstacles: ctx?.actorObstacles,
     });
 
-    const isTalking = ctx?.activeDialogueNpcId === npc.id;
-    const isNear = npc.routine.activity === 'interacting';
+    const isTalking = authoritative ? authoritative.activity === 'talking' : ctx?.activeDialogueNpcId === npc.id;
+    const isNear = isTalking || npc.routine.activity === 'interacting';
 
-    if (isNear && !npc.lastWasNear) {
+    const greeting = authoritative?.reaction;
+    if (greeting && greeting.id !== npc.lastReactionId) {
+      npc.lastReactionId = greeting.id;
+      npc.greetHopUntilMs = timeMs + 380;
+      npc.emoteUntilMs = timeMs + 2400;
+      npc.emoteBadge.setText(greeting.text ?? '👋');
+    } else if (!authoritative && isNear && !npc.lastWasNear) {
       npc.greetHopUntilMs = timeMs + 380;
       npc.emoteUntilMs = timeMs + 2400;
       npc.emoteBadge.setText(
@@ -230,7 +219,7 @@ export function tickTiledWorldNpcs(
     npc.label.setPosition(nx, drawY - 28);
 
     const idleFacing =
-      !npc.routine.moving && !isNear && !isTalking && !ctx?.isNight
+      !authoritative && !npc.routine.moving && !isNear && !isTalking && !ctx?.isNight
         ? IDLE_GLANCE_SEQ[Math.floor((timeMs + npc.phase * 1500) / 3100) % IDLE_GLANCE_SEQ.length]!
         : npc.routine.facing;
 
@@ -266,6 +255,7 @@ export function nearestTiledNpc(
   let best: TiledWorldNpcEntity | null = null;
   let bestD = radiusTiles;
   for (const npc of npcs) {
+    if (!npc.body.visible) continue;
     const curTx = npc.body ? npc.body.x / TILE_SIZE : npc.tileX + 0.5;
     const curTy = npc.body ? (npc.body.y - 2) / TILE_SIZE : npc.tileY + 0.5;
     const d = Math.hypot(tileX + 0.5 - curTx, tileY + 0.5 - curTy);

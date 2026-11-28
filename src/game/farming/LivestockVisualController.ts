@@ -1,3 +1,4 @@
+import type { LivingEntity } from '../../shared/world/livingWorldState';
 import type { InteractableTarget } from '../../shared/interaction/interactionTypes';
 import { DEFAULT_LIVESTOCK_TILES } from '../../shared/farming/farmEntityTiles';
 /**
@@ -95,6 +96,7 @@ type FallbackAnimalEntry = {
   badge?: Phaser.GameObjects.Text;
   speciesId: LivestockSpeciesId;
   cacheKey: string;
+  status: LivestockCycleStatus;
 };
 
 type AnimalVisualEntry = AtlasAnimalEntry | FallbackAnimalEntry;
@@ -225,7 +227,41 @@ export class LivestockVisualController {
     this.playAtlasAnim(entry, `idle_${entry.facing}`);
   }
 
-  step(deltaMs: number): void {
+  applyAuthority(sample: (id: string) => LivingEntity | undefined): void {
+    const tileUnit = this.tilePixelSize / 16;
+    for (const [id, entry] of this.sprites) {
+      const entity = sample(id);
+      entry.sprite.setVisible(Boolean(entity));
+      entry.badge?.setVisible(Boolean(entity));
+      if (entry.kind === 'atlas') {
+        entry.shadow.setVisible(Boolean(entity));
+        entry.swarmSprite?.setVisible(Boolean(entity));
+      }
+      if (!entity) continue;
+      const { x, y, activity, facing, status } = entity;
+      if ((status === 'ready' || status === 'hungry' || status === 'producing') && status !== entry.status) {
+        entry.status = status;
+        entry.badge?.destroy();
+        entry.badge = this.createStatusBadge(x, y, entry.speciesId, status);
+      }
+      const depth = Math.round(y);
+      entry.sprite.setPosition(x, y).setDepth(depth);
+      entry.badge?.setPosition(x, y - SPECIES_HEAD_CLEARANCE_PX[entry.speciesId] * tileUnit).setDepth(depth + 2);
+      if (entry.kind === 'atlas') {
+        entry.x = x;
+        entry.y = y;
+        entry.shadow.setPosition(x, y).setDepth(depth - 1);
+        if (entry.speciesId !== 'bee') {
+          const dir = facing === 'up' && activity !== 'walk' ? 'down' : facing;
+          const spec = getLivestockAtlasSpec(entry.speciesId);
+          const key = activity + '_' + dir;
+          this.playAtlasAnim(entry, spec?.animations[key]?.length ? key : 'idle_down');
+        }
+      }
+    }
+  }
+
+  step(deltaMs: number, shared = false): void {
     const dt = Math.min(100, Math.max(0, deltaMs));
     if (dt === 0) return;
 
@@ -249,6 +285,7 @@ export class LivestockVisualController {
         continue;
       }
 
+      if (shared) continue;
       if (entry.mode === 'walk') {
         const dx = entry.targetX - entry.x;
         const dy = entry.targetY - entry.y;
@@ -298,7 +335,7 @@ export class LivestockVisualController {
   }
 
   interactionTargets(): InteractableTarget[] {
-    return Array.from(this.sprites, ([animalId, { sprite, labelVi }]) => ({
+    return Array.from(this.sprites).filter(([, { sprite }]) => sprite.visible !== false).map(([animalId, { sprite, labelVi }]) => ({
       id: `livestock:${animalId}`, kind: 'deep_farm', labelVi,
       x: sprite.x, y: sprite.y, maxRadiusPx: 24 * this.tilePixelSize / 16,
       deepFarmTarget: { kind: 'animal', animalId },
@@ -458,6 +495,7 @@ export class LivestockVisualController {
         badge,
         speciesId,
         cacheKey,
+        status: item.status,
       });
     });
 

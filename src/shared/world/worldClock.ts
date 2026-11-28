@@ -22,8 +22,8 @@ export interface WorldClockPresentation {
   clockIcon: 'sun' | 'moon';
 }
 
-function formatTimeVi(nowMs: number): string {
-  return new Date(nowMs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+function formatTimeVi(nowMs: number, sharedTime?: boolean): string {
+  return new Date(nowMs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: sharedTime ? 'Asia/Ho_Chi_Minh' : undefined });
 }
 
 /**
@@ -34,8 +34,10 @@ export function resolveWorldClockPresentation(input: {
   worldId: string;
   worldCreatedAtMs: number;
   mode: TimeOfDayMode;
+  sharedTime?: boolean;
 }): WorldClockPresentation {
-  const hour = hourFromTimestamp(input.nowMs);
+  const vietnamDayMs = (input.nowMs + 7 * 3_600_000) % 86_400_000;
+  const hour = input.sharedTime ? vietnamDayMs / 3_600_000 : hourFromTimestamp(input.nowMs);
   const lightingState = lighting(hour, input.mode);
   const calendar = resolveWorldCalendar(input.nowMs, input.worldCreatedAtMs);
   const calendarDay = calendar.totalDay;
@@ -48,7 +50,7 @@ export function resolveWorldClockPresentation(input: {
   return {
     nowMs: input.nowMs,
     hour,
-    timeLabelVi: formatTimeVi(input.nowMs),
+    timeLabelVi: formatTimeVi(input.nowMs, input.sharedTime),
     calendarDay,
     calendar,
     lighting: lightingState,

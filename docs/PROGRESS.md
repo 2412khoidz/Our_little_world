@@ -4,6 +4,12 @@
 
 *Cập nhật lần cuối: 29/11/2026*
 
+## NET.2 — Thế giới sống dùng chung (chờ chủ dự án nghiệm thu)
+
+- Dev LAN phát snapshot/delta theo bản đồ từ một runtime chung. Quýt theo một người tại một thời điểm và giữ quyền chăm theo phiên 3D. NPC, động vật hoang dã và vật nuôi phản ứng với vị trí của cả hai người.
+- Đồng hồ, mùa, thời tiết và cường độ dùng cùng lịch với nông trại. ENV.0–1 có thể dùng kiểu dữ liệu và fixture trong [bàn giao NET.2](handovers/SHARED_LIVING_WORLD.md).
+- Đã kiểm chứng hai phiên WebSocket cùng nhận trạng thái chuẩn, menu 3D độc quyền trong Chromium và hồi quy M0.2 với HUD tùy chỉnh, kho vật lý và thao tác ruộng cảm ứng. Chưa kiểm chứng Safari/PWA trên iPhone thật và Supabase Cloud.
+
 ## M0.2 — Điều khiển và ruộng cảm ứng
 
 - Cần điều khiển cố định hoặc nổi theo ngón tay. Có thể kéo từng nút, đổi kích thước và độ đậm, đặt vùng chết của cần và lưu riêng cho màn hình dọc/ngang.

@@ -7,7 +7,7 @@ import {
   resolveFacingFromVector,
   stepPetLocomotion,
 } from '../../src/shared/petLiving/petMovement/petLocomotionModel';
-import { PetLivingMainGameDriver } from '../../src/game/pet/PetLivingMainGameDriver';
+import { PetLivingMainGameDriver } from '../../src/shared/petLiving/mainGame/PetLivingMainGameDriver';
 import { EMPTY_HELD_ITEM, resolveContextualActions } from '../../src/shared/interaction/interactionResolver';
 import type { InteractableTarget } from '../../src/shared/interaction/interactionTypes';
 import {

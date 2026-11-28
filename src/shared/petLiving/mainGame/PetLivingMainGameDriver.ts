@@ -5,30 +5,30 @@ import {
   getSubtleBehaviorHintVi,
   type Pet8Needs,
   type PetPersonalityTraits,
-} from '../../shared/petLiving/petIntelligenceConfig';
+} from '../petIntelligenceConfig';
 import {
   createPetBrainState,
   snapshotToInput,
   tickPetBrain,
   type PetBrainState,
-} from '../../shared/petLiving/petAutonomousController';
-import type { PetFoodOfferInput } from '../../shared/petLiving/petBrainContract04B';
-import type { PetSnapshot } from '../../shared/pet/petTypes';
+} from '../petAutonomousController';
+import type { PetFoodOfferInput } from '../petBrainContract04B';
+import type { PetSnapshot } from '../../pet/petTypes';
 import {
   buildMainGameBlockedGrid,
   buildMainGamePetAffordances,
   type MainGamePetWorldHints,
-} from '../../shared/petLiving/mainGame/petMainGameAffordances';
-import { createMainGamePetAuthorityPort, type PetAuthorityPort } from '../../shared/petLiving/mainGame/petAuthorityPort';
+} from './petMainGameAffordances';
+import { createMainGamePetAuthorityPort, type PetAuthorityPort } from './petAuthorityPort';
 import {
   movementTargetFromAffordances,
   selectMovementIntent,
-} from '../../shared/petLiving/petMovement/petMovementBrainAdapter';
+} from '../petMovement/petMovementBrainAdapter';
 import {
   createPetMovementExecutorState,
   tickPetMovement,
   type PetMovementExecutorState,
-} from '../../shared/petLiving/petMovement/petMovementExecutor';
+} from '../petMovement/petMovementExecutor';
 import {
   applyAcceptedDisplacementToLocomotion,
   createLocomotionSnapshot,
@@ -37,12 +37,13 @@ import {
   stepPetLocomotion,
   type CollisionResolutionKind,
   type PetLocomotionSnapshot,
-} from '../../shared/petLiving/petMovement/petLocomotionModel';
-import type { FurniturePlacement, MapId } from '../../shared/types';
-import type { CouplePostureKind } from '../../shared/couple/coupleTypes';
-import { evaluateOverworldCatEmergentBehavior } from '../../shared/world/emergentWorldBehavior';
-import { getMapDefinition, TILE_SIZE } from '../../shared/maps';
-import type { LivingPetDevTelemetry } from '../../shared/petLiving/mainGame/livingPetDevTelemetry';
+  type PetBehaviorIntent,
+} from '../petMovement/petLocomotionModel';
+import type { FurniturePlacement, MapId } from '../../types';
+import type { CouplePostureKind } from '../../couple/coupleTypes';
+import { evaluateOverworldCatEmergentBehavior } from '../../world/emergentWorldBehavior';
+import { getMapDefinition, TILE_SIZE } from '../../maps';
+import type { LivingPetDevTelemetry } from './livingPetDevTelemetry';
 
 const BRAIN_TICK_MS = 2000;
 export const FOLLOW_CAT_MAPS: ReadonlySet<MapId> = new Set([
@@ -73,6 +74,11 @@ export interface PetLivingWorldFrame {
   weatherKind?: string;
   playerFarmingActive?: boolean;
   nearestChickenDistPx?: number;
+  approachPoint?: { x: number; y: number };
+  careActive?: boolean;
+  reaction?: PetBehaviorIntent;
+  bowlFoodPortions?: number;
+  waterBowlVolume?: number;
 }
 
 const FOLLOW_OFFSETS: readonly [number, number][] = [
@@ -402,6 +408,8 @@ export interface PetLivingDriverOutput {
   loco: PetLocomotionSnapshot;
   ambientBubble: string | null;
   authority: PetAuthorityPort;
+  destination?: { x: number; y: number };
+  targetId?: string;
 }
 
 export class PetLivingMainGameDriver {
@@ -411,8 +419,6 @@ export class PetLivingMainGameDriver {
   private readonly traits: PetPersonalityTraits;
   private readonly traitPresetId: string;
   private simNeeds: Pet8Needs = createDefault8Needs();
-  private bowlFood = 1;
-  private waterVol = 80;
   private lastBrainTickMs = 0;
   private pendingFoodOffer: PetFoodOfferInput | null = null;
   private lastBubbleMs = 0;
@@ -696,18 +702,26 @@ export class PetLivingMainGameDriver {
     const commit = (
       loco: PetLocomotionSnapshot,
       ambientBubble: string | null = null,
+      destination?: { x: number; y: number },
+      targetId?: string,
     ): PetLivingDriverOutput => {
       if (isWorldPosNavigable(loco.x, loco.y, worldW, worldH, tilePx, isBlocked)) {
         this.lastValidPos = { x: loco.x, y: loco.y };
         this.lastValidMapId = frame.mapId;
       }
       this.movement = { ...this.movement, loco };
-      return { loco, ambientBubble, authority: this.authority };
+      return { loco, ambientBubble, authority: this.authority, destination, targetId };
     };
+
+    if (frame.reaction) {
+      return commit(stepPetLocomotion(this.movement.loco, {
+        intent: frame.reaction, targetX: px, targetY: py, dtSec, nowMs: frame.nowMs,
+      }));
+    }
 
     // 1. Follow owner with smooth start/stop & walk/run hysteresis across all followable maps.
     if (frame.localPlayerX !== null && frame.localPlayerY !== null) {
-      const followTarget = pickWalkableFollowTarget(
+      const followTarget = frame.approachPoint ?? pickWalkableFollowTarget(
         frame.localPlayerX,
         frame.localPlayerY,
         worldW,
@@ -721,10 +735,12 @@ export class PetLivingMainGameDriver {
         this.movement.loco.facing,
       );
       const distToOwner = Math.hypot(frame.localPlayerX - px, frame.localPlayerY - py);
-      const followStartDist = frame.mapId === 'home' ? 52 : 34;
-      const followStopDist = frame.mapId === 'home' ? 28 : 22;
+      const followStartDist = frame.careActive ? 24 : frame.mapId === 'home' ? 52 : 34;
+      const followStopDist = frame.careActive ? 16 : frame.mapId === 'home' ? 28 : 22;
 
-      if (frame.isStudying || this.pendingFoodOffer || frame.foodOffer) {
+      if (frame.approachPoint) {
+        this.followingOwner = true;
+      } else if ((!frame.careActive && frame.isStudying) || this.pendingFoodOffer || frame.foodOffer) {
         this.followingOwner = false;
         this.runningFollow = false;
       } else if (distToOwner > followStartDist) {
@@ -777,7 +793,13 @@ export class PetLivingMainGameDriver {
           this.followingOwner = false;
           this.runningFollow = false;
         }
-        return commit(nav.loco);
+        return commit(nav.loco, null, nav.reachable ? followTarget : undefined);
+      }
+
+      if (frame.careActive) {
+        return commit(stepPetLocomotion(this.movement.loco, {
+          intent: 'sit', targetX: px, targetY: py, preferredFacing: facingOwner, dtSec, nowMs: frame.nowMs,
+        }));
       }
 
       // 2. Outdoor calm ambient posture via smooth stepPetLocomotion (matches 5c0c658 feel)
@@ -815,8 +837,8 @@ export class PetLivingMainGameDriver {
       placements: frame.placements,
       petX: px,
       petY: py,
-      bowlFoodPortions: this.bowlFood,
-      waterBowlVolume: this.waterVol,
+      bowlFoodPortions: frame.bowlFoodPortions ?? 1,
+      waterBowlVolume: frame.waterBowlVolume ?? 80,
       isStudying: frame.isStudying,
       partnersSittingSofa: frame.partnersSittingSofa,
     };
@@ -833,8 +855,8 @@ export class PetLivingMainGameDriver {
             needs: this.simNeeds,
             traits: this.traits,
             emotion,
-            bowlFoodPortions: this.bowlFood,
-            waterBowlVolume: this.waterVol,
+            bowlFoodPortions: frame.bowlFoodPortions ?? 1,
+            waterBowlVolume: frame.waterBowlVolume ?? 80,
             isStudying: frame.isStudying,
             partnersSittingSofa: frame.partnersSittingSofa,
             partnerJustArrived: false,
@@ -913,7 +935,15 @@ export class PetLivingMainGameDriver {
       ambientBubble = 'Mrow?';
     }
 
-    return commit(this.movement.loco, ambientBubble);
+    const targetId = this.movement.activeTargetId ?? undefined;
+    const destination = targetId && this.movement.status === 'navigating'
+      ? { x: this.movement.destinationX, y: this.movement.destinationY }
+      : undefined;
+    return commit(this.movement.loco, ambientBubble, destination, targetId);
+  }
+
+  getBrainPhase(): string {
+    return this.brain.phase;
   }
 
   getTraitPresetId(): string {

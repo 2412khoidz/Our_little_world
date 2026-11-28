@@ -140,7 +140,7 @@ export async function executeMainGameContextAction(
       gameEventBus.emit('evt:open-pet-panel');
       return;
     }
-    gameEventBus.emit('cmd:pet-care-mode', { active: true });
+    gameEventBus.emit('cmd:request-pet-care');
     ctx.onNotice('Vuốt trực tiếp lên mèo — chọn đồ trên thanh (1–8) rồi J.');
     return;
   }
@@ -169,7 +169,7 @@ export async function executeMainGameContextAction(
       const kind = sku === 'toy_cardboard_box' ? 'toy_box' : 'toy_yarn';
       gameEventBus.emit('cmd:pet-care-action', { kind, sku });
       if (!isPetCareModeActive()) {
-        gameEventBus.emit('cmd:pet-care-mode', { active: true });
+        gameEventBus.emit('cmd:request-pet-care');
       }
       ctx.onNotice(sku === 'toy_cardboard_box' ? 'Bé chui vào hộp!' : 'Cuộn len lăn tăm tắp~');
       return;
@@ -181,7 +181,7 @@ export async function executeMainGameContextAction(
   if (code === 'place_cardboard_box') {
     if (ctx.livingPetLocalSimulation && ctx.hasPet) {
       gameEventBus.emit('cmd:pet-care-action', { kind: 'toy_box', sku: 'toy_cardboard_box' });
-      if (!isPetCareModeActive()) gameEventBus.emit('cmd:pet-care-mode', { active: true });
+      if (!isPetCareModeActive()) gameEventBus.emit('cmd:request-pet-care');
       ctx.onNotice('Đặt hộp xuống để bé chơi.');
       return;
     }

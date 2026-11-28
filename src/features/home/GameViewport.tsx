@@ -39,6 +39,7 @@ interface GameViewportProps {
   contextualInteractionHud?: boolean;
   physicalHomeStorage?: boolean;
   movementConnection: number | null;
+  sharedLivingWorld?: boolean;
   toast: { message: string; isError?: boolean } | null;
 }
 
@@ -65,6 +66,7 @@ export function GameViewport({
   contextualInteractionHud = false,
   physicalHomeStorage = false,
   movementConnection,
+  sharedLivingWorld,
   toast,
 }: GameViewportProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -146,10 +148,11 @@ export function GameViewport({
       worldId,
       localUserId,
       sessionId,
+      sharedLivingWorld,
       members,
       placements,
     });
-  }, [sceneReady, worldId, localUserId, sessionId, members, placements]);
+  }, [sceneReady, worldId, localUserId, sessionId, sharedLivingWorld, members, placements]);
 
   useEffect(() => {
     if (!sceneReady) return;

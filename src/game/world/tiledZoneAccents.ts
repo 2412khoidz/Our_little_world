@@ -1,21 +1,11 @@
+import type { ChickenActorState, CrabActorState, DuckActorState, SheepActorState, SnailActorState } from '../../shared/world/emergentWorldBehavior';
 import Phaser from 'phaser';
 import type { MapId } from '../../shared/types';
 import { TILE_SIZE } from '../../shared/maps';
 import extIds from '../art/worldExtendedArtIds.json';
 import { BEACH_CRAB_SHEET_KEY, SNAIL_SHEET_KEY, WORLD_PROPS_KEY } from '../art/worldAtlas';
 import { createAmbientMotes, placeSoftShadow, placeWarmLight, type FloatingMote } from '../artDemos/demoHelpers';
-import {
-  createChickenActorState,
-  createCrabActorState,
-  createDuckActorState,
-  createSheepActorState,
-  createSnailActorState,
-  type ChickenActorState,
-  type CrabActorState,
-  type DuckActorState,
-  type SheepActorState,
-  type SnailActorState,
-} from '../../shared/world/emergentWorldBehavior';
+import { createAmbientChickens, createAmbientCrabs, createAmbientDucks, createAmbientSheep, createAmbientSnails } from '../../shared/world/livingWorldSpawns';
 import { getStaticZonePropSpecs } from '../../shared/world/zonePropColliders';
 import { spawnAmbientDonorAnimal } from '../farming/ambientAnimalVisualAdapter';
 
@@ -123,14 +113,12 @@ function addHollowmereProp(
 function spawnSnails(
   scene: Phaser.Scene,
   pushLayer: (obj: Phaser.GameObjects.GameObject) => void,
-  prefix: string,
-  specs: ReadonlyArray<readonly [number, number, 'x' | 'y', number]>,
+  mapId: MapId,
   out: AmbientSnailHandle[],
 ): void {
   if (!scene.textures.exists(SNAIL_SHEET_KEY) || !scene.anims.exists('olw-snail')) return;
-  for (const [idx, [tx, ty, axis, span]] of specs.entries()) {
-    const homeX = tx * TILE_SIZE + 8;
-    const homeY = ty * TILE_SIZE + 12;
+  for (const state of createAmbientSnails(mapId)) {
+    const { x: homeX, y: homeY } = state;
     const shadow = placeSoftShadow(scene, homeX, homeY - 1, 8, 3, homeY - 2, 0.3);
     const sp = scene.add
       .sprite(homeX, homeY, SNAIL_SHEET_KEY, 0)
@@ -143,7 +131,7 @@ function spawnSnails(
     out.push({
       sprite: sp,
       shadow,
-      state: createSnailActorState(`${prefix}_snail_${idx}`, homeX, homeY, axis, span, idx * 1.5),
+      state,
     });
   }
 }
@@ -183,16 +171,8 @@ export function applyTiledZoneAccents(
 
   if (mapId === 'farm') {
     // Verified Pond 0 water tiles: x=31..34, y=5..7; Pond 1 water tiles: x=50..53, y=8..10
-    const farmPondDucks = [
-      { id: 'farm_pond_duck_0', x: 32.3, y: 6.1, bounds: { minX: 31.4 * TILE_SIZE, maxX: 34.6 * TILE_SIZE, minY: 5.4 * TILE_SIZE, maxY: 7.4 * TILE_SIZE }, phase: 0.4 },
-      { id: 'farm_pond_duck_1', x: 33.7, y: 6.9, bounds: { minX: 31.4 * TILE_SIZE, maxX: 34.6 * TILE_SIZE, minY: 5.4 * TILE_SIZE, maxY: 7.4 * TILE_SIZE }, phase: 1.9 },
-      { id: 'farm_pond_duck_2', x: 51.3, y: 9.1, bounds: { minX: 50.4 * TILE_SIZE, maxX: 53.6 * TILE_SIZE, minY: 8.4 * TILE_SIZE, maxY: 10.4 * TILE_SIZE }, phase: 1.1 },
-      { id: 'farm_pond_duck_3', x: 52.7, y: 9.8, bounds: { minX: 50.4 * TILE_SIZE, maxX: 53.6 * TILE_SIZE, minY: 8.4 * TILE_SIZE, maxY: 10.4 * TILE_SIZE }, phase: 2.7 },
-    ] as const;
-    for (const d of farmPondDucks) {
-      const sx = d.x * TILE_SIZE;
-      const sy = d.y * TILE_SIZE;
-      const state = createDuckActorState(d.id, sx, sy, d.bounds, d.phase);
+    for (const state of createAmbientDucks(mapId)) {
+      const { x: sx, y: sy } = state;
       const spawned = spawnAmbientDonorAnimal(scene, {
         kind: 'duck',
         x: sx,
@@ -214,19 +194,8 @@ export function applyTiledZoneAccents(
       });
     }
 
-    for (const [idx, [cx, cy]] of (
-      [
-        [10, 14],
-        [12, 16],
-        [15, 24],
-        [24, 25],
-        [35, 17],
-        [44, 19],
-      ] as const
-    ).entries()) {
-      const homeX = cx * TILE_SIZE;
-      const homeY = cy * TILE_SIZE;
-      const state = createChickenActorState(`farm_chicken_${idx}`, homeX, homeY, idx * 1.5);
+    for (const state of createAmbientChickens(mapId)) {
+      const { x: homeX, y: homeY } = state;
       const spawned = spawnAmbientDonorAnimal(scene, {
         kind: 'chicken',
         x: homeX,
@@ -253,17 +222,8 @@ export function applyTiledZoneAccents(
     }
 
     // Real open green grass pastures away from plowed soil
-    for (const [idx, [sx, sy]] of (
-      [
-        [37, 6],
-        [42, 7],
-        [46, 14],
-        [55, 16],
-      ] as const
-    ).entries()) {
-      const homeX = sx * TILE_SIZE;
-      const homeY = sy * TILE_SIZE;
-      const state = createSheepActorState(`farm_sheep_${idx}`, homeX, homeY, idx * 1.9);
+    for (const state of createAmbientSheep(mapId)) {
+      const { x: homeX, y: homeY } = state;
       const spawned = spawnAmbientDonorAnimal(scene, {
         kind: 'sheep',
         x: homeX,
@@ -295,16 +255,7 @@ export function applyTiledZoneAccents(
       place(extIds.props.beehive, 40.5 * TILE_SIZE, 27 * TILE_SIZE, 0.5, 1, 27 * TILE_SIZE);
     }
 
-    spawnSnails(
-      scene,
-      pushLayer,
-      'farm',
-      [
-        [35, 8, 'x', 20],
-        [51, 12, 'x', 18],
-      ],
-      snails,
-    );
+    spawnSnails(scene, pushLayer, mapId, snails);
 
     pushLayer(placeWarmLight(scene, 13.5 * TILE_SIZE, 5.5 * TILE_SIZE, 36, 0xffd284, 0.22, 860));
     pushLayer(placeWarmLight(scene, 29.5 * TILE_SIZE, 20 * TILE_SIZE, 44, 0xffd896, 0.22, 860));
@@ -329,25 +280,8 @@ export function applyTiledZoneAccents(
       place(extIds.props.picnic_blanket, pic.x, pic.y, 0.5, 0.5, 3);
     }
     // Verified upper pond water tiles in village.json (x=36..43, y=9)
-    const vDucks = [
-      { id: 'village_pond_duck_0', x: 38.0, y: 9.2 },
-      { id: 'village_pond_duck_1', x: 41.2, y: 9.4 },
-    ] as const;
-    for (const [idx, d] of vDucks.entries()) {
-      const sx = d.x * TILE_SIZE;
-      const sy = d.y * TILE_SIZE;
-      const state = createDuckActorState(
-        d.id,
-        sx,
-        sy,
-        {
-          minX: 36.8 * TILE_SIZE,
-          maxX: 43.0 * TILE_SIZE,
-          minY: 8.9 * TILE_SIZE,
-          maxY: 9.7 * TILE_SIZE,
-        },
-        idx * 2.1,
-      );
+    for (const state of createAmbientDucks(mapId)) {
+      const { x: sx, y: sy } = state;
       const spawned = spawnAmbientDonorAnimal(scene, {
         kind: 'duck',
         x: sx,
@@ -368,17 +302,8 @@ export function applyTiledZoneAccents(
         currentAnimKey: spawned.currentAnimKey,
       });
     }
-    for (const [idx, [cx, cy]] of (
-      [
-        [23, 32],
-        [24, 30],
-        [47, 30],
-        [52, 28],
-      ] as const
-    ).entries()) {
-      const homeX = cx * TILE_SIZE;
-      const homeY = cy * TILE_SIZE;
-      const state = createChickenActorState(`village_chicken_${idx}`, homeX, homeY, idx * 1.8);
+    for (const state of createAmbientChickens(mapId)) {
+      const { x: homeX, y: homeY } = state;
       const spawned = spawnAmbientDonorAnimal(scene, {
         kind: 'chicken',
         x: homeX,
@@ -403,16 +328,7 @@ export function applyTiledZoneAccents(
         currentAnimKey: spawned.currentAnimKey,
       });
     }
-    spawnSnails(
-      scene,
-      pushLayer,
-      'village',
-      [
-        [46, 27, 'x', 18],
-        [44, 13, 'x', 20],
-      ],
-      snails,
-    );
+    spawnSnails(scene, pushLayer, mapId, snails);
     const bounds = { x: 24, y: 24, w: worldWidthPx - 48, h: worldHeightPx - 48 };
     return { motes: createAmbientMotes(scene, bounds, 'petal', 12), moteBounds: bounds, chickens, ducks, snails };
   }
@@ -426,17 +342,8 @@ export function applyTiledZoneAccents(
     }
 
     if (scene.textures.exists(BEACH_CRAB_SHEET_KEY) && scene.anims.exists('olw-crab')) {
-      const crabSpecs = [
-        [24.4, 10, 'y', 24],
-        [26.2, 12, 'y', 26],
-        [25.2, 13, 'y', 22],
-        [24.4, 18, 'y', 24],
-        [23.2, 22, 'y', 24],
-        [22.4, 26, 'y', 22],
-      ] as const;
-      for (const [idx, [tx, ty, axis, span]] of crabSpecs.entries()) {
-        const homeX = tx * TILE_SIZE;
-        const homeY = ty * TILE_SIZE;
+      for (const state of createAmbientCrabs(mapId)) {
+        const { x: homeX, y: homeY } = state;
         const shadow = placeSoftShadow(scene, homeX, homeY - 1, 9, 3.5, homeY - 2, 0.34);
         const crabSprite = scene.add
           .sprite(homeX, homeY, BEACH_CRAB_SHEET_KEY, 0)
@@ -449,23 +356,12 @@ export function applyTiledZoneAccents(
         crabs.push({
           sprite: crabSprite,
           shadow,
-          state: createCrabActorState(`beach_crab_${idx}`, homeX, homeY, axis, span, idx * 1.4),
+          state,
         });
       }
     }
 
-    spawnSnails(
-      scene,
-      pushLayer,
-      'beach',
-      [
-        [19, 12, 'y', 20],
-        [20, 19, 'x', 18],
-        [19, 25, 'y', 18],
-        [21, 28, 'x', 20],
-      ],
-      snails,
-    );
+    spawnSnails(scene, pushLayer, mapId, snails);
 
     for (let i = 0; i < 14; i += 1) {
       const wx = (29 + (i * 5) % 24) * TILE_SIZE + 8;
@@ -492,17 +388,7 @@ export function applyTiledZoneAccents(
   }
 
   if (mapId === 'forest') {
-    spawnSnails(
-      scene,
-      pushLayer,
-      'forest',
-      [
-        [12, 26, 'y', 20],
-        [11, 18, 'x', 16],
-        [15, 32, 'y', 18],
-      ],
-      snails,
-    );
+    spawnSnails(scene, pushLayer, mapId, snails);
     pushLayer(placeWarmLight(scene, 21.5 * TILE_SIZE, 18 * TILE_SIZE, 40, 0xdcf79e, 0.2, 860));
     pushLayer(placeWarmLight(scene, 11.5 * TILE_SIZE, 22 * TILE_SIZE, 36, 0xffe49e, 0.18, 860));
     const bounds = { x: 16, y: 16, w: worldWidthPx - 32, h: worldHeightPx - 32 };

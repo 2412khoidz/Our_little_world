@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PetLivingMainGameDriver } from '../../src/game/pet/PetLivingMainGameDriver';
+import { PetLivingMainGameDriver } from '../../src/shared/petLiving/mainGame/PetLivingMainGameDriver';
 import { mapWorldPetStateToOlwCatAnim } from '../../src/shared/petLiving/petMovement/livingCatWorldAnimMap';
 import { getMapDefinition, TILE_SIZE } from '../../src/shared/maps';
 import { buildMovementCollisionGrid } from '../../src/shared/placement';

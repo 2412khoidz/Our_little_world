@@ -1,3 +1,4 @@
+import type { LivingInteraction, LivingWorldFrame } from '../shared/world/livingWorldState';
 import type { PhysicalDrop } from '../shared/inventory/physicalInventory';
 import type { HeldItemState, InteractableTarget } from '../shared/interaction/interactionTypes';
 import type { CoupleEmoteId, CouplePostureKind } from '../shared/couple/coupleTypes';
@@ -21,6 +22,7 @@ export interface WorldSyncPayload {
   worldId: string;
   localUserId: string;
   sessionId: string;
+  sharedLivingWorld?: boolean;
   members: WorldMember[];
   placements: FurniturePlacement[];
 }
@@ -71,6 +73,9 @@ export interface GameDiagnosticsSnapshot {
 export interface GameEventMap {
   // React -> Phaser
   'cmd:sync-world': WorldSyncPayload;
+  'cmd:living-world': LivingWorldFrame;
+  'cmd:request-pet-care': undefined;
+  'evt:living-interaction': LivingInteraction;
   'cmd:set-map': { mapId: MapId; spawnTile?: { tileX: number; tileY: number }; portalId?: string };
   'cmd:remote-movement': MovementPacket;
   'cmd:set-movement-connection': number | null;

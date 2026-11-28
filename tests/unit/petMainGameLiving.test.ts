@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLivingPetLocalSimulationEnabled } from '../../src/shared/petLiving/mainGame/petLivingDevFlag';
 import { buildMainGamePetAffordances } from '../../src/shared/petLiving/mainGame/petMainGameAffordances';
 import { buildDefaultStarterPlacements } from '../../src/shared/catalog';
-import { PetLivingMainGameDriver } from '../../src/game/pet/PetLivingMainGameDriver';
+import { PetLivingMainGameDriver } from '../../src/shared/petLiving/mainGame/PetLivingMainGameDriver';
 import { createDefault8Needs } from '../../src/shared/petLiving/petIntelligenceConfig';
 import { TILE_SIZE } from '../../src/shared/maps';
 
