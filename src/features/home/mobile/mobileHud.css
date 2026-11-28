@@ -854,3 +854,167 @@ html[data-olw-focus-expanded='1'] {
   overflow: auto;
   max-height: calc(var(--olw-vvh, 100dvh) - 256px - var(--safe-top) - var(--safe-bottom));
 }
+
+/* The custom frame shares its measurements with the editor's placement solver. */
+.olw-custom-hud-frame {
+  position: fixed;
+  inset: calc(69px + var(--safe-top)) calc(6px + var(--safe-right))
+    calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left));
+  z-index: var(--z-game-hud, 33);
+  pointer-events: none;
+}
+
+.olw-custom-control {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.olw-custom-hud-frame .olw-custom-control > button {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 !important;
+  pointer-events: auto;
+}
+
+.app-shell .olw-custom-hud-frame .olw-touch-joystick,
+.app-shell .olw-custom-hud-frame .physical-hotbar {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.app-shell .olw-custom-hud-frame .olw-touch-joystick__ring {
+  width: 88%;
+  height: 88%;
+}
+
+.app-shell .olw-custom-hud-frame .olw-touch-joystick__knob {
+  width: 44%;
+  height: 44%;
+}
+
+.olw-custom-hud-frame .olw-touch-joystick__floating-hint {
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.olw-custom-hud-frame .physical-hotbar__slots,
+.olw-custom-hud-frame .olw-hotbar-tray {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  gap: 3px;
+  overflow: auto;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+
+.olw-custom-hud-frame .physical-hotbar__controls {
+  height: 100%;
+}
+
+.olw-custom-hud-frame .physical-hotbar__controls > button {
+  min-width: 44px;
+  height: 100%;
+}
+
+.olw-custom-hud-frame .physical-hotbar .nuvora-sl,
+.olw-custom-hud-frame .olw-hotbar-tray .olw-hotbar-slot,
+.olw-custom-hud-frame .olw-hotbar-page-btn {
+  flex: 1 0 44px;
+  min-width: 44px;
+  min-height: 0;
+  height: 100%;
+}
+
+.olw-hud-editor__panel {
+  box-sizing: border-box;
+  width: min(760px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 12px;
+  color: #fff0d1;
+  background: #35231c;
+  display: grid;
+  gap: 10px;
+}
+
+.olw-hud-editor__panel header,
+.olw-hud-editor__panel footer,
+.olw-hud-editor__choices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.olw-hud-editor__panel h2 { margin: 0; font-size: 1.05rem; }
+.olw-hud-editor__choices { justify-content: start; }
+
+.olw-hud-editor__choices button,
+.olw-hud-editor__options select {
+  color: #ffebcc;
+  background: #513728;
+  border: 1px solid #b98852;
+  border-radius: 5px;
+  padding: 6px;
+  min-height: 36px;
+}
+
+.olw-hud-editor__choices button[aria-pressed='true'] { background: #815735; }
+.olw-hud-editor__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(126px, 0.58fr); gap: 12px; }
+
+.olw-hud-editor__preview {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: auto;
+  background-color: #384638;
+  background-image:
+    linear-gradient(90deg, #ffe0a512 1px, transparent 1px),
+    linear-gradient(#ffe0a512 1px, transparent 1px);
+  background-size: 16px 16px;
+  outline: 1px solid #b98852;
+  border-radius: 4px;
+  touch-action: none;
+}
+
+.olw-hud-editor__preview > button {
+  position: absolute;
+  padding: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid #bc8754;
+  border-radius: 4px;
+  color: #fff0d1;
+  background: #64452e;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.olw-hud-editor__preview > button[aria-pressed='true'] { outline: 2px solid #ffe082; z-index: 1; }
+.olw-hud-editor__preview > button[data-preview-control='joystick'] { border-radius: 50%; background: #513728; }
+.olw-hud-editor__preview > button svg { width: 60%; height: 65%; pointer-events: none; }
+.olw-hud-editor__preview i { flex: 1; height: 76%; background: #9f7754; border: 1px solid #34261d; }
+.olw-hud-editor__stick { width: 44%; height: 44%; border-radius: 50%; background: #e2b777; }
+.olw-hud-editor__options { display: grid; gap: 6px; align-content: start; }
+.olw-hud-editor__options label { display: grid; gap: 3px; font-size: 0.82rem; }
+.olw-hud-editor__options :is(input, select) { width: 100%; }
+.olw-hud-editor__options input { accent-color: #eab86e; }
+.olw-hud-editor__panel footer { justify-content: end; }
+
+
+.olw-hud-editor__preview > button[data-preview-mode='floating'] { border-style: dashed; }

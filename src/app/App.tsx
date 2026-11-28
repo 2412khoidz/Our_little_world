@@ -53,6 +53,8 @@ import { consumeHandFoodInCare } from '../features/petCare/petCareHandFeedAuthor
 import { PetCareTouchOverlay } from '../features/petCare/PetCareTouchOverlay';
 import { MenuModal } from '../features/home/MenuModal';
 import { MobileNavDrawer } from '../features/home/mobile/MobileNavDrawer';
+import { MobileHudEditor } from '../features/home/mobile/MobileHudEditor';
+import { MobileHudFrame } from '../features/home/mobile/MobileHudFrame';
 import { MobileTopHud } from '../features/home/mobile/MobileTopHud';
 import { QuickNavBar } from '../features/home/QuickNavBar';
 import { TopStatusBar } from '../features/home/TopStatusBar';
@@ -338,6 +340,8 @@ function MainCoupleApp({
     isFocusExpanded,
     joystickEnabled: showJoystick,
     joystickMode,
+    mobileHud,
+    saveMobileHud,
     toggleJoystickEnabled,
   } = useGlobalViewport();
   const backend = useMemo(() => getWorldBackend(), []);
@@ -387,6 +391,7 @@ function MainCoupleApp({
     | 'invite'
     | 'avatar'
     | 'menu'
+    | 'mobile_hud'
     | 'pwa'
     | 'spike'
     | 'inventory'
@@ -2918,7 +2923,7 @@ function MainCoupleApp({
   }
 
   const hasBaseModal = activeModal !== null || previewNotice !== null || activeNpcDialogue !== null;
-  const isAnyModalOpen = hasBaseModal || tradeOpen;
+  const isAnyModalOpen = hasBaseModal || tradeOpen || outdoorNavOpen;
   const kibbleCount = getSharedKibbleQty(inventorySnapshot?.items ?? []);
   const petFeedCooldownMs = petSnapshot
     ? getPetActionCooldownRemainingMs('feed', petSnapshot.lastFedAtMs, coupleClockNowMs)
@@ -2929,6 +2934,8 @@ function MainCoupleApp({
     worldSnapshot.members.find((m) => m.userId !== currentUser.userId) ?? null;
 
   const isMobileHud = layoutMode !== 'desktop';
+  const hudOrientation = layoutMode === 'mobile-landscape' ? 'landscape' : 'portrait';
+  const touchLayout = isMobileHud && !petCareMode && !decorateActive ? mobileHud[hudOrientation] : null;
 
   return (
     <div
@@ -2938,6 +2945,7 @@ function MainCoupleApp({
       data-hud-mode={layoutMode}
       data-focus-expanded={isFocusExpanded ? '1' : '0'}
     >
+      <MobileHudFrame layout={touchLayout} orientation={hudOrientation}>
       <div id="olw-gameplay-modal-root" />
       <PwaStatusBanner />
 
@@ -3067,7 +3075,8 @@ function MainCoupleApp({
         decoratePreviewRotated={decoratePreviewRotated}
         decorateDevSandbox={Boolean(import.meta.env.DEV && decorateSandboxUnlocked)}
         showJoystick={showJoystick}
-        joystickMode={joystickMode}
+        joystickMode={touchLayout?.mode ?? joystickMode}
+        joystickDeadzone={touchLayout?.deadzone}
         hudLayoutMode={layoutMode}
         petCareActive={petCareMode}
         movementConnection={connectionStatus === 'connected' ? movementConnectionVersion : null}
@@ -3448,6 +3457,7 @@ function MainCoupleApp({
                 }
               : undefined
           }
+          onOpenHudEditor={() => setActiveModal('mobile_hud')}
           onOpenPwaGuide={() => setActiveModal('pwa')}
           onOpenSpikeLab={
             import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('spike') : undefined
@@ -3494,6 +3504,7 @@ function MainCoupleApp({
           backendMode={backend.mode}
           showJoystick={showJoystick}
           onToggleJoystick={toggleJoystickEnabled}
+          onOpenHudEditor={() => setActiveModal('mobile_hud')}
           onOpenInvite={() => setActiveModal('invite')}
           onOpenInventory={
             backend.inventory
@@ -3607,6 +3618,12 @@ function MainCoupleApp({
           }}
           onClose={() => setActiveModal(null)}
         />
+      )}
+
+      {activeModal === 'mobile_hud' && (
+        <MobileHudEditor settings={mobileHud} orientation={hudOrientation} joystickMode={joystickMode}
+          onSave={(settings) => { saveMobileHud(settings); setActiveModal('menu'); }}
+          onClose={() => setActiveModal('menu')} />
       )}
 
       {activeModal === 'pwa' && <IosInstallModal onClose={() => setActiveModal(null)} />}
@@ -4200,6 +4217,7 @@ function MainCoupleApp({
           </div>
         </div>
       )}
+      </MobileHudFrame>
     </div>
   );
 }

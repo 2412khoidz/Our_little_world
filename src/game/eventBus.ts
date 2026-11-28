@@ -248,6 +248,11 @@ export interface GameEventMap {
   'evt:nearby-interactable': NearbyInteractable | null;
   'evt:interaction-frame': InteractionFramePayload;
   'evt:diagnostics': GameDiagnosticsSnapshot;
+  'evt:touch-farm-request': {
+    plotId: number;
+    held: HeldItemState;
+    accept: () => void;
+  };
   'evt:farm-plot-click-request': {
     plotId: number;
     action: 'till' | 'plant' | 'water' | 'harvest';

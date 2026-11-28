@@ -12,6 +12,7 @@ import type {
   WorldMember,
 } from '../../shared/types';
 import type { HudLayoutMode, JoystickMode } from '../../shared/viewport/viewportPolicy';
+import { MobileHudControl } from './mobile/MobileHudControl';
 import { TouchJoystick } from './mobile/TouchJoystick';
 
 interface GameViewportProps {
@@ -29,6 +30,7 @@ interface GameViewportProps {
   decorateDevSandbox?: boolean;
   showJoystick: boolean;
   joystickMode?: JoystickMode;
+  joystickDeadzone?: number;
   hudLayoutMode?: HudLayoutMode;
   petCareActive?: boolean;
   isModalOpen: boolean;
@@ -55,6 +57,7 @@ export function GameViewport({
   decorateDevSandbox = false,
   showJoystick,
   joystickMode = 'fixed',
+  joystickDeadzone,
   hudLayoutMode = 'desktop',
   petCareActive = false,
   isModalOpen,
@@ -255,13 +258,16 @@ export function GameViewport({
         </div>
       )}
 
+      <MobileHudControl id="joystick">
       <TouchJoystick
         key={currentMapId}
         visible={showJoystick}
         disabled={decorateActive || isModalOpen || petCareActive}
         mode={joystickMode}
+        deadzone={joystickDeadzone}
         layoutMode={hudLayoutMode}
       />
+      </MobileHudControl>
     </div>
   );
 }

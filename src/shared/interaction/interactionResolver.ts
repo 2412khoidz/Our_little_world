@@ -7,6 +7,7 @@ import {
 } from './economyInteractablePolicy';
 import { parseDonorFishingSpot } from '../donor/donorFishingSpots';
 import { isFarmPlotPixelAdjacent } from '../farming/farmAdjacency';
+import { MAX_WATERINGS_PER_CYCLE } from '../farming/crops';
 import { farmPlotInspectLabelVi } from '../farming/farmPlotInspect';
 import { shopRecoveryEntryForTarget } from '../world/shopRecoveryCoordination';
 import type { FarmPlotView } from '../farming/farmSnapshotTypes';
@@ -90,7 +91,7 @@ function plotViewForTarget(
 }
 
 function inspectCropPlotAction(
-  target: InteractableTarget,
+  target: Pick<InteractableTarget, 'id'>,
   plot: FarmPlotView,
   serverNowMs: number,
 ): ContextualAction {
@@ -101,6 +102,127 @@ function inspectCropPlotAction(
     targetId: target.id,
     available: true,
   };
+}
+
+export function resolveCropPlotAction(
+  target: Pick<InteractableTarget, 'id'>,
+  held: HeldItemState,
+  plot: FarmPlotView | undefined,
+  serverNowMs: number,
+): ContextualAction {
+  const plotReady = Boolean(
+    plot?.soil === 'planted' &&
+      (plot.ready ||
+        (typeof plot.harvestReadyAtMs === 'number' && serverNowMs >= plot.harvestReadyAtMs)),
+  );
+  // Harvest ripe crop regardless of which tool/seed is currently held
+  if (plotReady) {
+    return {
+      code: 'harvest_crop',
+      keyHint: 'J',
+      labelVi: 'Thu hoạch',
+      targetId: target.id,
+      available: true,
+    };
+  }
+  if (held.itemSku === 'tool_hoe' || held.itemSku?.startsWith('tool_hoe_')) {
+    if (plot && plot.soil !== 'empty') {
+      return inspectCropPlotAction(target, plot, serverNowMs);
+    }
+    return {
+      code: 'till_plot',
+      keyHint: 'J',
+      labelVi: 'Cuốc đất',
+      targetId: target.id,
+      available: true,
+    };
+  }
+  if (held.itemSku?.startsWith('seed_')) {
+    if (plot && plot.soil !== 'tilled') {
+      return inspectCropPlotAction(target, plot, serverNowMs);
+    }
+    return {
+      code: 'plant_crop',
+      keyHint: 'J',
+      labelVi: `Gieo ${held.labelVi}`,
+      targetId: target.id,
+      available: true,
+    };
+  }
+  if (held.itemSku?.startsWith('fert_')) {
+    if (plot && plot.soil === 'empty') {
+      return inspectCropPlotAction(target, plot, serverNowMs);
+    }
+    return {
+      code: 'fertilize_plot',
+      keyHint: 'J',
+      labelVi: `Bón ${held.labelVi}`,
+      targetId: target.id,
+      available: true,
+    };
+  }
+  if (held.itemSku?.startsWith('sprinkler_')) {
+    return {
+      code: 'place_sprinkler',
+      keyHint: 'J',
+      labelVi: `Đặt ${held.labelVi}`,
+      targetId: target.id,
+      available: !plot?.sprinkler,
+      reasonVi: plot?.sprinkler ? 'Ô này đã đặt vòi phun.' : undefined,
+    };
+  }
+  if (
+    held.itemSku === 'tool_watering_can' ||
+    held.itemSku === 'water_pitcher' ||
+    held.itemSku?.startsWith('tool_can_')
+  ) {
+    if (plot && plot.soil === 'planted' && !plot.ready) {
+      return {
+        code: 'water_crop',
+        keyHint: 'J',
+        labelVi: 'Tưới cây',
+        targetId: target.id,
+        available: true,
+      };
+    }
+    if (plot) return inspectCropPlotAction(target, plot, serverNowMs);
+    return {
+      code: 'water_crop',
+      keyHint: 'J',
+      labelVi: 'Tưới cây',
+      targetId: target.id,
+      available: false,
+      reasonVi: 'Không có cây đang lớn trên ô này.',
+    };
+  }
+  if (plot) {
+    return inspectCropPlotAction(target, plot, serverNowMs);
+  }
+  return {
+    code: 'inspect_prop',
+    keyHint: 'J',
+    labelVi: 'Ô ruộng',
+    targetId: target.id,
+    available: true,
+  };
+}
+
+export function resolveDirectCropPlotAction(
+  id: string, held: HeldItemState, plot: FarmPlotView, serverNowMs: number,
+): ContextualAction | null {
+  const action = resolveCropPlotAction({ id }, held, plot, serverNowMs);
+  switch (action.code) {
+    case 'till_plot':
+    case 'plant_crop':
+    case 'harvest_crop':
+      return action.available ? action : null;
+    case 'water_crop':
+      return action.available && plot.waterCount < MAX_WATERINGS_PER_CYCLE ? action : null;
+    case 'fertilize_plot':
+      return action.available && !plot.fertilizer ? action : null;
+    default:
+      return null;
+  }
 }
 
 function actionForTarget(
@@ -273,104 +395,8 @@ function actionForTarget(
     }
     case 'portal':
       return { code: 'use_portal', keyHint: 'J', labelVi: target.labelVi, targetId: target.id, available: true };
-    case 'crop_plot': {
-      const plot = plotViewForTarget(target, farmPlotByIndex);
-      const plotReady = Boolean(
-        plot?.soil === 'planted' &&
-          (plot.ready ||
-            (typeof plot.harvestReadyAtMs === 'number' && serverNowMs >= plot.harvestReadyAtMs)),
-      );
-      // Harvest ripe crop regardless of which tool/seed is currently held
-      if (plotReady) {
-        return {
-          code: 'harvest_crop',
-          keyHint: 'J',
-          labelVi: 'Thu hoạch',
-          targetId: target.id,
-          available: true,
-        };
-      }
-      if (held.itemSku === 'tool_hoe' || held.itemSku?.startsWith('tool_hoe_')) {
-        if (plot && plot.soil !== 'empty') {
-          return inspectCropPlotAction(target, plot, serverNowMs);
-        }
-        return {
-          code: 'till_plot',
-          keyHint: 'J',
-          labelVi: 'Cuốc đất',
-          targetId: target.id,
-          available: true,
-        };
-      }
-      if (held.itemSku?.startsWith('seed_')) {
-        if (plot && plot.soil !== 'tilled') {
-          return inspectCropPlotAction(target, plot, serverNowMs);
-        }
-        return {
-          code: 'plant_crop',
-          keyHint: 'J',
-          labelVi: `Gieo ${held.labelVi}`,
-          targetId: target.id,
-          available: true,
-        };
-      }
-      if (held.itemSku?.startsWith('fert_')) {
-        if (plot && plot.soil === 'empty') {
-          return inspectCropPlotAction(target, plot, serverNowMs);
-        }
-        return {
-          code: 'fertilize_plot',
-          keyHint: 'J',
-          labelVi: `Bón ${held.labelVi}`,
-          targetId: target.id,
-          available: true,
-        };
-      }
-      if (held.itemSku?.startsWith('sprinkler_')) {
-        return {
-          code: 'place_sprinkler',
-          keyHint: 'J',
-          labelVi: `Đặt ${held.labelVi}`,
-          targetId: target.id,
-          available: !plot?.sprinkler,
-          reasonVi: plot?.sprinkler ? 'Ô này đã đặt vòi phun.' : undefined,
-        };
-      }
-      if (
-        held.itemSku === 'tool_watering_can' ||
-        held.itemSku === 'water_pitcher' ||
-        held.itemSku?.startsWith('tool_can_')
-      ) {
-        if (plot && plot.soil === 'planted' && !plot.ready) {
-          return {
-            code: 'water_crop',
-            keyHint: 'J',
-            labelVi: 'Tưới cây',
-            targetId: target.id,
-            available: true,
-          };
-        }
-        if (plot) return inspectCropPlotAction(target, plot, serverNowMs);
-        return {
-          code: 'water_crop',
-          keyHint: 'J',
-          labelVi: 'Tưới cây',
-          targetId: target.id,
-          available: false,
-          reasonVi: 'Không có cây đang lớn trên ô này.',
-        };
-      }
-      if (plot) {
-        return inspectCropPlotAction(target, plot, serverNowMs);
-      }
-      return {
-        code: 'inspect_prop',
-        keyHint: 'J',
-        labelVi: 'Ô ruộng',
-        targetId: target.id,
-        available: true,
-      };
-    }
+    case 'crop_plot':
+      return resolveCropPlotAction(target, held, plotViewForTarget(target, farmPlotByIndex), serverNowMs);
     case 'shop_npc':
       if (target.id.startsWith('npc:')) {
         return { code: 'talk_npc', keyHint: 'J', labelVi: target.labelVi, targetId: target.id, available: true };

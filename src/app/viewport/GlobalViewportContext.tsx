@@ -25,6 +25,10 @@ import {
   type ViewportMetrics,
 } from '../../shared/viewport/viewportPolicy';
 
+import {
+  EMPTY_MOBILE_HUD, MOBILE_HUD_STORAGE_KEY, normalizeMobileHud, type MobileHudSettings,
+} from '../../shared/viewport/mobileHudLayout';
+
 const STORAGE_ORIENTATION_KEY = 'olw:orientation-pref:v1';
 const STORAGE_JOYSTICK_MODE_KEY = 'olw:joystick-mode:v1';
 const STORAGE_JOYSTICK_VISIBLE_KEY = 'olw:joystick-visible:v1';
@@ -51,6 +55,8 @@ export interface GlobalViewportContextValue {
   manualRotateHint: ManualRotateHint;
   joystickMode: JoystickMode;
   joystickEnabled: boolean;
+  mobileHud: MobileHudSettings;
+  saveMobileHud: (settings: MobileHudSettings) => void;
   setOrientationPreference: (pref: OrientationPreference) => void;
   setJoystickMode: (mode: JoystickMode) => void;
   setJoystickEnabled: (enabled: boolean) => void;
@@ -226,6 +232,25 @@ export function GlobalViewportProvider({
   const [orientationPreference, setOrientationPreferenceState] = useState<OrientationPreference>(() =>
     readStoredOrientationPreference(),
   );
+  const [mobileHud, setMobileHud] = useState<MobileHudSettings>(() => {
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(MOBILE_HUD_STORAGE_KEY) ?? 'null');
+      return {
+        portrait: normalizeMobileHud(raw?.portrait, 'portrait'),
+        landscape: normalizeMobileHud(raw?.landscape, 'landscape'),
+      };
+    } catch {
+      return EMPTY_MOBILE_HUD;
+    }
+  });
+  const saveMobileHud = useCallback((settings: MobileHudSettings) => {
+    setMobileHud(settings);
+    try {
+      window.localStorage.setItem(MOBILE_HUD_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Settings still apply for this session if the browser blocks local storage.
+    }
+  }, []);
   const [joystickMode, setJoystickModeState] = useState<JoystickMode>(() => readStoredJoystickMode());
   const [joystickOverride, setJoystickOverride] = useState<boolean | null>(() =>
     readStoredJoystickOverride(),
@@ -468,6 +493,8 @@ export function GlobalViewportProvider({
       manualRotateHint,
       joystickMode,
       joystickEnabled,
+      mobileHud,
+      saveMobileHud,
       setOrientationPreference,
       setJoystickMode,
       setJoystickEnabled,
@@ -491,6 +518,8 @@ export function GlobalViewportProvider({
       manualRotateHint,
       joystickMode,
       joystickEnabled,
+      mobileHud,
+      saveMobileHud,
       setOrientationPreference,
       setJoystickMode,
       setJoystickEnabled,

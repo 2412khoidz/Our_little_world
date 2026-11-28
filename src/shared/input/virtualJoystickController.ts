@@ -13,6 +13,7 @@ export interface JoystickVector {
 export interface JoystickConfig {
   readonly maxRadiusPx: number;
   readonly deadzoneRatio: number;
+  readonly followBounds?: { left: number; top: number; right: number; bottom: number };
 }
 
 export const DEFAULT_JOYSTICK_CONFIG: JoystickConfig = {
@@ -123,15 +124,20 @@ export function joystickPointerMove(
   if (!state.active || state.activePointerId !== pointerId) {
     return state;
   }
-  const { knobX, knobY, vx, vy } = computeDisplacement(
-    state.originX,
-    state.originY,
-    clientX,
-    clientY,
-    config,
-  );
+  let { originX, originY } = state;
+  const dx = clientX - originX;
+  const dy = clientY - originY;
+  const bounds = config.followBounds;
+  if (bounds && Math.hypot(dx, dy) > config.maxRadiusPx) {
+    // Phaser Toolkit's 3% following step and boundary clamp, using CSS pixel coordinates.
+    originX = Math.min(Math.max(originX + dx * 0.03, bounds.left), bounds.right);
+    originY = Math.min(Math.max(originY + dy * 0.03, bounds.top), bounds.bottom);
+  }
+  const { knobX, knobY, vx, vy } = computeDisplacement(originX, originY, clientX, clientY, config);
   return {
     ...state,
+    originX,
+    originY,
     knobX,
     knobY,
     vx,

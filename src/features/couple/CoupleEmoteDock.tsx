@@ -1,3 +1,4 @@
+import { MobileHudControl } from '../home/mobile/MobileHudControl';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   isPairedCouplePosture,
@@ -66,7 +67,7 @@ export function CoupleEmoteDock(props: CoupleEmoteDockProps) {
       {!open ? (
         <div className="couple-emote-dock__collapsed-row">
           {props.localPosture !== 'none' && (
-            <button
+            <MobileHudControl id="quickExit"><button
               type="button"
               className="btn btn--secondary btn--sm"
               data-testid="couple-quick-exit-btn"
@@ -74,9 +75,9 @@ export function CoupleEmoteDock(props: CoupleEmoteDockProps) {
               style={{ pointerEvents: 'auto', borderRadius: 999 }}
             >
               {quickExitLabel}
-            </button>
+            </button></MobileHudControl>
           )}
-          <button
+          <MobileHudControl id="social"><button
             type="button"
             className={
               isMobileHud
@@ -104,7 +105,7 @@ export function CoupleEmoteDock(props: CoupleEmoteDockProps) {
             ) : (
               '♥'
             )}
-          </button>
+          </button></MobileHudControl>
         </div>
       ) : (
         <div className="couple-emote-dock__panel">

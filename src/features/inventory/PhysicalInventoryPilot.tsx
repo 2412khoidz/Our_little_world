@@ -1,3 +1,4 @@
+import { MobileHudControl } from '../home/mobile/MobileHudControl';
 import { ItemUsageDisclosure } from '../../ui/components/ItemUsageDisclosure';
 import { canReachDrop } from '../../shared/inventory/physicalInventoryLifecycle';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -387,7 +388,7 @@ export default function PhysicalInventoryPilot({
 
   return <>
     {showHud && !open && (
-      <div className="physical-hotbar" data-touch={touch || undefined} data-active-row={activeRow + 1}
+      <MobileHudControl id="hotbar"><div className="physical-hotbar" data-touch={touch || undefined} data-active-row={activeRow + 1}
         role="group" aria-label="Thanh vật phẩm nhanh" data-testid="physical-hotbar"
         onPointerDown={(event) => event.stopPropagation()}>
         <div className="physical-hotbar__feedback">
@@ -421,13 +422,13 @@ export default function PhysicalInventoryPilot({
             </span>
             {!touch && <kbd>Shift</kbd>}
           </button>
-          <button className="physical-icon-button" type="button" aria-label="Mở ba lô" title="Mở ba lô (I)" onClick={onOpen}>
+          <MobileHudControl id="backpack"><button className="physical-icon-button" type="button" aria-label="Mở ba lô" title="Mở ba lô (I)" onClick={onOpen}>
             <Backpack size={22} aria-hidden="true" />
             {!touch && <kbd>I</kbd>}
             {Boolean(view?.nearbyDrops.length) && <i className="physical-hotbar__drop" aria-label="Có đồ rơi gần đây" />}
-          </button>
+          </button></MobileHudControl>
         </div>
-      </div>
+      </div></MobileHudControl>
     )}
     {open && (
       <div className="modal-backdrop physical-inventory-backdrop olw-gameplay-modal" role="dialog" aria-label={title} aria-modal="true">

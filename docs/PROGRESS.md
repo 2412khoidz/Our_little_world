@@ -1,10 +1,12 @@
 # Progress Tracker — Our Little World
 
-*Cập nhật lần cuối: 28/11/2026*
+*Cập nhật lần cuối: 29/11/2026*
 
-## M0.2 — Đang thực hiện
+## M0.2 — Điều khiển và ruộng cảm ứng
 
-- Joystick xóa input khi đổi bản đồ/bố cục và bỏ ngưỡng chết thứ hai; kiểm tra tự động tập trung đạt trên Chromium giả lập. HUD editor, farming cảm ứng trực tiếp và save QA riêng chưa hoàn thành; chưa nghiệm thu trên iPhone thật.
+- Cần điều khiển cố định hoặc nổi theo ngón tay. Có thể kéo từng nút, đổi kích thước và độ đậm, đặt vùng chết của cần và lưu riêng cho màn hình dọc/ngang.
+- Chạm, giữ hoặc kéo trên ô ruộng để dùng vật phẩm đang cầm. Chạm ô xa sẽ đi lại gần và kiểm tra tầm với trước khi gửi giao dịch hiện có. Nút tương tác giữ nguyên.
+- Đã chạy kiểm thử tập trung trên Chromium giả lập mobile và desktop INV.2. Chưa nghiệm thu trên iPhone Safari hoặc Supabase thật. [Save QA, lệnh chạy và checklist](handovers/MOBILE_TOUCH_CONTROLS.md).
 
 ## RC3.2 — Nghiệm thu giao diện và chồng đồ
 

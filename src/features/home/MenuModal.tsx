@@ -29,6 +29,7 @@ interface MenuModalProps {
   backendMode: BackendMode;
   showJoystick: boolean;
   onToggleJoystick: () => void;
+  onOpenHudEditor: () => void;
   onOpenInvite: () => void;
   onOpenInventory?: () => void;
   onOpenPet?: () => void;
@@ -58,6 +59,7 @@ export function MenuModal({
   backendMode,
   showJoystick,
   onToggleJoystick,
+  onOpenHudEditor,
   onOpenInvite,
   onOpenInventory,
   onOpenPet,
@@ -236,6 +238,7 @@ export function MenuModal({
           </button>
         )}
 
+        <button type="button" className="btn btn--secondary" onClick={onOpenHudEditor}>Tùy chỉnh điều khiển</button>
         <button type="button" className="btn btn--secondary" onClick={onToggleJoystick}>
           <Gamepad2 size={17} />
           {showJoystick ? 'Ẩn cần điều khiển trên màn hình' : 'Hiện cần điều khiển trên màn hình'}

@@ -3,6 +3,9 @@ import { resolveDeepFarmActions, sharedFeedStock, type DeepFarmIntent } from '..
 import type { DeepFarmSnapshot } from '../../shared/farming/deepFarmState';
 import type { WorkshopId } from '../../shared/farming/workshops';
 import type { InteractableTarget } from '../../shared/interaction/interactionTypes';
+import { farmPlotAnchorIdForIndex, farmPlotTileForIndex } from '../../shared/farming/farmPlotIndex';
+import { isFarmPlotPixelAdjacent } from '../../shared/farming/farmAdjacency';
+import { MobileHudControl } from './mobile/MobileHudControl';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DoorOpen, Hand, MessageCircle, PackageMinus, Sparkles, Store } from 'lucide-react';
 import '../../ui/designSystem/gameUiTokens.css';
@@ -11,6 +14,7 @@ import {
   EMPTY_HELD_ITEM,
   isEditableInputTarget,
   resolveContextualActions,
+  resolveDirectCropPlotAction,
 } from '../../shared/interaction/interactionResolver';
 import { buildHotbarSlotsFromInventory } from '../../shared/interaction/inventoryHotbarAdapter';
 import type { ContextualAction, ContextualResolution, HeldItemState } from '../../shared/interaction/interactionTypes';
@@ -470,6 +474,30 @@ export function MainGameInteractionLayer({
     });
   }, [showHud, onFarmApply, interactionMutationBusy]);
 
+  useEffect(() => gameEventBus.on('evt:touch-farm-request', ({ plotId, held, accept }) => {
+    if (!showHud || !onFarmApply || interactionMutationBusy || actionInFlight.current) return;
+    const frame = lastFrameRef.current;
+    const tile = farmPlotTileForIndex(plotId);
+    const id = farmPlotAnchorIdForIndex(plotId);
+    const plot = farmPlotByIndex?.get(plotId);
+    const current = heldRef.current;
+    if (!tile || !id || !plot || frame?.mapId !== 'farm' || mapIdRef.current !== 'farm'
+      || !isFarmPlotPixelAdjacent(frame.playerX, frame.playerY - 2, tile.tileX, tile.tileY)
+      || current.itemSku !== held.itemSku || current.slotIndex !== held.slotIndex
+      || current.physicalSource?.stackId !== held.physicalSource?.stackId
+      || current.physicalSource?.index !== held.physicalSource?.index) return;
+
+    const action = resolveDirectCropPlotAction(id, current, plot, farmServerNowMs ?? Date.now());
+    if (!action) return;
+    accept();
+    actionInFlight.current = true;
+    setLocalActionBusy(true);
+    void executeMainGameContextAction(action, actionCtx).finally(() => {
+      actionInFlight.current = false;
+      setLocalActionBusy(false);
+    });
+  }), [showHud, onFarmApply, interactionMutationBusy, farmPlotByIndex, farmServerNowMs, actionCtx]);
+
   useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
@@ -543,7 +571,7 @@ export function MainGameInteractionLayer({
           onPointerDown={(e) => e.stopPropagation()}
         >
           {resolution.primary && (
-            <button
+            <MobileHudControl id="primary"><button
               type="button"
               className={
                 isMobileHud
@@ -571,10 +599,10 @@ export function MainGameInteractionLayer({
                   <span className="main-game-touch-btn__label">{resolution.primary.labelVi}</span>
                 </>
               )}
-            </button>
+            </button></MobileHudControl>
           )}
           {resolution.secondary && (
-            <button
+            <MobileHudControl id="secondary"><button
               type="button"
               className={
                 isMobileHud
@@ -601,7 +629,7 @@ export function MainGameInteractionLayer({
                   <span className="main-game-touch-btn__label">{resolution.secondary.labelVi}</span>
                 </>
               )}
-            </button>
+            </button></MobileHudControl>
           )}
         </div>
       )}

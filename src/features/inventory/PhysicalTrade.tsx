@@ -1,3 +1,4 @@
+import { MobileHudControl } from '../home/mobile/MobileHudControl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getItem } from '../../shared/economy/catalogConfig';
@@ -110,11 +111,11 @@ export default function PhysicalTrade({ worldId, userId, backend, onOpenChange }
     {stack.quality !== 'normal' && <span className="physical-trade-quality" data-quality={stack.quality} aria-hidden>◆</span>}
   </>;
   return <>
-    <button type="button" className="physical-control physical-trade-trigger" aria-label="Mời trao đổi"
+    <MobileHudControl id="trade"><button type="button" className="physical-control physical-trade-trigger" aria-label="Mời trao đổi"
       title="Mời trao đổi" disabled={busy || !view?.nearby || session?.phase === 'invited' || offering}
       onClick={() => void request({ kind: 'invite' })}>
       <ArrowLeftRight size={21} />
-    </button>
+    </button></MobileHudControl>
     {session?.phase === 'invited' && <div className="physical-trade-invite olw-game-window" role="status">
       {session.to === userId ? 'Người thương muốn trao đổi.' : 'Đang chờ người thương…'}
       {session.to === userId && <button className="physical-control" disabled={busy} type="button"
