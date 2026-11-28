@@ -78,11 +78,13 @@ export function drawWater(
   if (state.castCommitted && state.phase !== 'escaped' && state.phase !== 'equipment_failure') {
     const rodX = underwater ? w / 2 : 46;
     const rodY = underwater ? 0 : 27;
-    ctx.strokeStyle = '#e9ebbbbd';
-    ctx.lineWidth = 1.4;
+    const overloadJitter = tension?.zone === 'overload' ? Math.sin(seconds * 52) * (1.5 + tension.lineLoad * 3) : 0;
+    ctx.strokeStyle = tension?.zone === 'overload' ? '#ff6f59' : tension?.zone === 'slack' ? '#8ec0d6' : tension ? '#d9f2b3' : '#e9ebbbbd';
+    ctx.lineWidth = tension?.zone === 'overload' ? 2.2 : 1.4;
     ctx.beginPath();
     ctx.moveTo(rodX, rodY);
-    ctx.quadraticCurveTo((endX + rodX) / 2, Math.max(rodY, endY) - (tension?.tension ?? .25) * 62, endX, endY);
+    const sag = tension?.zone === 'slack' ? Math.max(rodY, endY) + 26 : Math.max(rodY, endY) - (tension?.tension ?? .25) * 62 + overloadJitter;
+    ctx.quadraticCurveTo((endX + rodX) / 2, sag, endX, endY);
     ctx.stroke();
     if (!underwater && art && !fighting) ctx.drawImage(art.bobber, floatX - 9, floatY - 9, 18, 18);
     if (underwater) {
@@ -111,7 +113,25 @@ export function drawWater(
       ctx.restore();
     }
   }
-  if (state.phase === 'bite' || state.phase === 'nibble' || state.phase === 'landed' || tension?.fight.phase === 'warning') {
+  if (state.phase === 'equipment_failure' && !underwater) {
+    if (state.failure === 'line_snap') {
+      ctx.strokeStyle = '#ff9a85';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(46, 27);
+      ctx.quadraticCurveTo(88, 66, 122, 58);
+      ctx.stroke();
+    } else if (state.failure === 'rod_break') {
+      ctx.strokeStyle = '#ffc17a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(40, 21); ctx.lineTo(52, 33);
+      ctx.moveTo(52, 21); ctx.lineTo(40, 33);
+      ctx.stroke();
+    }
+  }
+  if (state.phase === 'bite' || state.phase === 'nibble' || state.phase === 'landed' || tension?.fight.phase === 'warning'
+      || tension?.fight.phase === 'struggle' || tension?.fight.phase === 'dive' || tension?.fight.phase === 'final') {
     const x = state.phase === 'landed' ? w / 2 : endX;
     const y = state.phase === 'landed' ? h * .45 : endY;
     const phase = (seconds * 1.6) % 1;

@@ -8,7 +8,7 @@ import { chooseFishingStages } from './profiles';
 export const FISHING_HZ = 60;
 export const FISHING_DT = 1 / FISHING_HZ;
 export const MAX_FISHING_TICKS = FISHING_HZ * 75;
-export const FISHING_SIM_VERSION = 2;
+export const FISHING_SIM_VERSION = 7;
 
 export interface FishingEnvironment {
   readonly weather: 'clear' | 'rain';
@@ -49,13 +49,19 @@ export function clamp(value: number, min = 0, max = 1): number {
   return Math.min(max, Math.max(min, value));
 }
 
-const RARITY_WIDTH = { common: .70, uncommon: .55, rare: .40, epic: .26, legendary: .14 };
+const RARITY_BAND = {
+  common: { base: .505, gain: .250 },
+  uncommon: { base: .312, gain: .280 },
+  rare: { base: .168, gain: .270 },
+  epic: { base: .110, gain: .210 },
+  legendary: { base: .074, gain: .150 },
+} as const;
 const RARITY_WEIGHT = { common: 65, uncommon: 28, rare: 9, epic: 3.1, legendary: .25 };
 
 export function effectiveSafeWidth(rarity: ProgressionFish['rarity'], strength: number, power: number): number {
-  const adjustedWidth = clamp(RARITY_WIDTH[rarity] - .08 * strength, .08, .70);
-  const compensation = clamp((power - .12) / (1.40 + .58 * strength), 0, .48);
-  return adjustedWidth + (.82 - adjustedWidth) * compensation * (rarity === 'legendary' ? .59 : 1);
+  const band = RARITY_BAND[rarity];
+  const tier = clamp((power - .22) / (.94 - .22), 0, 1);
+  return clamp(band.base + band.gain * tier - .025 * strength, .045, .78);
 }
 
 /** The normal cast boundary accepts location and casting depth only. */

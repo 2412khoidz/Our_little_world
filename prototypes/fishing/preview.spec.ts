@@ -55,6 +55,20 @@ test('precision and tracking · cast and distinct fight affordances', async ({ p
   await page.screenshot({ path: info.outputPath('tracking.png') });
 });
 
+test('tracking · rare pond fish with the basic rod renders a 3.75% capture zone', async ({ page }) => {
+  await page.goto(prototype);
+  await page.locator('#mode').selectOption('tracking');
+  await page.locator('#location').selectOption('meadow_pond');
+  await page.locator('#fish').selectOption('lotus_trout');
+  await page.locator('#rod').selectOption('rod_basic');
+  await cast(page);
+  await phase(page, 'bite');
+  await cast(page);
+  await phase(page, 'fight');
+  await expect.poll(() => page.locator('#safe-zone').evaluate((zone) => Number.parseFloat(zone.style.width)))
+    .toBeCloseTo(3.75, 1);
+});
+
 test('tension · hold, pointer cancellation, danger and breakage', async ({ page, context, hasTouch }, info) => {
   await page.goto(prototype);
   await page.locator('#mode').selectOption('tension');
@@ -68,7 +82,9 @@ test('tension · hold, pointer cancellation, danger and breakage', async ({ page
   await page.screenshot({ path: info.outputPath('tension.png') });
 
   if (hasTouch) {
-    const box = await page.locator('#action').boundingBox();
+    const action = page.locator('#action');
+    await expect(action).toBeInViewport({ ratio: 1 });
+    const box = await action.boundingBox();
     if (!box) throw new Error('Missing action button');
     const cdp = await context.newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 10, y: box.y + 10 }] });
@@ -177,4 +193,32 @@ test('tension and precision · two stages land the legendary encounter', async (
   }
   await expect(page.locator('#cue')).toContainText('Bắt được Cá koi hoàng kim');
   await page.screenshot({ path: info.outputPath('legendary-catch.png') });
+});
+
+test('tension panel stays hidden outside tension fights and after reset', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'Desktop mode isolation check');
+  const panel = page.locator('#tension-panel');
+  await page.goto(prototype);
+  await expect(panel).toBeHidden();
+
+  for (const mode of ['relaxed', 'precision', 'tracking', 'underwater']) {
+    await page.locator('#mode').selectOption(mode);
+    await expect(panel).toBeHidden();
+  }
+
+  await page.locator('#mode').selectOption('tension');
+  await expect(panel).toBeHidden();
+  await cast(page);
+  await phase(page, 'bite');
+  await expect(panel).toBeHidden();
+  await cast(page);
+  await phase(page, 'fight');
+  await expect(panel).toBeVisible();
+
+  await page.locator('#reset').click();
+  await phase(page, 'prepare');
+  await expect(panel).toBeHidden();
+
+  await page.locator('#mode').selectOption('tracking');
+  await expect(panel).toBeHidden();
 });

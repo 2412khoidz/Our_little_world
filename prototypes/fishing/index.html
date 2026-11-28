@@ -38,13 +38,22 @@
           <div class="scene-info"><span id="location-name"></span><span id="cue" role="status"></span></div>
         </div>
         <div class="readout">
+          <div class="dev-difficulty" id="dev-difficulty" aria-label="Thông số độ khó DEV"></div>
           <div class="metrics">
             <div><span id="meter-label">Tiến độ</span><strong id="meter-number">0%</strong></div>
             <div><span>Độ bền cần</span><strong id="durability"></strong></div>
           </div>
           <div class="meter" id="meter" aria-hidden="true"><i id="safe-zone"></i><b id="marker"></b></div>
-          <p id="instruction"></p>
           <button class="action" id="action" type="button">Quăng câu</button>
+          <div class="tension-panel" id="tension-panel" hidden>
+            <div class="tension-status"><span class="zone-pill" id="tension-zone">Vùng an toàn</span><span id="tension-input-state">Đang thả dây</span></div>
+            <div class="sub-meters">
+              <div class="sub-meter"><span>Kéo vào bờ</span><div class="mini-bar"><i id="tension-progress-bar"></i></div><strong id="tension-progress-value">0%</strong></div>
+              <div class="sub-meter"><span>Sức cá</span><div class="mini-bar stamina"><i id="tension-stamina-bar"></i></div><strong id="tension-stamina-value">100%</strong></div>
+              <div class="sub-meter"><span>Quá tải dây</span><div class="mini-bar stress"><i id="tension-stress-bar"></i></div><strong id="tension-stress-value">0%</strong></div>
+            </div>
+          </div>
+          <p id="instruction"></p>
         </div>
       </section>
     </section>

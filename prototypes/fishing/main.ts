@@ -55,6 +55,16 @@ const durability = element('durability');
 const meterLabel = element('meter-label');
 const meterNumber = element('meter-number');
 const locationName = element('location-name');
+const tensionPanel = element('tension-panel');
+const tensionZone = element('tension-zone');
+const tensionProgressBar = element('tension-progress-bar');
+const tensionProgressValue = element('tension-progress-value');
+const tensionStaminaBar = element('tension-stamina-bar');
+const tensionStaminaValue = element('tension-stamina-value');
+const tensionInputState = element('tension-input-state');
+const tensionStressBar = element('tension-stress-bar');
+const tensionStressValue = element('tension-stress-value');
+const devDifficulty = element('dev-difficulty');
 
 function options(select: HTMLSelectElement, entries: readonly (readonly [string, string])[]) {
   const old = select.value;
@@ -163,6 +173,7 @@ function reset() {
   state = createFishingState();
   aim = { x: NEUTRAL_CONTROLS.x, y: NEUTRAL_CONTROLS.y };
   locationName.textContent = FISHING_LOCATIONS[encounter.location].label.replace(/ — .*/, '');
+  present();
 }
 
 const listeners = new AbortController();
@@ -245,8 +256,25 @@ function present() {
   let tip = 'Bấm nút hoặc phím cách để quăng câu.';
   let actionText = 'Quăng câu';
   action.disabled = false;
+  tensionPanel.hidden = true;
+  delete meter.dataset.tensionZone;
+  meter.style.removeProperty('--safe-low');
+  meter.style.removeProperty('--safe-high');
   meterView('Tiến độ', 0);
-  durability.textContent = (encounter.equipment.durability - state.wear).toFixed(1) + ' / ' + RODS[encounter.equipment.rod].maximum;
+  const remainingDurability = Math.max(0, encounter.equipment.durability - state.wear);
+  const maxDurability = RODS[encounter.equipment.rod].maximum;
+  durability.textContent = remainingDurability.toFixed(1) + ' / ' + maxDurability;
+  durability.dataset.low = String(remainingDurability / maxDurability <= .2);
+  const activeWidth = activity?.mode === 'tension'
+    ? activity.state.high - activity.state.low
+    : activity?.mode === 'tracking'
+      ? activity.state.width
+      : activity?.mode === 'precision'
+        ? activity.state.bar.targetWidth
+        : encounter.safeWidth;
+  devDifficulty.textContent = 'DEV · Độ hiếm: ' + encounter.fish.rarity
+    + ' · Sức cá: ' + encounter.strength.toFixed(2)
+    + ' · Vùng xanh: ' + (activeWidth * 100).toFixed(1) + '%';
   if (state.phase === 'cast' && encounter.mode === 'precision') {
     const range = RODS[encounter.equipment.rod].range;
     const target = encounter.depth / range;
@@ -262,12 +290,35 @@ function present() {
     status = 'Cá mắc câu'; tip = 'Chuẩn bị kéo cá.'; actionText = 'Kéo cá';
   } else if (state.phase === 'fight' && activity) {
     if (activity.mode === 'tension') {
-      const { tension, low, high, progress, fight } = activity.state;
+      const { tension, low, high, progress, stamina, zone, lineLoad, slackRisk, fight } = activity.state;
       status = FIGHT[fight.phase];
-      const stamina = ' Sức cá ' + Math.round(activity.state.stamina * 100) + '%.';
-      tip = (tension > high ? 'Dây quá căng · thả tay.' : tension < low ? 'Dây đang chùng · giữ để cuốn.' :
-        'Giữ để cuốn, thả để nhả dây. Kéo được ' + Math.round(progress * 100) + '%.') + stamina;
-      meterView('Độ căng dây', tension, low, high, true); actionText = 'Giữ để cuốn dây';
+      tensionPanel.hidden = false;
+      meter.dataset.tensionZone = zone;
+      meter.style.setProperty('--safe-low', low * 100 + '%');
+      meter.style.setProperty('--safe-high', high * 100 + '%');
+      tensionZone.dataset.zone = zone;
+      tensionZone.textContent = zone === 'overload' ? 'Quá tải dây' : zone === 'slack' ? 'Dây đang chùng' : 'Vùng an toàn';
+      const progressPct = Math.round(progress * 100) + '%';
+      const staminaPct = Math.round(stamina * 100) + '%';
+      const stressPct = Math.round(lineLoad * 100) + '%';
+      tensionProgressBar.style.width = progressPct;
+      tensionProgressValue.textContent = progressPct;
+      tensionStaminaBar.style.width = staminaPct;
+      tensionStaminaValue.textContent = staminaPct;
+      tensionStressBar.style.width = stressPct;
+      tensionStressValue.textContent = stressPct;
+      tensionInputState.textContent = state.controls.action ? 'Đang giữ · Cuốn dây' : 'Đang thả · Nhả dây';
+      tip = zone === 'overload'
+        ? 'Dây quá căng · thả tay ngay để tránh đứt dây và mòn cần!'
+        : zone === 'slack'
+          ? (slackRisk > .45 ? 'Dây chùng sắp tuột cá · giữ nút ngay!' : 'Dây đang chùng · giữ nút để cuốn và căng dây.')
+          : fight.phase === 'warning'
+            ? 'Cá sắp giật mạnh · chuẩn bị thả tay để đón đợt vùng!'
+            : fight.phase === 'exhaustion'
+              ? 'Cá thấm mệt · giữ nút để cuốn nhanh vào bờ!'
+              : 'Đang kéo vào bờ · giữ để cuốn, thả nhẹ khi cá vùng mạnh.';
+      meterView('Độ căng dây', tension, low, high, true);
+      actionText = state.controls.action ? 'Đang cuốn dây · Thả tay để giảm căng (Phím Cách)' : 'Giữ để cuốn dây · Thả để nhả (Phím Cách)';
     } else if (activity.mode === 'tracking') {
       const { fish: position, center, width, progress, fight } = activity.state;
       status = FIGHT[fight.phase];
@@ -291,15 +342,25 @@ function present() {
     }
   } else if (isFishingTerminal(state)) {
     status = state.phase === 'landed' ? 'Bắt được ' + encounter.fish.labelVi + '!' : FAILURES[state.failure ?? 'timeout'];
-    tip = state.phase === 'landed' ? encounter.sizeCm + ' cm · ' + encounter.weightGrams + ' g' : 'Bạn có thể thử lại với bộ đồ hiện tại.';
+    tip = state.phase === 'landed'
+      ? encounter.sizeCm + ' cm · ' + encounter.weightGrams + ' g'
+      : state.failure === 'line_snap'
+        ? 'Dây đứt vì quá tải quá lâu — thả tay sớm hơn khi cá vùng mạnh.'
+        : state.failure === 'rod_break'
+          ? 'Cần gãy vì độ bền đã về 0 — cần sửa hoặc đổi cần chắc hơn.'
+          : state.failure === 'slack'
+            ? 'Dây chùng quá lâu khiến cá thoát — giữ lực trong vùng xanh.'
+            : 'Bạn có thể thử lại với bộ đồ hiện tại.';
     meterView('Tiến độ', state.phase === 'landed' ? 1 : 0); actionText = 'Câu lại';
   }
   if (encounter.stages.length > 1 && !isFishingTerminal(state)) {
     status = (state.stageIndex + 1) + '/' + encounter.stages.length + ' · ' + status;
   }
   if (cue.textContent !== status) cue.textContent = status;
+  cue.dataset.failure = isFishingTerminal(state) ? (state.failure ?? '') : '';
   instruction.textContent = tip;
   action.textContent = actionText;
+  action.classList.toggle('is-holding', Boolean(state.controls.action) && !isFishingTerminal(state));
   document.body.dataset.phase = state.phase;
   document.body.dataset.holding = String(state.controls.action);
   document.body.dataset.tick = String(state.tick);

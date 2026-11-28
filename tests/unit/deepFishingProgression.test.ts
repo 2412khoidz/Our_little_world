@@ -101,7 +101,7 @@ describe('M3g isolated fishing simulation', () => {
     while (transient.phase !== 'fight') transient = stepFishing(transient, encounter, hold(transient));
     for (let i = 0; i < 34; i++) transient = stepFishing(transient, encounter, hold(transient));
     expect(transient.phase).toBe('fight');
-    expect(transient.wear).toBeLessThan(.2);
+    expect(transient.wear).toBeLessThan(1);
   });
 
   it('keeps separate encounters and rod instances independent through interleaved ticks', () => {

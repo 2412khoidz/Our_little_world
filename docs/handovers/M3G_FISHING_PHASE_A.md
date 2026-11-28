@@ -74,11 +74,24 @@ Bảng chỉ bổ sung mô phỏng lên ID và art canonicalFishRegistry. Chi ti
 | Giả | 1.08 | 28 | Dùng lại |
 | Nước sâu | .90 | 8 | Có |
 
-- Vùng an toàn cơ sở là .70 / .55 / .40 / .26 / .14. Trừ .08 × sức cá rồi chặn ở .08–.70. Bù về .82 theo clamp((lực cần − .12)/(1.40 + .58 × sức cá), 0, .48), nhân .59 cho huyền thoại. Trong lượt nhân 1.09 − .19 × tải pha, tiếp tục nhân .74 khi cá huyền thoại lặn hoặc vùng cuối. Bề rộng tối đa .78.
-- Vượt vùng cao liên tục qua .32 giây mới cộng stress. Hao thêm mỗi giây bằng stressRate × (5.3 + 3.8 × sức cá) × (1 − .42 × độ dẻo). StressRate dựa trên phần vượt cao và sức chịu tải của dây. Thả dây cho stress hạ khi tải giảm. Đồng hồ dây chùng độc lập. Độ bền 0, stress đứt dây và lực cá bật lưỡi có kết quả riêng.
+- Ghìm dây v5 dùng vùng xanh cố định trong mỗi lượt. Bề rộng cơ sở theo độ hiếm là .505 / .312 / .168 / .110 / .074. Cộng phần bù theo lực cần rồi trừ .025 × sức cá và chặn ở .045–.78. Pha lặn/vùng cuối tăng lực kéo thay đổi theo cá, dây và độ dẻo của cần. Bám cá lấy .88 × bề rộng này + .035 × kiểm soát cần, chặn ở .055–.48. Chuẩn nhịp giữ công thức bề rộng v4 riêng.
+- Hao mòn thêm do quá căng bắt đầu sau .32 giây, tăng dần trong .25 giây tiếp theo theo độ vượt ngưỡng và sức chịu tải của dây. Hao thêm mỗi giây bằng stressRate × (6.2 + 4.8 × sức cá) × (1 − .42 × độ dẻo). Thả dây cho stress hạ khi tải giảm. Đồng hồ dây chùng độc lập. Độ bền 0, stress đứt dây và lực cá bật lưỡi cho kết quả riêng.
 - Phase B nối thao tác sửa đúng rod instance và cần mượn không thể bán khi hết cần dùng được.
 
-## Cân bằng
+## Hiệu chỉnh Hard Mode · 28/11/2026
+
+Giữ mục tiêu vùng Ghìm dây của patch A.1b.1. Với sức tham chiếu của cá chép ao, bề rộng là khoảng 50% trên cần gỗ. Koi hoàng kim có khoảng 5% trên cần gỗ, 13.6% trên cần quăng xa và 20% trên cần nước sâu.
+
+- Bám cá giảm độ gắt của các cú đổi hướng và giảm mức mất tiến độ khi trượt vùng bắt. Mẫu 32 seed cá chó sông, cần gỗ cho 31 lần thành công với chính sách điều khiển chủ động và 0 lần với thao tác lặp cố định. Vùng bắt vẫn hẹp theo calibration của patch.
+- Ghìm dây ở suối với bộ cơ bản, mẫu Beginner tăng từ 175/512 lên 221/512 so với patch gốc. Ở vịnh với bộ nước sâu, chi phí sửa/dây/lưỡi ước tính cho mẫu Casual giảm từ 14.50 xuống 6.46 xu/lượt. Trong nhóm 128 lượt ép koi huyền thoại một chặng, bộ nước sâu thắng 4/98/125/128 theo bốn mức Beginner/Casual/Experienced/Expert. Các tỷ lệ dùng chính sách mô phỏng, chưa đo trên người chơi.
+- Các lệnh benchmark bên dưới chạy lại toàn bộ 12.288 lượt theo hằng số hiện tại. Bảng Phase A gốc tiếp theo là mốc lịch sử. Replay cần cùng phiên bản mô phỏng, nên v5 từ chối replay v4 trở về trước.
+- Đưa nút giữ/thả lên trên bảng chỉ số để nút nằm trong viewport 430×932 khi vào Ghìm dây. Có 53 bài kiểm tra tập trung gồm benchmark, 10 Playwright sandbox và 2 E2E hồi quy RC2 pass. Typecheck, lint, build, private assets và production guard pass. Full Vitest có 972 test pass và hai suite Canvas/jsdom đã biết dừng khi khởi tạo. Chưa thử Safari thật.
+
+Bản v6 tiếp tục thu vùng Bám theo cá xuống 1/4 khi dùng cần gỗ với cá rare trở lên. Cá hồi sen ở Ao làng, seed 23, giảm từ khoảng 15% xuống 3,75% toàn thanh. Cùng một vùng được dùng để hiển thị và tính tiến độ. Trong 32 seed cá chó sông, chính sách mô phỏng Expert bắt được 0 lượt bằng cần gỗ và 32 lượt bằng cần chắc tay. Replay v5 dùng luật cũ và bị v6 từ chối.
+
+Bản v7 thu vùng xanh còn một phần tư trên tất cả các cần, loại cá và bộ trang bị trong cả Ghìm dây và Bám theo cá. Replay v6 dùng luật cũ bị từ chối. Với điều khiển mô phỏng có độ trễ, cá huyền thoại có thể quá khó ngay cả với cần nước sâu và cần được chủ dự án playtest.
+
+## Cân bằng Phase A gốc
 
 12.288 lượt từ 4 mẫu kỹ năng × 6 bộ đồ/điểm câu × 512 lượt có cùng cơ chế đầu. Loài và chặng do bộ sinh chuẩn chọn. Mỗi ô là tỷ lệ thành công và xu ròng/phút, trừ mồi và chi phí sửa giả định, cộng 8 giây thao tác giữa lượt. Đây là chính sách tự động có độ trễ và sai lệch giả lập.
 
