@@ -1,5 +1,7 @@
 # Progress Tracker — Our Little World
 
+> **M3f.0 audit nhánh `feat/m3f-foundation` (29/11/2026):** Chưa tích hợp; NO-GO M3f.1 production. Kiểm thử tái hiện ready→unready qua mùa/thời tiết và mâu thuẫn regrow tomato; xem [báo cáo](reports/M3F0_BASELINE_AUDIT.md) và [bàn giao](handovers/M3F_FOUNDATION.md). Cloud SQL, iPhone vật lý và race harvest thực chưa nghiệm thu.
+
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
 
 *Cập nhật lần cuối: 29/11/2026*
