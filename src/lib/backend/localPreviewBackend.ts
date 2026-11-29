@@ -26,6 +26,7 @@ import {
   type DeepFarmState,
 } from '../../shared/farming/deepFarmState';
 import { applyFarmShippingBinSale, type FarmShippingMeta } from '../../shared/farming/farmShipping';
+import { migrateFarmGrowth } from '../../shared/farming/farmGrowthClock';
 import {
   FARM_STARTER_COINS,
   applyFarmAction,
@@ -1035,12 +1036,17 @@ export function createLocalPreviewBackend(sessionStorageKey = 'olw:local-preview
         db.wallets ??= {};
         db.inventories ??= {};
         const nowMs = Date.now();
-        if (!db.farms[worldId]) {
+        const newFarm = !db.farms[worldId];
+        if (newFarm) {
           const seed = Math.floor(Math.random() * 0xffff_ffff);
           db.farms[worldId] = { seed, version: 1, farm: emptyFarm(seed) };
-          writeDb(db);
         }
         const row = db.farms[worldId]!;
+        const migrated = migrateFarmGrowth(row.farm, worldId, nowMs, 1, false);
+        if (newFarm || migrated !== row.farm) {
+          row.farm = migrated;
+          writeDb(db);
+        }
         const coins = db.wallets[worldId]?.coins ?? 0;
         return { ok: true, data: buildFarmSnapshot(worldId, row.version, row.farm, coins, nowMs) };
       },
@@ -1064,7 +1070,7 @@ export function createLocalPreviewBackend(sessionStorageKey = 'olw:local-preview
         const coins = db.wallets[params.worldId]?.coins ?? FARM_STARTER_COINS;
         const applied = applyFarmAction({
           worldId: params.worldId,
-          farm: row.farm,
+          farm: migrateFarmGrowth(row.farm, params.worldId, nowMs, 1, false),
           farmVersion: row.version,
           walletCoins: coins,
           inventoryItems: items,

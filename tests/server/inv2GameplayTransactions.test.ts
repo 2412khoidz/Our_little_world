@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { farmTransport } from '../helpers/devLanFarmTransport';
 import { createDevLanHandler } from '../../scripts/devLanServerPlugin.mjs';
 import { tryHandleFarmDevLan } from '../../src/server/devLanFarmRoute';
 import { tryHandleDonorDevLan } from '../../src/server/devLanDonorRoute';
@@ -30,14 +31,19 @@ async function host(filename: string, physicalMode: boolean) {
     getTryHandlePhysicalInventory: () => physicalMode ? physical : null,
   });
   const server = createServer((req, res) => { void handler(req, res, () => res.writeHead(404).end()); });
+  server.on('upgrade', (req, socket, head) => {
+    if (!handler.handleUpgrade(req, socket, head)) socket.destroy();
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing relay address');
   const root = 'http://127.0.0.1:' + address.port + '/api/dev-lan';
   let stopped = false;
+  const farmClients = new Map<string, Awaited<ReturnType<typeof farmTransport>>>();
   async function stop() {
     if (stopped) return;
     stopped = true;
+    for (const client of farmClients.values()) client.close();
     handler.closeAll();
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
@@ -46,6 +52,14 @@ async function host(filename: string, physicalMode: boolean) {
   }
   disposable.push(stop);
   async function call(route: string, body?: object, actor = may) {
+    if (route.startsWith('/farm/apply?') && body && 'plotIndex' in body && 'worldId' in body) {
+      let client = farmClients.get(actor);
+      if (!client) {
+        client = await farmTransport(root, String(body.worldId), actor);
+        farmClients.set(actor, client);
+      }
+      await client.standAt(Number(body.plotIndex));
+    }
     const response = await fetch(root + route, {
       headers: { 'x-dev-user-id': actor, 'content-type': 'application/json' },
       ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),

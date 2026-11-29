@@ -5,6 +5,7 @@ import {
   type DevLanDeepFarmDb,
 } from '../../src/server/devLanDeepFarmHandlers';
 import { tryHandleFarmDevLan, type DevLanFarmDb } from '../../src/server/devLanFarmRoute';
+import { farmPlotTileForIndex } from '../../src/shared/farming/farmPlotIndex';
 import { LIVESTOCK_HAPPINESS_MIN } from '../../src/shared/farming/livestock';
 import type { InventoryEntry } from '../../src/shared/inventory/inventoryTypes';
 
@@ -63,6 +64,10 @@ function createMemoryWorld(nowMs = 1_760_000_000_000) {
       getInventoryList,
       setInventoryList,
       saveDb: () => {},
+      getFarmPlayerPosition: () => {
+        const target = farmPlotTileForIndex(Number(body.plotIndex));
+        return target ? { mapId: 'farm', x: target.tileX * 16 + 8, y: target.tileY * 16 + 8 } : null;
+      },
       broadcastEvent: (_w, _ev, data) => {
         const reason = typeof data === 'object' && data && 'reason' in data ? String((data as { reason: unknown }).reason) : 'farm';
         broadcasts.push(reason);

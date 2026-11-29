@@ -23,9 +23,15 @@ try {
     server: { middlewareMode: true, ws: false }, optimizeDeps: { noDiscovery: true },
   });
   const { tryHandleFarmDevLan } = await vite.ssrLoadModule('/src/server/devLanFarmRoute.ts');
+  const { farmPlotTileForIndex } = await vite.ssrLoadModule('/src/shared/farming/farmPlotIndex.ts');
   const { loadPhysicalGameplayState } = await vite.ssrLoadModule('/src/server/devLanPhysicalInventoryRoute.ts');
   const { getPhysicalCatalog, PhysicalInventoryEdit } = await vite.ssrLoadModule('/src/shared/inventory/physicalInventory.ts');
-  handler = createDevLanHandler({ stateFilePath: filename, getTryHandleFarmDevLan: () => tryHandleFarmDevLan });
+  let farmTarget = null;
+  handler = createDevLanHandler({
+    stateFilePath: filename,
+    getTryHandleFarmDevLan: () => tryHandleFarmDevLan,
+    farmAuthority: { nowMs: () => Date.now(), playerPosition: () => farmTarget },
+  });
   server = createServer((req, res) => { void handler(req, res, () => res.writeHead(404).end()); });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -44,9 +50,14 @@ try {
 
   const { world } = await request('/seed-couple', {});
   let serial = 0;
-  const act = (plotIndex, action, extra = {}) => request('/farm/apply', {
-    worldId: world.id, plotIndex, action, idempotencyKey: `m02-fixture-${++serial}`, ...extra,
-  });
+  const act = (plotIndex, action, extra = {}) => {
+    const tile = farmPlotTileForIndex(plotIndex);
+    assert(tile, `Ô trồng không hợp lệ: ${plotIndex}`);
+    farmTarget = { mapId: 'farm', x: (tile.tileX + 0.5) * 16, y: (tile.tileY + 0.5) * 16 };
+    return request('/farm/apply', {
+      worldId: world.id, plotIndex, action, idempotencyKey: `m02-fixture-${++serial}`, ...extra,
+    });
+  };
   await request('/dev-console/spawn-item', { worldId: world.id, itemSku: 'seed_cabbage', qty: 1, scope: 'shared' });
   const now = realNow();
   Date.now = () => now - 8 * 60 * 60_000;

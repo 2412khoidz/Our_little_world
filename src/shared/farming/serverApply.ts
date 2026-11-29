@@ -28,7 +28,7 @@ import {
 } from './deepCropSimulation';
 import type { CropSku, Farm, QualityTier } from './types';
 import type { FarmApplyParams, FarmApplyResult, FarmSnapshot } from './farmSnapshotTypes';
-import { growthClockMs, projectFarmPlots } from './farmGrowthClock';
+import { checkpointFarmGrowth, evaluateCropGrowth, projectFarmPlots } from './farmGrowthClock';
 
 const TOOL_HOE = 'tool_hoe';
 const TOOL_WATERING_CAN = 'tool_watering_can';
@@ -134,12 +134,21 @@ export function applyFarmAction(input: ApplyFarmActionInput): FarmServerMutation
 }
 
 function computeFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
-  const { params, nowMs } = input;
+  const { params } = input;
+  const nowMs = input.farm.plots.reduce((latest, plot) => Math.max(latest, plot.crop?.growth?.atMs ?? 0), input.nowMs);
   const timeScale = input.timeScale ?? 1;
   let farm = input.farm;
   let items: InventoryEntry[] = input.inventoryItems.map((r) => ({ ...r }));
   const plotIndex = params.plotIndex;
   const useEnv = Boolean(params.useEnvironment || farm.weatherEpochMs !== undefined);
+  const env = useEnv ? { worldId: input.worldId, worldEpochMs: farm.weatherEpochMs ?? 0, timeScale } : undefined;
+  if (env && farm.weatherEpochMs === undefined) {
+    farm = { ...checkpointFarmGrowth(farm, nowMs, timeScale), weatherEpochMs: env.worldEpochMs };
+  }
+  if (params.action === 'water' || params.action === 'fertilize' ||
+      params.action === 'place_sprinkler' || params.action === 'remove_sprinkler') {
+    farm = checkpointFarmGrowth(farm, nowMs, timeScale, env);
+  }
 
   if (params.action === 'till') {
     const hasHoe =
@@ -178,7 +187,7 @@ function computeFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
         if (!firstError) firstError = { code: 'INSUFFICIENT_ITEMS', messageVi: 'Hết hạt giống này trong kho chung.' };
         break;
       }
-      const result = plant(farm, { plotIndex: targetIdx, cropSku, nowMs });
+      const result = plant(farm, { plotIndex: targetIdx, cropSku, nowMs, checkpoint: true });
       if (!result.ok) {
         if (!firstError) firstError = { code: result.code, messageVi: result.messageVi };
         continue;
@@ -202,7 +211,7 @@ function computeFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
     let anyOk = false;
     let firstError: { code: string; messageVi: string } | null = null;
     for (const targetIdx of targets) {
-      const result = water(farm, { plotIndex: targetIdx, nowMs });
+      const result = water(farm, { plotIndex: targetIdx, nowMs, ready: farm.plots[targetIdx]?.crop?.growth?.progress === 1 });
       if (result.ok) {
         farm = result.farm;
         anyOk = true;
@@ -265,31 +274,23 @@ function computeFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
       const stream = createRng(farm.seed + targetIdx * 997 + nowMs);
       const rng = () => stream.next();
 
+      const ready = evaluateCropGrowth(farm, targetIdx, crop, nowMs, timeScale, env).progress === 1;
       if (useEnv && deepDef) {
         const reconciled = computeEffectiveCropCycle(farm, targetIdx, crop, nowMs, {
           worldId: input.worldId,
           worldEpochMs: farm.weatherEpochMs ?? 0,
           timeScale,
         });
-        const ready = nowMs - crop.plantedAtMs >= reconciled.effectiveCycleMs;
         if (!ready) {
           if (!firstError) firstError = { code: 'NOT_READY', messageVi: 'Cây chưa chín.' };
           continue;
         }
-        const syntheticReadyMs = crop.plantedAtMs + 365 * 86_400_000;
-        const result = harvest(farm, { plotIndex: targetIdx, nowMs: syntheticReadyMs, rng: () => 0.5 });
+        const result = harvest(farm, { plotIndex: targetIdx, nowMs, rng: () => 0.5, ready, checkpoint: true });
         if (!result.ok) {
           if (!firstError) firstError = { code: result.code, messageVi: result.messageVi };
           continue;
         }
-        farm = {
-          ...result.farm,
-          plots: result.farm.plots.map((p, idx) =>
-            idx === targetIdx && p.soil === 'planted' && p.crop
-              ? { ...p, crop: { ...p.crop, plantedAtMs: nowMs } }
-              : p,
-          ),
-        };
+        farm = result.farm;
         const qty = rollDeepHarvestQty({
           rng,
           cropSku: crop.cropSku,
@@ -308,8 +309,7 @@ function computeFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
         items = creditSharedItem(input.worldId, nowMs, items, crop.cropSku, qty, quality);
         allHarvested.push({ sku: crop.cropSku, qty, quality });
       } else {
-        const growthNow = growthClockMs(crop.plantedAtMs, nowMs, timeScale);
-        const result = harvest(farm, { plotIndex: targetIdx, nowMs: growthNow, rng });
+        const result = harvest(farm, { plotIndex: targetIdx, nowMs, rng, ready, checkpoint: true });
         if (!result.ok) {
           if (!firstError) firstError = { code: result.code, messageVi: result.messageVi };
           continue;

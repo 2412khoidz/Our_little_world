@@ -162,6 +162,9 @@ async function main() {
     console.log(`upgrade: seeded pre-tail fixture (${early.length} migrations applied)`);
   }
   for (const file of tail) {
+    if (file === '20261129000100_farm_growth_checkpoints.sql') {
+      await up.query(fs.readFileSync(path.join(testsDir, 'fixtures/upgrade_pre_m3f_crop.sql'), 'utf8'));
+    }
     await up.query(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
   }
   await grantAuthenticatedFixtureAccess(up);

@@ -237,9 +237,9 @@ describe('harvest', () => {
   });
 
   it('harvests a full-grown crop with the correct qty/quality and clears the plot', () => {
-    const farm = plantOk(createFarm(5), 2, 'tomato', 0);
-    const result = harvestOk(farm, 2, TOMATO.growMs, () => 0.5);
-    expect(result.harvested.items).toEqual([{ sku: 'tomato', qty: 2, quality: 'normal' }]);
+    const farm = plantOk(createFarm(5), 2, 'wheat', 0);
+    const result = harvestOk(farm, 2, WHEAT.growMs, () => 0.5);
+    expect(result.harvested.items).toEqual([{ sku: 'wheat', qty: WHEAT.harvestQty, quality: 'normal' }]);
     expect(result.harvested.regrew).toBe(false);
     expect(result.harvested.plotIndex).toBe(2);
     expect(plotAt(result.farm, 2)).toEqual({ plotId: 2, soil: 'empty' });

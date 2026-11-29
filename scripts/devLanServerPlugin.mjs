@@ -290,6 +290,7 @@ export function createDevLanHandler({
   getTryHandlePhysicalInventory = () => null,
   getServerPort = () => 5173,
   wsOptions = {},
+  farmAuthority,
 } = {}) {
   let db = createInitialDb();
   try {
@@ -672,6 +673,17 @@ export function createDevLanHandler({
     physicalQueue = queued.then(() => {}, () => {});
     return queued;
   }
+
+  // NET.2 can replace the server clock and movement feed at this adapter boundary.
+  let lastFarmNow = Date.now();
+  let lastFarmMonotonic = performance.now();
+  const getFarmNowMs = () => {
+    const monotonicNow = performance.now();
+    lastFarmNow = Math.max(Date.now(), lastFarmNow + monotonicNow - lastFarmMonotonic);
+    lastFarmMonotonic = monotonicNow;
+    return Math.floor(lastFarmNow);
+  };
+  const getFarmPlayerPosition = (worldId, userId) => wsHub.getActivePlayerPosition(worldId, userId);
 
   async function middleware(req, res, next) {
     const reqUrl = new URL(req.url || '/', 'http://localhost');
@@ -1369,6 +1381,8 @@ export function createDevLanHandler({
         saveDb,
         broadcastEvent,
         bumpWorldStateVersion,
+        getFarmNowMs: farmAuthority?.nowMs ?? getFarmNowMs,
+        getFarmPlayerPosition: farmAuthority?.playerPosition ?? getFarmPlayerPosition,
         tryHandleFarmDevLan: typeof resolvedFarmDevLan === 'function' ? resolvedFarmDevLan : null,
         tryHandleDonorDevLan: typeof resolvedDonorDevLan === 'function' ? resolvedDonorDevLan : null,
       };

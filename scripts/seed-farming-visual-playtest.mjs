@@ -39,7 +39,12 @@ try {
   const { farmPlotTileForIndex, isFarmPlotIndexOnContractSoil } = await vite.ssrLoadModule('/src/shared/farming/farmPlotIndex.ts');
   const { DEFAULT_LIVESTOCK_TILES, DEFAULT_ORCHARD_SLOT_TILES } = await vite.ssrLoadModule('/src/shared/farming/farmEntityTiles.ts');
   const { getMapDefinition } = await vite.ssrLoadModule('/src/shared/maps.ts');
-  handler = createDevLanHandler({ stateFilePath: filename, getTryHandleFarmDevLan: () => tryHandleFarmDevLan });
+  let farmTarget = null;
+  handler = createDevLanHandler({
+    stateFilePath: filename,
+    getTryHandleFarmDevLan: () => tryHandleFarmDevLan,
+    farmAuthority: { nowMs: () => Date.now(), playerPosition: () => farmTarget },
+  });
   server = createHttpServer((req, res) => {
     void handler(req, res, () => { res.writeHead(404).end(); });
   });
@@ -74,7 +79,12 @@ try {
   const act = (route, body) => request(route + query, { worldId: world.id, idempotencyKey: `owner-qa-${++sequence}`, ...body });
   const spawn = (itemSku, qty) => act('/dev-console/spawn-item', { itemSku, qty, scope: 'shared' });
   const deep = (kind, body) => act('/farm/deep/apply', { kind, ...body });
-  const farm = (plotIndex, action, body = {}) => act('/farm/apply', { plotIndex, action, ...body });
+  const farm = (plotIndex, action, body = {}) => {
+    const tile = farmPlotTileForIndex(plotIndex);
+    assert(tile, `Ô trồng không hợp lệ: ${plotIndex}`);
+    farmTarget = { mapId: 'farm', x: (tile.tileX + 0.5) * 16, y: (tile.tileY + 0.5) * 16 };
+    return act('/farm/apply', { plotIndex, action, ...body });
+  };
   const plant = async (plotIndex, seedSku, water) => {
     assert(isFarmPlotIndexOnContractSoil(plotIndex), `Ô trồng không có trên bản đồ: ${plotIndex}`);
     await farm(plotIndex, 'till');

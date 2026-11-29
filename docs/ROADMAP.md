@@ -1,6 +1,6 @@
 # Roadmap Tổng quan — Our Little World
 
-> **M3f.0:** Audit trên nhánh riêng, chưa tích hợp; M3f.1 NO-GO production cho tới khi xử lý gate tại [bàn giao](handovers/M3F_FOUNDATION.md). Thứ tự owner: foundation → cultivation → genetics → economy/mastery → orchard/livestock → shared projects.
+> **M3f.0b** đã qua kiểm thử tập trung trên Dev LAN và Postgres cục bộ. M3f.1 vẫn NO-GO production cho tới khi xử lý các điều kiện còn mở tại [bàn giao](handovers/M3F_FOUNDATION.md). Thứ tự triển khai là foundation → cultivation → genetics → economy/mastery → orchard/livestock → shared projects.
 
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
 

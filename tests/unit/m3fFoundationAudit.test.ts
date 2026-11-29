@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { createFarm, till, plant, water, harvest } from '../../src/shared/farming/crops';
-import { applyFertilizerToPlot, computeEffectiveCropCycle, isPlotCoveredBySprinkler, placeSprinklerOnPlot, removeSprinklerFromPlot } from '../../src/shared/farming/deepCropSimulation';
-import { projectFarmPlots, growthClockMs } from '../../src/shared/farming/farmGrowthClock';
+import { createFarm, till, plant } from '../../src/shared/farming/crops';
+import { computeEffectiveCropCycle, isPlotCoveredBySprinkler } from '../../src/shared/farming/deepCropSimulation';
+import { projectFarmPlots, growthClockMs, migrateFarmGrowth } from '../../src/shared/farming/farmGrowthClock';
 import { buildFarmSnapshot, applyFarmAction } from '../../src/shared/farming/serverApply';
 import { DEFAULT_CALENDAR_DAY_MS, DAYS_PER_SEASON } from '../../src/shared/world/worldCalendar';
+import type { FarmApplyParams } from '../../src/shared/farming/farmSnapshotTypes';
 import type { Farm } from '../../src/shared/farming/types';
 
 const env = { worldId: 'm3f-audit', worldEpochMs: 0 };
@@ -18,82 +19,94 @@ function planted(at: number, sku = 'carrot'): Farm {
 function view(farm: Farm, now: number) { return projectFarmPlots(farm, now, 1, env)[0]!; }
 function duration(farm: Farm, now: number) { return computeEffectiveCropCycle(farm, 0, farm.plots[0]!.crop!, now, env).effectiveCycleMs; }
 
-describe('M3f.0 growth characterization (documents current behavior)', () => {
-  it('reproduces a ready carrot becoming unready at the spring-to-summer boundary', () => {
-    const boundary = DAYS_PER_SEASON * DEFAULT_CALENDAR_DAY_MS;
+function apply(farm: Farm, nowMs: number, action: FarmApplyParams['action'], params: Partial<FarmApplyParams> = {}): Farm {
+  const inventoryItems = ['tool_watering_can', 'fert_speed', 'sprinkler_basic'].map(itemSku => ({
+    itemSku, worldId: env.worldId, ownerScope: 'shared' as const, qty: 1, updatedAt: '',
+  }));
+  const result = applyFarmAction({
+    worldId: env.worldId, farm, farmVersion: 1, walletCoins: 0, inventoryItems, nowMs,
+    params: { worldId: env.worldId, action, plotIndex: 0, idempotencyKey: action, ...params },
+  });
+  if (!result.ok) throw new Error(result.code);
+  return result.farm;
+}
+
+describe('M3f.0b accumulated growth', () => {
+  it.each([
+    ['season', DAYS_PER_SEASON * DEFAULT_CALENDAR_DAY_MS],
+    ['weather', 3 * DEFAULT_CALENDAR_DAY_MS],
+  ])('keeps an already mature crop harvestable through a %s boundary', (_kind, boundary) => {
     const probe = planted(boundary - 1_000_000);
     const beforeDuration = duration(probe, boundary - 1);
     const afterDuration = duration(probe, boundary);
     expect(afterDuration).toBeGreaterThan(beforeDuration);
-    const farm = planted(boundary - Math.floor((beforeDuration + afterDuration) / 2));
-    const before = view(farm, boundary - 1), after = view(farm, boundary);
-    console.log('M3F_SEASON', JSON.stringify({ boundary, plantedAt: farm.plots[0]!.crop!.plantedAtMs, before: { ready: before.ready, progress: before.growthPermille, eta: before.harvestReadyAtMs }, after: { ready: after.ready, progress: after.growthPermille, eta: after.harvestReadyAtMs } }));
-    expect(before.ready).toBe(true);
-    expect(after.ready).toBe(false);
-    expect(after.growthPermille).toBeLessThan(before.growthPermille);
-    expect(buildFarmSnapshot(env.worldId, 1, farm, 0, boundary - 1).plots[0]!.ready).toBe(true);
-    expect(buildFarmSnapshot(env.worldId, 1, farm, 0, boundary).plots[0]!.ready).toBe(false);
+    const mature = planted(boundary - beforeDuration - 1);
+    expect(buildFarmSnapshot(env.worldId, 1, mature, 0, boundary - 1).plots[0]!.ready).toBe(true);
+    expect(buildFarmSnapshot(env.worldId, 1, mature, 0, boundary).plots[0]!.ready).toBe(true);
+    expect(apply(mature, boundary, 'harvest').plots[0]!.soil).toBe('empty');
+
+    // The first half grows under the previous conditions and the second under the new ones.
+    const partial = planted(boundary - beforeDuration / 2);
+    expect(view(partial, boundary).growthPermille).toBe(500);
+    const eta = view(partial, boundary - 1).harvestReadyAtMs!;
+    expect(eta).toBe(boundary + afterDuration / 2);
+    expect(view(partial, eta - 1).ready).toBe(false);
+    expect(view(partial, eta).ready).toBe(true);
   });
-  it('reproduces retroactive recalculation on a wet-to-dry weather boundary', () => {
-    const day = DEFAULT_CALENDAR_DAY_MS;
-    let found: { boundary: number; previous: number; next: number } | undefined;
-    for (let n = 1; n < 28; n++) {
-      const boundary = n * day;
-      const f = planted(boundary - 1_000_000);
-      const previous = duration(f, boundary - 1), next = duration(f, boundary);
-      if (next > previous) { found = { boundary, previous, next }; break; }
-    }
-    expect(found).toBeDefined();
-    const { boundary, previous, next } = found!;
-    const farm = planted(boundary - Math.floor((previous + next) / 2));
-    console.log('M3F_WEATHER', JSON.stringify({ boundary, before: view(farm, boundary - 1).growthPermille, after: view(farm, boundary).growthPermille, previous, next }));
-    expect(view(farm, boundary - 1).ready).toBe(true);
-    expect(view(farm, boundary).ready).toBe(false);
+
+  it('changes sprinkler speed only after placement and removal', () => {
+    const farm = planted(0);
+    const watered = apply(farm, 180_000, 'place_sprinkler', { plotIndex: 1, sprinklerSku: 'sprinkler_basic' });
+    expect(view(watered, 180_000).growthPermille).toBe(200);
+    const removed = apply(watered, 315_000, 'remove_sprinkler', { plotIndex: 1 });
+    expect(view(removed, 315_000).growthPermille).toBe(400);
+    expect(view(removed, 495_000).growthPermille).toBe(600);
   });
-  it('removing a sprinkler can lower progress at the same timestamp', () => {
-    const f = planted(0);
-    const placed = placeSprinklerOnPlot(f, 1, 'sprinkler_basic');
-    expect(placed.ok).toBe(true); if (!placed.ok) return;
-    const removed = removeSprinklerFromPlot(placed.farm, 1);
-    expect(removed.ok).toBe(true); if (!removed.ok) return;
-    const now = 300_000;
-    expect(view(placed.farm, now).growthPermille).toBeGreaterThan(view(removed.farm, now).growthPermille);
+
+  it.each([
+    ['water', {}, 135_000],
+    ['fertilize', { fertilizerSku: 'fert_speed' }, 138_462],
+  ] as const)('applies late %s to the remaining growth', (action, params, elapsed) => {
+    const farm = planted(0);
+    const changed = apply(farm, 180_000, action, params);
+    expect(view(changed, 180_000).growthPermille).toBe(200);
+    expect(view(changed, 180_000 + elapsed).growthPermille).toBe(400);
+    expect(view(farm, 180_000 + elapsed).growthPermille).toBeLessThan(400);
   });
-  it('watering late and fertilizing late each change the entire projected cycle', () => {
-    const f = planted(0);
-    const w = water(f, { plotIndex: 0, nowMs: 300_000 });
-    const fert = applyFertilizerToPlot(f, 0, 'fert_speed');
-    expect(w.ok && fert.ok).toBe(true); if (!w.ok || !fert.ok) return;
-    expect(view(w.farm, 300_000).growthPermille).toBeGreaterThan(view(f, 300_000).growthPermille);
-    expect(view(fert.farm, 300_000).growthPermille).toBeGreaterThan(view(f, 300_000).growthPermille);
+
+  it.each(['tomato', 'blueberry'])('starts a fresh canonical %s regrow cycle on harvest', (sku) => {
+    const farm = planted(0, sku);
+    const harvestAt = view(farm, 0).harvestReadyAtMs!;
+    const next = apply(farm, harvestAt, 'harvest');
+    expect(next.plots[0]!.crop).toMatchObject({
+      cropSku: sku, isRegrowCycle: true, plantedAtMs: harvestAt,
+      regrowRemaining: farm.plots[0]!.crop!.regrowRemaining - 1,
+      growth: { version: 1, atMs: harvestAt, progress: 0 },
+    });
+    expect(view(next, harvestAt).ready).toBe(false);
+    expect(view(next, view(next, harvestAt).harvestReadyAtMs!).ready).toBe(true);
   });
-  it('regrow starts a new cycle on harvest and retains crop identity', () => {
-    const f = planted(0, 'blueberry');
-    const h = harvest(f, { plotIndex: 0, nowMs: 9_000_000, rng: () => 0.5 });
-    expect(h.ok).toBe(true); if (!h.ok) return;
-    expect(h.farm.plots[0]!.crop).toMatchObject({ cropSku: 'blueberry', isRegrowCycle: true, plantedAtMs: 9_000_000 });
+
+  it('migrates legacy tomato once and never restores a spent regrowth charge', () => {
+    const existing = planted(0, 'tomato');
+    const farm = { ...existing, plots: existing.plots.map(p => p.crop ? { ...p, crop: { ...p.crop, regrowRemaining: 0 } } : p) };
+    const now = 365 * 86_400_000;
+    const migrated = migrateFarmGrowth(farm, env.worldId, now, 1);
+    expect(migrated.plots[0]!.crop).toMatchObject({ regrowRemaining: 3, growth: { version: 1, progress: 1 } });
+    const reloaded = JSON.parse(JSON.stringify(migrated)) as Farm;
+    expect(migrateFarmGrowth(reloaded, env.worldId, now + 1, 1)).toBe(reloaded);
+    expect(view(reloaded, now - 10).ready).toBe(true);
+    const next = apply(reloaded, now, 'harvest');
+    expect(next.plots[0]!.crop!.regrowRemaining).toBe(2);
   });
-  it('characterizes the legacy tomato registry override despite deep-regrow data', () => {
-    const f = planted(0, 'tomato');
-    expect(f.plots[0]!.crop!.regrowRemaining).toBe(0);
-    const h = harvest(f, { plotIndex: 0, nowMs: 9_000_000, rng: () => 0.5 });
-    expect(h.ok).toBe(true); if (h.ok) expect(h.farm.plots[0]!.soil).toBe('empty');
-  });
-  it('clamps negative elapsed projection; scaled growth clock is deterministic', () => {
-    const f = planted(1_000_000);
-    expect(view(f, 999_999).growthPermille).toBe(0);
+
+  it('preserves visible legacy readiness and keeps non-mature crops after long offline time', () => {
+    const farm = { ...planted(0), weatherEpochMs: undefined };
+    const migrated = migrateFarmGrowth(farm, env.worldId, 900_000, 1);
+    expect(view(migrated, 900_000).ready).toBe(true);
+    expect(view(planted(1_000_000), 999_999).growthPermille).toBe(0);
+    expect(view(planted(1_000_000), 365 * 86_400_000).ready).toBe(true);
     expect(growthClockMs(100, 200, 3)).toBe(400);
-  });
-  it('keeps the crop after long offline intervals and projects from current conditions', () => {
-    const f = planted(0);
-    const v = view(f, 365 * 86_400_000);
-    expect(v.cropSku).toBe('carrot'); expect(v.ready).toBe(true);
-  });
-  it('separates spring in-season policy from summer slowdown', () => {
-    const boundary = DAYS_PER_SEASON * DEFAULT_CALENDAR_DAY_MS;
-    const f = planted(boundary - 100_000);
-    expect(computeEffectiveCropCycle(f, 0, f.plots[0]!.crop!, boundary - 1, env).seasonMatch).toBe(true);
-    expect(computeEffectiveCropCycle(f, 0, f.plots[0]!.crop!, boundary, env).seasonMatch).toBe(false);
   });
 });
 

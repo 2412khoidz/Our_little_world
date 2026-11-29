@@ -253,7 +253,7 @@ export function buildInventorySnapshot(v015, worldId, userId, nowMs = Date.now()
 
 function checkV015Idempotency(v015, worldId, userId, action, key, reqHash) {
   const map = (v015.idem[worldId] ??= {});
-  const rec = map[key];
+  const rec = Object.hasOwn(map, key) ? map[key] : null;
   if (!rec) return null;
   if (rec.actorId !== userId || rec.action !== action || rec.reqHash !== reqHash) {
     return { conflict: true };
@@ -263,7 +263,7 @@ function checkV015Idempotency(v015, worldId, userId, action, key, reqHash) {
 
 function saveV015Idempotency(v015, worldId, userId, action, key, reqHash, response) {
   const map = (v015.idem[worldId] ??= {});
-  map[key] = { actorId: userId, action, reqHash, response };
+  Object.defineProperty(map, key, { value: { actorId: userId, action, reqHash, response }, enumerable: true, configurable: true, writable: true });
 }
 
 export function catchupPetVitals(vitals, simStateAtMs, nowMs) {
@@ -366,6 +366,8 @@ export async function handleV015Route({
   broadcastEvent,
   bumpWorldStateVersion = null,
   tryHandleFarmDevLan = null,
+  getFarmPlayerPosition,
+  getFarmNowMs,
   tryHandleDonorDevLan = null,
   physicalGameplay = null,
 }) {
@@ -408,6 +410,8 @@ export async function handleV015Route({
   }
   if (tryHandleFarmDevLan && (route.startsWith('/farm') || route === '/farm')) {
     const handled = await tryHandleFarmDevLan({
+      getFarmPlayerPosition,
+      getFarmNowMs,
       req,
       res,
       route,
