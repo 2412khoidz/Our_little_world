@@ -182,7 +182,7 @@ function preferDemoEHomeGarden(
   const art = scene.textures.exists(WORLD_ART_KEY) ? scene.textures.get(WORLD_ART_KEY) : null;
   return art?.has(backgroundFrame) ?? false;
 }
-import { WorldLightingOverlay } from '../world/WorldLightingOverlay';
+import { WorldEnvironmentRenderer } from '../environment/WorldEnvironmentRenderer';
 import { createEnvironmentPreview, type EnvironmentPreview } from '../environment/environmentPreview';
 import type { WorldClockPresentation } from '../../shared/world/worldClock';
 import { isLivingPetLocalSimulationEnabled } from '../../shared/petLiving/mainGame/petLivingDevFlag';
@@ -416,7 +416,8 @@ export class WorldScene extends Phaser.Scene {
   private farmVisualRevision: { worldId: string; version: number; nowMs: number } | null = null;
   private farmPlotsCache: readonly import('../../shared/farming/farmSnapshotTypes').FarmPlotView[] = [];
   private deepFarmCache: DeepFarmSnapshot | null = null;
-  private worldLighting: WorldLightingOverlay | null = null;
+  private worldEnvironment: WorldEnvironmentRenderer | null = null;
+  private environmentQuality: 'low' | 'high' = 'high';
   private environmentPreview: EnvironmentPreview | null = null;
   private worldClockPresentation: WorldClockPresentation | null = null;
 
@@ -490,7 +491,8 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (import.meta.env.DEV) this.environmentPreview = createEnvironmentPreview(this);
-    this.worldLighting = this.environmentPreview ? null : new WorldLightingOverlay(this);
+    this.worldEnvironment = this.environmentPreview ? null : new WorldEnvironmentRenderer(this);
+    this.environmentQuality = window.matchMedia('(pointer: coarse), (max-width: 600px)').matches ? 'low' : 'high';
     this.buildMap(this.currentMapId);
     this.setupPointerInput();
     this.bindEventBus();
@@ -839,7 +841,7 @@ export class WorldScene extends Phaser.Scene {
         this.placeProp.bind(this),
         (obj) => this.mapLayers.push(obj),
         this,
-        Boolean(this.environmentPreview),
+        Boolean(this.environmentPreview || this.worldEnvironment),
       );
       this.ambientChickens = accents.chickens ?? [];
       this.ambientDucks = accents.ducks ?? [];
@@ -943,7 +945,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.environmentPreview?.bind(mapId, this.isIndoorMap(), this.tilemap, seasonalGarden);
-    this.worldLighting?.bind(mapId, this.isIndoorMap(), this.tilemap);
+    this.worldEnvironment?.bind(mapId, this.isIndoorMap(), this.tilemap, seasonalGarden);
     this.lastPortalAtMs = Date.now();
     this.buildingMap = false;
     this.emitCurrentTile(true);
@@ -2415,6 +2417,7 @@ export class WorldScene extends Phaser.Scene {
       }),
 
       gameEventBus.on('cmd:set-paused', ({ paused, keepAnimating }) => {
+        this.worldEnvironment?.setPaused(paused);
         this.paused = paused;
         if (paused) this.cancelFarmTouch();
         if (this.petCareMode) return;
@@ -2427,6 +2430,7 @@ export class WorldScene extends Phaser.Scene {
       }),
 
       gameEventBus.on('cmd:set-render-suspended', ({ suspended }) => {
+        this.worldEnvironment?.setRenderSuspended(suspended);
         this.renderSuspended = suspended;
         if (suspended) {
           this.cancelFarmTouch();
@@ -3123,7 +3127,16 @@ export class WorldScene extends Phaser.Scene {
     this.syncHeldItemPresentation(time);
     this.emitInteractionFrameIfDue(now);
     this.environmentPreview?.update(deltaMs);
-    if (this.worldClockPresentation) this.worldLighting?.apply(this.worldClockPresentation, deltaMs);
+    const clock = this.worldClockPresentation;
+    if (clock?.calendar && this.worldEnvironment) {
+      this.worldEnvironment.update({
+        season: clock.calendar.season,
+        hour: clock.hour,
+        lightMode: clock.lightMode,
+        weatherId: clock.weather.weatherId ?? 'sunny',
+        weatherIntensity: clock.weather.intensity,
+      }, this.environmentQuality, deltaMs);
+    }
     this.syncCameraDataset();
     this.emitFarmTimerAnchor(time);
     this.emitLocalMovement(this.localMoving ? 'walk' : 'idle');
@@ -5091,8 +5104,8 @@ export class WorldScene extends Phaser.Scene {
     this.mapDebugOverlay = null;
     this.environmentPreview?.destroy();
     this.environmentPreview = null;
-    this.worldLighting?.destroy();
-    this.worldLighting = null;
+    this.worldEnvironment?.destroy();
+    this.worldEnvironment = null;
     this.worldClockPresentation = null;
     this.heldRenderer?.destroy();
     this.heldRenderer = null;

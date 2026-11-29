@@ -372,3 +372,47 @@ test('both players see owned livestock after farm re-entry and restarting the LA
     await rmdir(dir);
   }
 });
+
+test('two clients and farming advance through the same season boundary', async ({ playwright }) => {
+  const dir = await mkdtemp(join(tmpdir(), 'olw-net2-env-'));
+  const stateFilePath = join(dir, '.dev-lan-state-inv2-net2-boundary.json');
+  const dayMs = 15 * 60_000;
+  let nowMs = 28 * dayMs - 250;
+  const server = await createServer({
+    configFile: false, appType: 'custom',
+    plugins: [devLanServerPlugin({ stateFilePath, farmAuthority: { nowMs: () => nowMs } })],
+    server: { host: '127.0.0.1', port: 0, ws: false }, optimizeDeps: { noDiscovery: true },
+  });
+  let request: APIRequestContext | undefined;
+  let a: Client | undefined;
+  let b: Client | undefined;
+  try {
+    await server.listen();
+    const address = server.httpServer!.address() as { port: number };
+    const url = 'http://127.0.0.1:' + address.port;
+    request = await playwright.request.newContext({ baseURL: url });
+    const { world } = await post(request, '/seed-couple', {});
+    const worldId = world.id;
+    a = new Client(url, worldId, MAY, 'boundary-may');
+    b = new Client(url, worldId, NANG, 'boundary-nang');
+    a.connect('farm', 155, 226);
+    b.connect('farm', 193, 250);
+    await a.wait(f => f.environment.season === 'spring' && f.environment.dayOfSeason === 28);
+    nowMs += 500;
+    const next = await a.wait(f => f.environment.season === 'summer' && f.environment.dayOfSeason === 1);
+    await compare(a, b, next);
+    const response = await request.get(api + '/farm/deep', { params: { worldId }, headers: { 'x-dev-user-id': MAY } });
+    expect(response.ok()).toBe(true);
+    const { data } = await response.json();
+    expect(data.serverNowMs).toBe(next.environment.serverNowMs);
+    expect(data.calendar).toMatchObject({ season: 'summer', dayOfSeason: 1, totalDay: 29 });
+    expect(data.weather.id).toBe(next.environment.weatherId);
+    b.move('garden', 186, 140);
+    expect((await b.wait(f => f.mapId === 'garden')).environment).toEqual(next.environment);
+  } finally {
+    await Promise.all([a?.close(), b?.close()]);
+    await request?.dispose();
+    await server.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

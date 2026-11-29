@@ -401,7 +401,18 @@ export function createDevLanHandler({
   const liveDb = () => db;
   const EMPTY_PLACEMENTS = [];
 
+  // All gameplay reads share a monotonic server wall clock.
+  let lastFarmNow = Date.now();
+  let lastFarmMonotonic = performance.now();
+  const getFarmNowMs = () => {
+    const monotonicNow = performance.now();
+    lastFarmNow = Math.max(Date.now(), lastFarmNow + monotonicNow - lastFarmMonotonic);
+    lastFarmMonotonic = monotonicNow;
+    return Math.floor(lastFarmNow);
+  };
+
   const wsHub = createDevLanWsHub({
+    now: farmAuthority?.nowMs ?? getFarmNowMs,
     isWorldMember,
     getMemberRole,
     getProfile,
@@ -695,15 +706,6 @@ export function createDevLanHandler({
     return queued;
   }
 
-  // NET.2 can replace the server clock and movement feed at this adapter boundary.
-  let lastFarmNow = Date.now();
-  let lastFarmMonotonic = performance.now();
-  const getFarmNowMs = () => {
-    const monotonicNow = performance.now();
-    lastFarmNow = Math.max(Date.now(), lastFarmNow + monotonicNow - lastFarmMonotonic);
-    lastFarmMonotonic = monotonicNow;
-    return Math.floor(lastFarmNow);
-  };
   const getFarmPlayerPosition = (worldId, userId) => wsHub.getActivePlayerPosition(worldId, userId);
 
   async function middleware(req, res, next) {
@@ -1520,6 +1522,7 @@ export function devLanServerPlugin(options = {}) {
         : null;
       const handler = createDevLanHandler({
         stateFilePath,
+        farmAuthority: options.farmAuthority,
         getCreateLivingWorld: () => createLivingWorld,
         getTryHandlePhysicalInventory: () => physicalRoute,
         getTryHandleFarmDevLan: () => tryHandleFarmDevLan ?? farmRoutePromise,

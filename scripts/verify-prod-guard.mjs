@@ -73,7 +73,9 @@ for (const file of fs.readdirSync(dist, { recursive: true, withFileTypes: true }
   const relative = path.relative(dist, path.join(file.parentPath, file.name)).split(path.sep).join('/');
   const inPublicDirectory = /^(assets|icons|spike)\//.test(relative);
   const isBundle = /^assets\/[^/]+\.(js|css)$/.test(relative);
-  if ((inPublicDirectory && !isBundle && !publicPaths.has(relative)) ||
+  const isSeasonalArt = /^assets\/(?:farm-(?:spring|fall|winter)|seasonal-decorations)-[\w-]+\.png$/.test(relative);
+  if (isSeasonalArt && precache.includes(relative)) leaks.push('Tài nguyên mùa phải tải theo yêu cầu: ' + relative);
+  if ((inPublicDirectory && !isBundle && !isSeasonalArt && !publicPaths.has(relative)) ||
       /(?:asset-candidates|local-licensed|private-unified|private-audio|\.dev-lan-state|\.(?:zip|aseprite|7z|rar)$)/i.test(relative)) {
     leaks.push('Tệp công khai ngoài danh sách được duyệt: ' + relative);
   }

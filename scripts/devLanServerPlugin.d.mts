@@ -23,4 +23,4 @@ export function createDevLanHandler(options?: {
     sseKeepaliveMs?: number;
   };
 }): DevLanMiddleware;
-export function devLanServerPlugin(options?: { stateFilePath?: string }): Plugin;
+export function devLanServerPlugin(options?: { stateFilePath?: string; farmAuthority?: { nowMs?: () => number } }): Plugin;

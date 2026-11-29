@@ -10,6 +10,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const name = process.argv[2] ?? '.dev-lan-state-inv2-m02-qa-ready.json';
 assert(/^\.dev-lan-state-inv2-m02(?:-[a-z0-9-]+)?\.json$/i.test(name), 'Chọn tên save riêng cho M0.2.');
 const filename = path.join(root, name);
+const withLivingWorld = process.argv.includes('--with-living-world');
 await (await open(filename, 'wx')).close();
 
 const realNow = Date.now;
@@ -67,6 +68,17 @@ try {
   Date.now = realNow;
   for (const index of [110, 111, 112]) await act(index, 'till');
   await act(112, 'plant', { seedSku: 'seed_cabbage' });
+
+  if (withLivingWorld) {
+    await request('/pet/adopt-or-rename', { worldId: world.id, name: 'Quýt', idempotencyKey: 'integration-qa-pet' });
+    await request('/dev-console/spawn-item', { worldId: world.id, itemSku: 'strawberry', qty: 60, scope: 'shared' });
+    await request('/farm/sell', { worldId: world.id, sku: 'strawberry', qty: 60, idempotencyKey: 'integration-qa-funds' });
+    for (const [speciesId, nickname] of [['chicken', 'Lúa'], ['duck', 'Bắp']]) {
+      await request('/farm/deep/apply', {
+        worldId: world.id, kind: 'adopt_livestock', speciesId, nickname, idempotencyKey: 'integration-qa-' + speciesId,
+      });
+    }
+  }
 
   const snapshot = await request('/farm?worldId=' + world.id);
   assert.deepEqual(snapshot.plots.slice(108, 114).map((plot) => plot.soil),

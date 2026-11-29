@@ -3072,7 +3072,7 @@ function MainCoupleApp({
           {worldClockPresentation ? (
             <WorldClockHud
               presentation={worldClockPresentation}
-              mode={timeOfDayMode}
+              mode={worldClockPresentation.lightMode ?? timeOfDayMode}
               hidden={petCareMode || isAnyModalOpen || decorateActive}
               walletCoins={backend.farm ? farmWalletCoins : null}
               onModeChange={handleTimeOfDayModeChange}
@@ -3089,7 +3089,7 @@ function MainCoupleApp({
           localUserId={currentUser.userId}
           presences={presences}
           clockPresentation={worldClockPresentation}
-          timeOfDayMode={timeOfDayMode}
+          timeOfDayMode={worldClockPresentation?.lightMode ?? timeOfDayMode}
           walletCoins={backend.farm ? farmWalletCoins : null}
           hidden={petCareMode || isAnyModalOpen || decorateActive}
           isRemoteClient={isRemoteClient}
@@ -3336,6 +3336,13 @@ function MainCoupleApp({
 
             {!decorateActive && !hasBaseModal && !petCareMode && (
         <CoupleEmoteDock
+          recall={sharedLivingWorld && petSnapshot && !isAnyModalOpen ? {
+            unavailable: connectionStatus !== 'connected' || recallState?.worldId !== worldId
+              ? 'Đang chờ kết nối'
+              : recallState.locked ? 'Quýt đang được chăm sóc'
+              : recallState.cooling ? 'Chờ một chút để gọi lại' : undefined,
+            onCall: () => realtimeRef.current?.publishLivingInteraction?.({ kind: 'call_pet' }),
+          } : undefined}
           tradeAction={import.meta.env.DEV && PhysicalTrade && worldId && backend.inventory?.physical
             ? <Suspense fallback={null}><PhysicalTrade worldId={worldId} userId={currentUser.userId}
               backend={backend.inventory.physical} onOpenChange={setTradeOpen} /></Suspense> : undefined}

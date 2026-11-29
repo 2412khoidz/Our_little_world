@@ -73,6 +73,7 @@ function sendSseFrame(res, event, data) {
 }
 
 export function createDevLanWsHub({
+  now = Date.now,
   isWorldMember,
   getMemberRole,
   getProfile,
@@ -215,7 +216,7 @@ export function createDevLanWsHub({
       ...(heldItemKind !== undefined ? { heldItemKind } : {}),
       ...(heldIconId !== undefined ? { heldIconId } : {}),
       ...(heldPropsIconId !== undefined ? { heldPropsIconId } : {}),
-      updatedAtMs: Date.now(),
+      updatedAtMs: now(),
       presenceSeq: nextPresenceSeq(room),
     };
   }
@@ -329,14 +330,14 @@ export function createDevLanWsHub({
 
   function handleLivingInteraction(room, slot, input) {
     if (!slot || slot.closing || slot.superseded || slot.helloReceived === false || !room.living || !input) return false;
-    const player = livingPlayer(slot.presence, room, Date.now());
+    const player = livingPlayer(slot.presence, room, now());
     if (!player) return false;
     if (input.kind === 'pet_care' && typeof input.active !== 'boolean') return false;
     if (input.kind === 'dialogue' && input.entityId !== null && typeof input.entityId !== 'string') return false;
     if (input.kind === 'wildlife_pet' && typeof input.entityId !== 'string') return false;
     if (input.kind === 'world_light' && !['auto', 'day', 'night'].includes(input.mode)) return false;
     if (!['pet_care', 'dialogue', 'wildlife_pet', 'tool_swing', 'dev_food_preview', 'call_pet', 'world_light'].includes(input.kind)) return false;
-    return room.living.interact(player, input, Date.now());
+    return room.living.interact(player, input, now());
   }
 
   function sendWelcomeSnapshot(room, slot) {
@@ -350,7 +351,7 @@ export function createDevLanWsHub({
       sessionId: slot.sessionId,
       connectionId: slot.connectionId,
       serverSeq: nextServerSeq(room),
-      serverNowMs: Date.now(),
+      serverNowMs: now(),
       stateVersion: meta.stateVersion,
       domainVersions: meta.domainVersions,
       presences,
@@ -422,7 +423,7 @@ export function createDevLanWsHub({
     const slot = room.slots.get(sessionId);
     let syncNeeded = false;
     if (slot && slot.userId === userId && slot.presence) {
-      slot.lastMovementAtMs = Date.now();
+      slot.lastMovementAtMs = now();
       const prev = slot.presence;
       if (
         prev.mapId !== payload.mapId ||
@@ -444,7 +445,7 @@ export function createDevLanWsHub({
         ...(payload.heldItemKind !== undefined ? { heldItemKind: payload.heldItemKind } : {}),
         ...(payload.heldIconId !== undefined ? { heldIconId: payload.heldIconId } : {}),
         ...(payload.heldPropsIconId !== undefined ? { heldPropsIconId: payload.heldPropsIconId } : {}),
-        updatedAtMs: Date.now(),
+        updatedAtMs: now(),
         presenceSeq: nextPresenceSeq(room),
       });
     }
@@ -574,7 +575,7 @@ export function createDevLanWsHub({
               type: 'pong',
               clientSentMonoMs,
               serverSeq: nextServerSeq(room),
-              serverNowMs: Date.now(),
+              serverNowMs: now(),
               stateVersion: meta.stateVersion,
             });
           }
@@ -742,7 +743,7 @@ export function createDevLanWsHub({
           ...preserved,
           nickname: profile.nickname,
           avatarConfig: profile.avatarConfig,
-          updatedAtMs: Date.now(),
+          updatedAtMs: now(),
           presenceSeq: nextPresenceSeq(room),
         }
       : sanitizePresence(
@@ -891,7 +892,7 @@ export function createDevLanWsHub({
           ...slot.presence,
           nickname: profile.nickname,
           avatarConfig: profile.avatarConfig,
-          updatedAtMs: Date.now(),
+          updatedAtMs: now(),
           presenceSeq: nextPresenceSeq(room),
         };
       }
@@ -929,7 +930,7 @@ export function createDevLanWsHub({
   const livingTimer = setInterval(() => {
     const engine = getCreateLivingWorld();
     if (!engine) return;
-    const nowMs = Date.now();
+    const nowMs = now();
     for (const room of rooms.values()) {
       const presences = buildAuthoritativePresences(room.worldId, true);
       const players = presences.map(p => livingPlayer(p, room, nowMs)).filter(Boolean);
@@ -1028,7 +1029,7 @@ export function createDevLanWsHub({
     clearInterval(wsHeartbeatTimer);
     clearInterval(sseKeepaliveTimer);
     for (const room of rooms.values()) {
-      if (room.livingActive) checkpointLivingRoom(room, Date.now());
+      if (room.livingActive) checkpointLivingRoom(room, now());
       for (const slot of room.slots.values()) {
         clearSlotGraceTimer(slot);
         if (slot.transport === 'ws' && slot.ws) {
