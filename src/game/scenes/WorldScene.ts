@@ -569,23 +569,7 @@ export class WorldScene extends Phaser.Scene {
     if (triggered) {
       if (this.sharedLivingWorld) gameEventBus.emit('evt:living-interaction', { kind: 'tool_swing' });
       const animAction = kind === 'axe' ? 'tool' : kind === 'rod' ? 'fish' : kind;
-      playDonorToolUseAnim(this, this.localSprite, this.localTextureKey, this.localFacing, animAction);
-      if (kind === 'plant' || kind === 'harvest') {
-        const baseScale = this.avatarScale();
-        this.tweens.add({
-          targets: this.localSprite,
-          scaleY: baseScale * 0.91,
-          scaleX: baseScale * 1.07,
-          duration: 95,
-          yoyo: true,
-          ease: 'Sine.Out',
-          onComplete: () => {
-            if (this.localSprite) {
-              this.localSprite.setScale(this.avatarScale());
-            }
-          },
-        });
-      }
+      playDonorToolUseAnim(this, this.localSprite, this.avatarScale(), this.localFacing, animAction);
     } else if (forceRestart) {
       playToolActionSfx(kind);
     }
@@ -2408,7 +2392,7 @@ export class WorldScene extends Phaser.Scene {
 
       gameEventBus.on('cmd:fishing-visual', (cue) => {
         if (this.ranchFishing?.sync(this.localUserId, cue, this.localSprite) && cue.phase === 'casting') {
-          playDonorToolUseAnim(this, this.localSprite, this.localTextureKey, this.localFacing, 'fish');
+          playDonorToolUseAnim(this, this.localSprite, this.avatarScale(), this.localFacing, 'fish');
         }
       }),
       gameEventBus.on('evt:donor-fishing-sync', (session) => {
@@ -2416,7 +2400,7 @@ export class WorldScene extends Phaser.Scene {
         const remote = this.remoteEntities.get(session.anglerUserId);
         if (remote?.mapId !== this.currentMapId) return;
         if (this.ranchFishing?.sync(session.anglerUserId, { ...session, reelProgress: session.progressPermille / 1000 }, remote.sprite, true) && session.phase === 'casting') {
-          playDonorToolUseAnim(this, remote.sprite, remote.textureKey, remote.facing, 'fish');
+          playDonorToolUseAnim(this, remote.sprite, this.avatarScale(), remote.facing, 'fish');
         }
       }),
 
@@ -4135,7 +4119,7 @@ export class WorldScene extends Phaser.Scene {
     this.pathQueue = [];
     this.tapMarker?.clear();
     this.tweens.killTweensOf(this.localSprite);
-    this.localSprite.setRotation(0);
+    this.localSprite.setScale(this.avatarScale()).setRotation(0);
     this.localSprite.setPosition(chosen.x, chosen.y);
     this.localSprite.setVisible(true);
     this.localFacing = chosen.facing;
@@ -4661,7 +4645,7 @@ export class WorldScene extends Phaser.Scene {
       if (toolKind) {
         this.triggerDonorToolSwing(toolKind);
       } else {
-        playDonorToolUseAnim(this, this.localSprite, this.localTextureKey, this.localFacing);
+        playDonorToolUseAnim(this, this.localSprite, this.avatarScale(), this.localFacing);
       }
     }
     this.lastHeldToolAction = this.heldItem.temporaryActionState;

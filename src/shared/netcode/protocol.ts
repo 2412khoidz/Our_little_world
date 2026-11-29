@@ -194,7 +194,6 @@ export const clientWsFrameSchema = z.discriminatedUnion('type', [
       z.object({ kind: z.literal('dialogue'), entityId: z.string().min(1).max(128).nullable() }),
       z.object({ kind: z.literal('pet_care'), active: z.boolean() }),
       z.object({ kind: z.literal('call_pet') }),
-      z.object({ kind: z.literal('world_light'), mode: z.enum(['auto', 'day', 'night']) }),
       z.object({ kind: z.literal('tool_swing') }),
       z.object({ kind: z.literal('dev_food_preview') }),
     ]),

@@ -125,6 +125,7 @@ function EnvironmentForm({ state, busy, onSave, onRestore, onExport }: {
             <option value="">Giữ mùa hiện tại</option>
             {CALENDAR_SEASONS.map((key) => <option key={key} value={key}>{SEASON_SHORT_VI[key]}</option>)}
           </select></label>
+          <p>Đặt giờ trong ngày hiện tại. Đổi mùa bắt đầu từ ngày 1. Tốc độ 0 dừng lịch và giờ, cây vẫn lớn theo thời gian thực.</p>
         </fieldset>
         <fieldset disabled={busy}>
           <legend>Thời tiết</legend>

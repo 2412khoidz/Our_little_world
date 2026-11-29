@@ -95,13 +95,12 @@ test('the recall HUD fits desktop, portrait, landscape and a saved custom layout
     const desktopIcon = a.getByTestId('world-clock-hud').locator('img[src$="/sun.png"], img[src$="/moon.png"]').first();
     const mobileIcon = b.getByTestId('mobile-clock-toggle').locator('img').first();
     await expect(mobileIcon).toHaveAttribute('src', (await desktopIcon.getAttribute('src'))!);
-    await a.getByText('Ánh sáng', { exact: true }).click();
-    await a.getByRole('button', { name: 'Luôn ban đêm' }).click();
-    await expect(mobileIcon).toHaveAttribute('src', /moon\.png$/);
+    await expect(a.getByTestId('world-clock-hud')).toContainText(/N\d+ .*Năm \d+/);
+    await expect(b.getByTestId('mobile-clock-toggle')).toContainText(/N\d+ .*Năm \d+/);
+    await expect(a.getByRole('button', { name: /Luôn ban|Theo giờ thật/ })).toHaveCount(0);
     await b.getByTestId('mobile-clock-toggle').click();
-    await b.getByRole('button', { name: 'Luôn ban ngày' }).click();
-    await expect(desktopIcon).toHaveAttribute('src', /sun\.png$/);
-    await a.getByText('Ánh sáng', { exact: true }).click();
+    await expect(b.getByRole('dialog', { name: 'Lịch và thời tiết' }).getByRole('button')).toHaveCount(0);
+    await b.getByTestId('mobile-clock-toggle').click();
 
     await expect(b.getByTestId('living-pet-telemetry')).toHaveAttribute('data-visible', '1');
     await a.getByTestId('call-quyt').click();

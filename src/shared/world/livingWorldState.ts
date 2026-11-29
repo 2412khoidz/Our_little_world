@@ -92,6 +92,5 @@ export type LivingInteraction =
   | { kind: 'dialogue'; entityId: string | null }
   | { kind: 'pet_care'; active: boolean }
   | { kind: 'call_pet' }
-  | { kind: 'world_light'; mode: LivingWorldLightMode }
   | { kind: 'tool_swing' }
   | { kind: 'dev_food_preview' };

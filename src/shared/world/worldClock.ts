@@ -1,17 +1,15 @@
 import {
-  clockIconKind,
-  hourFromTimestamp,
   lighting,
   type LightingPresentationState,
   type TimeOfDayMode,
 } from '../donor/ai-farm-xay-nha/dayCyclePresentation';
-import { resolveWorldCalendar, type WorldCalendarState } from './worldCalendar';
-import type { WorldConditions } from './worldRules';
+import { resolveWorldCalendar, SEASON_SHORT_VI, type WorldCalendarState } from './worldCalendar';
+import { validWorldEpoch, type WorldConditions } from './worldRules';
+import { environmentLighting } from './worldEnvironmentPresentation';
 import type { LivingWorldEnvironment } from './livingWorldState';
 import { weatherPresentationForId, weatherPresentationForDay, type WorldWeatherPresentation } from './worldWeatherPresentation';
 
 export type { TimeOfDayMode };
-export { loadTimeOfDayMode, saveTimeOfDayMode } from '../donor/ai-farm-xay-nha/dayCyclePresentation';
 
 export interface WorldClockPresentation {
   nowMs: number;
@@ -25,8 +23,12 @@ export interface WorldClockPresentation {
   clockIcon: 'sun' | 'moon';
 }
 
-function formatTimeVi(nowMs: number): string {
-  return new Date(nowMs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+export function compactWorldDate(calendar?: WorldCalendarState): string {
+  return calendar ? `N${calendar.dayOfSeason} ${SEASON_SHORT_VI[calendar.season]} · Năm ${calendar.year}` : '';
+}
+
+function gameLighting(hour: number): LightingPresentationState {
+  return { ...lighting(hour, 'auto'), night: environmentLighting(hour).night };
 }
 
 function formatSharedHour(hour: number): string {
@@ -41,19 +43,17 @@ export function resolveWorldClockPresentation(input: {
   nowMs: number;
   worldId: string;
   worldCreatedAtMs: number;
-  mode: TimeOfDayMode;
-  sharedTime?: boolean;
   environment?: LivingWorldEnvironment;
   conditions?: WorldConditions;
 }): WorldClockPresentation {
   const shared = input.environment;
   if (shared) {
     const { serverNowMs, worldEpochMs, hour, calendarDay, season, dayOfSeason, year } = shared;
-    const lightingState = lighting(hour, shared.lightMode ?? 'auto');
+    const lightingState = gameLighting(hour);
     return {
       nowMs: serverNowMs,
       hour,
-      lightMode: shared.lightMode ?? 'auto',
+      lightMode: 'auto',
       timeLabelVi: formatSharedHour(hour),
       calendarDay,
       calendar: shared.calendar ?? { ...resolveWorldCalendar(serverNowMs, worldEpochMs), totalDay: calendarDay, season, dayOfSeason, year },
@@ -65,28 +65,28 @@ export function resolveWorldClockPresentation(input: {
       clockIcon: shared.night ? 'moon' : 'sun',
     };
   }
-  const vietnamDayMs = (input.nowMs + 7 * 3_600_000) % 86_400_000;
-  const hour = input.conditions?.hour ?? (input.sharedTime ? vietnamDayMs / 3_600_000 : hourFromTimestamp(input.nowMs));
-  const lightingState = lighting(hour, input.mode);
-  const calendar = input.conditions?.calendar ?? resolveWorldCalendar(input.nowMs, input.worldCreatedAtMs);
+  const epoch = validWorldEpoch(input.worldCreatedAtMs, input.nowMs) ? input.worldCreatedAtMs : input.nowMs;
+  const calendar = input.conditions?.calendar ?? resolveWorldCalendar(input.nowMs, epoch);
+  const hour = input.conditions?.hour ?? 24 * calendar.dayElapsedMs / calendar.dayDurationMs;
+  const lightingState = gameLighting(hour);
   const calendarDay = calendar.totalDay;
   const weather = input.conditions ? weatherPresentationForId(input.conditions.weather.id) : weatherPresentationForDay(
     input.worldId,
     calendarDay,
     input.nowMs,
-    input.worldCreatedAtMs,
+    epoch,
   );
   if (input.conditions?.weatherIntensity !== undefined) weather.intensity = input.conditions.weatherIntensity;
   return {
     nowMs: input.nowMs,
     hour,
-    lightMode: input.mode,
-    timeLabelVi: input.sharedTime ? formatSharedHour(hour) : formatTimeVi(input.nowMs),
+    lightMode: 'auto',
+    timeLabelVi: formatSharedHour(hour),
     calendarDay,
     calendar,
     lighting: lightingState,
     weather,
-    clockIcon: clockIconKind(hour, lightingState.night),
+    clockIcon: lightingState.night >= 0.45 ? 'moon' : 'sun',
   };
 }
 

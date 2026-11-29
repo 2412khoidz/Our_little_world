@@ -6,6 +6,12 @@
 
 *Cập nhật lần cuối: 29/11/2026*
 
+## ENV.2 — Hotfix đồng hồ và môi trường
+
+- Nhánh `fix/env2-world-clock` thống nhất pha ngày với giờ trong game, chuyển lịch Dev LAN bằng migration v1 và bỏ quyền đổi ánh sáng của người chơi. Bảng quản trị vẫn giữ xem thử và chỉnh giờ trực tiếp.
+- Cầu vồng giới hạn 10 giây vào ban ngày. Động tác dùng dụng cụ kế tiếp khôi phục tỷ lệ avatar chuẩn trước khi chạy tween.
+- Lệnh chạy bản sao save và checklist nghiệm thu ở [bàn giao ENV.2](handovers/ENV2_WORLD_CLOCK.md).
+
 ## NET.2 × ENV × M3f.0b và ADMIN.1 — QA tích hợp
 
 - Nhánh QA `integration/net2-env-m3f` ở `d0fb935` gồm NET.2.1, ENV.1b và M3f.0b có đồng hồ cây. Dev LAN dùng đồng hồ máy chủ và snapshot chung cho cảnh, HUD và lịch nông trại.

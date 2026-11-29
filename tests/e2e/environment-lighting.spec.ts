@@ -43,56 +43,66 @@ async function sampleLight(page: Page, region?: Region) {
 
 async function sceneLight(page: Page) { return (await sampleLight(page)).luminance; }
 
-async function useLightingMenu(page: Page, name: string, mobile: boolean) {
-  if (mobile) await page.getByTestId('mobile-clock-toggle').click();
-  else {
-    const menu = page.locator('.world-clock-hud__mode');
-    if ((await menu.getAttribute('open')) === null) await menu.locator('summary').click();
-  }
-  await page.getByRole('button', { name, exact: true }).click();
-}
-
-test('gameplay lighting menu changes the DEV scene itself', async ({ page, baseURL }, testInfo) => {
+test('ENV.2 keeps the gameplay clock read-only while previewing weather and lighting', async ({ page, baseURL }) => {
   await seedDevCouple(page.request, baseURL!);
-  const mobile = testInfo.project.name.includes('iphone');
-  await page.goto('/?extended-world=1&env-preview=1');
+  await page.goto('/?extended-world=1&env-preview=1&vqg-capture=1');
   await page.getByTestId('preset-partner-a').click();
   const panel = page.getByTestId('env-preview');
   await expect(panel).toBeVisible({ timeout: 30_000 });
-  if (mobile) await page.getByTestId('nav-menu').click();
-  await page.getByTestId('nav-farm').click();
+  await emitVqgJump(page, 'farm', 20, 20);
   await expect(panel).toHaveAttribute('data-atlas', 'spring');
-  await useLightingMenu(page, 'Luôn ban ngày', mobile);
-  await expect.poll(() => sceneLight(page)).toBeGreaterThan(65);
-  const day = await sceneLight(page);
-  await useLightingMenu(page, 'Luôn ban đêm', mobile);
-  await expect.poll(() => sceneLight(page), { timeout: 3500 }).toBeLessThan(day * 0.45);
+  await expect(page.getByRole('button', { name: /Luôn ban|Theo giờ thật/ })).toHaveCount(0);
   await panel.locator('summary').click();
   const hour = panel.getByRole('slider', { name: /Giờ/ });
-  await expect(hour).toHaveValue('22');
   await hour.fill('12');
-  await expect.poll(() => sceneLight(page)).toBeGreaterThan(day * 0.87);
-  await useLightingMenu(page, 'Luôn ban đêm', mobile);
-  await expect.poll(() => sceneLight(page)).toBeLessThan(day * 0.45);
-});
 
+  const inspectAvatar = () => page.evaluate(() => {
+    const game = (window as unknown as { __OLW_DEV_GAME__: Phaser.Game }).__OLW_DEV_GAME__;
+    const scene = game.scene.getScene('WorldScene') as Phaser.Scene & { localSprite: Phaser.GameObjects.Sprite };
+    const { scaleX, scaleY, frame, anims } = scene.localSprite;
+    return { scaleX, scaleY, width: frame.width, height: frame.height, zoom: scene.cameras.main.zoom, clip: anims.currentAnim?.key };
+  });
 
-test('the live game uses the same dark night when the DEV preview is absent', async ({ page, baseURL }, testInfo) => {
-  await seedDevCouple(page.request, baseURL!);
-  const mobile = testInfo.project.name.includes('iphone');
-  await page.goto('/?extended-world=1');
-  await page.getByTestId('preset-partner-a').click();
-  const canvas = page.getByTestId('game-canvas-host').locator('canvas');
-  await expect(canvas).toHaveAttribute('data-map-id', 'home', { timeout: 30_000 });
-  await expect(page.getByTestId('env-preview')).toHaveCount(0);
-  if (mobile) await page.getByTestId('nav-menu').click();
-  await page.getByTestId('nav-farm').click();
-  await expect(canvas).toHaveAttribute('data-map-id', 'farm');
-  await useLightingMenu(page, 'Luôn ban ngày', mobile);
-  await expect.poll(() => sceneLight(page)).toBeGreaterThan(85);
-  const day = await sceneLight(page);
-  await useLightingMenu(page, 'Luôn ban đêm', mobile);
-  await expect.poll(() => sceneLight(page)).toBeLessThan(day * 0.45);
+  const original = await inspectAvatar();
+  await panel.getByLabel('Thời tiết', { exact: true }).selectOption('rainbow');
+  await expect(panel).toHaveAttribute('data-weather', 'rainbow');
+  const interrupted = await page.evaluate(() => {
+    const game = (window as unknown as { __OLW_DEV_GAME__: Phaser.Game }).__OLW_DEV_GAME__;
+    const scene = game.scene.getScene('WorldScene') as Phaser.Scene & {
+      localSprite: Phaser.GameObjects.Sprite;
+      triggerDonorToolSwing(kind: string, force: boolean, impact: boolean): void;
+    };
+    const base = scene.localSprite.scaleY;
+    scene.triggerDonorToolSwing('plant', true, false);
+    return new Promise<boolean>((resolve) => {
+      const stopAt = performance.now() + 1500;
+      function interrupt() {
+        if (scene.localSprite.scaleY < base * 0.98) {
+          scene.events.off('postupdate', interrupt);
+          scene.triggerDonorToolSwing('hoe', true, false);
+          resolve(true);
+        } else if (performance.now() > stopAt) {
+          scene.events.off('postupdate', interrupt);
+          resolve(false);
+        }
+      }
+      scene.events.on('postupdate', interrupt);
+    });
+  });
+  expect(interrupted).toBe(true);
+  await expect.poll(inspectAvatar).toEqual(original);
+  await panel.getByLabel('Mùa', { exact: true }).selectOption('winter');
+  await expect(panel).toHaveAttribute('data-atlas', 'winter');
+  await hour.fill('22');
+  await expect.poll(inspectAvatar).toEqual(original);
+  await expect.poll(() => sceneLight(page)).toBeLessThan(65);
+  const night = await sceneLight(page);
+  await hour.fill('12');
+  await expect.poll(() => sceneLight(page)).toBeGreaterThan(night * 1.3);
+  await emitVqgJump(page, 'garden', 8, 8);
+  await emitVqgJump(page, 'farm', 20, 20);
+  await expect(panel).toHaveAttribute('data-atlas', 'winter');
+  await expect.poll(inspectAvatar).toEqual(original);
 });
 
 test('four times produce distinct gameplay lighting on all five outdoor maps', async ({ page, baseURL }) => {

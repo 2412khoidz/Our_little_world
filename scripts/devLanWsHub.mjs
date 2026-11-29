@@ -335,8 +335,7 @@ export function createDevLanWsHub({
     if (input.kind === 'pet_care' && typeof input.active !== 'boolean') return false;
     if (input.kind === 'dialogue' && input.entityId !== null && typeof input.entityId !== 'string') return false;
     if (input.kind === 'wildlife_pet' && typeof input.entityId !== 'string') return false;
-    if (input.kind === 'world_light' && !['auto', 'day', 'night'].includes(input.mode)) return false;
-    if (!['pet_care', 'dialogue', 'wildlife_pet', 'tool_swing', 'dev_food_preview', 'call_pet', 'world_light'].includes(input.kind)) return false;
+    if (!['pet_care', 'dialogue', 'wildlife_pet', 'tool_swing', 'dev_food_preview', 'call_pet'].includes(input.kind)) return false;
     return room.living.interact(player, input, now());
   }
 

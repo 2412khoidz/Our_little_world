@@ -22,7 +22,7 @@ import {
 import { weatherPresentationForId } from '../shared/world/worldWeatherPresentation';
 import { resolveWorldClockPresentation } from '../shared/world/worldClock';
 import type {
-  LivingEntity, LivingInteraction, LivingPoint, LivingWorldCheckpoint, LivingWorldEvent, LivingWorldFrame, LivingWorldLightMode,
+  LivingEntity, LivingInteraction, LivingPoint, LivingWorldCheckpoint, LivingWorldEvent, LivingWorldFrame,
 } from '../shared/world/livingWorldState';
 import type { SharedPetCareSession } from '../shared/petLiving/petCare/sharedPetCareSession';
 import type { PetCareBowlSnapshot, PetSnapshot } from '../shared/pet/petTypes';
@@ -259,8 +259,6 @@ export class DevLanLivingWorld {
   private handledTravelSequence = 0;
   private recallReadyAtMs = 0;
   private recalledPlayerId: string | null = null;
-  private lightMode: LivingWorldLightMode;
-  private clockLightMode: LivingWorldLightMode | null = null;
   private cat: SimulatedEntity | null = null;
   private catDriver: PetLivingMainGameDriver | null = null;
   private petVersion: number | null = null;
@@ -271,14 +269,12 @@ export class DevLanLivingWorld {
   private environmentEvent: LivingWorldEvent | null = null;
 
   constructor(readonly worldId: string, private readonly savedCheckpoint?: LivingWorldCheckpoint) {
-    this.lightMode = savedCheckpoint?.lightMode ?? 'auto';
     this.registry = new LivingEntityRegistry(savedCheckpoint);
   }
 
   checkpoint(): LivingWorldCheckpoint {
     return {
       ...this.registry.checkpoint(),
-      lightMode: this.lightMode,
       companion: this.catDriver && this.cat ? {
         petId: this.cat.id,
         followTargetPlayerId: this.followTargetPlayerId,
@@ -504,16 +500,16 @@ export class DevLanLivingWorld {
     const rulesVersion = conditions?.rulesVersion ?? 0;
     const weather = conditions && weatherPresentationForId(conditions.weather.id);
     const intensity = conditions?.weatherIntensity ?? weather?.intensity;
-    if (!this.clock || this.clockRulesVersion !== rulesVersion || this.clockLightMode !== this.lightMode ||
+    if (!this.clock || this.clockRulesVersion !== rulesVersion ||
         this.calendarEpochMs !== input.calendarEpochMs || this.clock.calendarDay !== day ||
         (weather && (weather.weatherId !== this.clock.weather.weatherId || intensity !== this.clock.weather.intensity)) ||
+        (conditions && Math.floor(conditions.hour * 60) !== Math.floor(this.clock.hour * 60)) ||
         nowMs - this.clock.nowMs >= 1000) {
       this.clockRulesVersion = rulesVersion;
       this.calendarEpochMs = input.calendarEpochMs;
       const previous = this.clock;
-      this.clockLightMode = this.lightMode;
       this.clock = resolveWorldClockPresentation({
-        nowMs, worldId: this.worldId, worldCreatedAtMs: this.calendarEpochMs, mode: this.lightMode, sharedTime: true, conditions,
+        nowMs, worldId: this.worldId, worldCreatedAtMs: this.calendarEpochMs, conditions,
       });
       const night = this.clock.lighting.night >= 0.45;
       if (previous && (previous.calendarDay !== this.clock.calendarDay || previous.weather.weatherId !== this.clock.weather.weatherId ||
@@ -553,7 +549,8 @@ export class DevLanLivingWorld {
   }
 
   private syncRanch(input: WorldInput, nowMs: number, players: Player[]) {
-    const animals = input.livestock ? projectLivestock(input.livestock, nowMs, input.calendarEpochMs, this.clock?.calendarDay) : [];
+    const animals = input.livestock ? projectLivestock(input.livestock, nowMs, input.calendarEpochMs,
+      input.conditionsAt?.(nowMs).progressionDay ?? this.clock?.calendarDay) : [];
     const ids = new Set<string>();
     animals.forEach(({ animal, status }, index) => {
       const tile = DEFAULT_LIVESTOCK_TILES[index];
@@ -594,10 +591,6 @@ export class DevLanLivingWorld {
   }
 
   interact(player: Player, input: LivingInteraction, nowMs: number): boolean {
-    if (input.kind === 'world_light') {
-      this.lightMode = input.mode;
-      return true;
-    }
     if (input.kind === 'call_pet') {
       if (!this.catDriver || !this.cat || this.care || nowMs < this.recallReadyAtMs) return false;
       if (this.cat.mapId !== player.mapId && !this.moveCatTo(player, this.placements ?? [])) return false;
@@ -661,7 +654,7 @@ export class DevLanLivingWorld {
     return {
       worldId: this.worldId, epoch: this.epoch, sequence: this.sequence, mapId,
       environment: {
-        rulesVersion: this.clockRulesVersion, lightMode: this.clockLightMode ?? 'auto', serverNowMs: this.nowMs, worldEpochMs: this.calendarEpochMs, hour: clock.hour,
+        rulesVersion: this.clockRulesVersion, lightMode: 'auto', serverNowMs: this.nowMs, worldEpochMs: this.calendarEpochMs, hour: clock.hour,
         night: clock.lighting.night >= 0.45, calendarDay: clock.calendarDay, calendar: clock.calendar, dayOfSeason: clock.calendar.dayOfSeason,
         year: clock.calendar.year, season: clock.calendar.season, weatherId: clock.weather.weatherId ?? 'sunny',
         weatherKind: clock.weather.kind, weatherIntensity: clock.weather.intensity, wet: clock.weather.wet ?? false,

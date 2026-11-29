@@ -63,6 +63,7 @@ export async function tryHandleFarmDevLan(ctx: {
   setInventoryList: (worldId: string, items: InventorySnapshot['items']) => void;
   saveDb: () => void;
   getFarmNowMs?: () => number;
+  getCalendarCutover?: (worldId: string) => number | undefined;
   getWorldConditions?: (worldId: string) => WorldConditionSource | undefined;
   getFarmPlayerPosition?: (worldId: string, userId: string) => { mapId: string; x?: number; y?: number } | null;
   broadcastEvent?: (worldId: string, event: string, data: unknown, excludeSessionId?: string | null) => void;
@@ -111,6 +112,7 @@ export async function tryHandleFarmDevLan(ctx: {
   ensureFarmDb(v015);
   const nowMs = ctx.getFarmNowMs?.() ?? Date.now();
   const conditionsAt = ctx.getWorldConditions?.(worldId);
+  const calendarCutover = ctx.getCalendarCutover?.(worldId);
   const fastGrow = process.env.OLW_FARM_DEV_FAST_GROW !== '0';
   const timeScale = fastGrow ? 120 : 1;
 
@@ -142,7 +144,7 @@ export async function tryHandleFarmDevLan(ctx: {
   if (req.method === 'GET' && route === '/farm') {
     const newFarm = !v015.farms[worldId];
     const row = farmRow(v015, worldId);
-    const migrated = migrateFarmGrowth(row.farm, worldId, nowMs, timeScale);
+    const migrated = migrateFarmGrowth(row.farm, worldId, nowMs, timeScale, true, calendarCutover);
     if (newFarm || migrated !== row.farm) {
       v015.farms[worldId] = { ...row, farm: migrated };
       try { saveDb(); } catch (error) {
@@ -217,7 +219,7 @@ export async function tryHandleFarmDevLan(ctx: {
     const coins = v015.wallets[worldId]?.coins ?? 0;
     const applied = applyFarmAction({
       worldId,
-      farm: migrateFarmGrowth(row.farm, worldId, nowMs, timeScale),
+      farm: migrateFarmGrowth(row.farm, worldId, nowMs, timeScale, true, calendarCutover),
       farmVersion: row.version,
       walletCoins: coins,
       inventoryItems: items,

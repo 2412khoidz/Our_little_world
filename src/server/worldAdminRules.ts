@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CALENDAR_SEASONS } from '../shared/world/worldCalendar';
 import { ADMIN_WEATHER_IDS } from '../shared/world/worldRules';
-export { createWorldConditionSource, createWorldRuleRevision, DEFAULT_WORLD_RULES } from '../shared/world/worldRules';
+export { createWorldConditionSource, createWorldRuleRevision, migrateWorldCalendar, validWorldEpoch, DEFAULT_WORLD_RULES } from '../shared/world/worldRules';
 export { checkpointFarmGrowth, migrateFarmGrowth } from '../shared/farming/farmGrowthClock';
 
 const weights = z.record(z.enum(ADMIN_WEATHER_IDS), z.number().int().min(0).max(100))

@@ -369,6 +369,7 @@ export async function handleV015Route({
   getFarmPlayerPosition,
   getFarmNowMs,
   getWorldConditions,
+  getCalendarCutover,
   tryHandleDonorDevLan = null,
   physicalGameplay = null,
 }) {
@@ -414,6 +415,7 @@ export async function handleV015Route({
       getFarmPlayerPosition,
       getFarmNowMs,
       getWorldConditions,
+      getCalendarCutover,
       req,
       res,
       route,

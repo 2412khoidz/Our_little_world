@@ -13,11 +13,10 @@ import {
 } from 'lucide-react';
 import { gameAudio, type GameAudioSettings } from '../../../game/audio/gameAudioManager';
 import type { ConnectionStatus } from '../../../lib/backend/types';
-import type { TimeOfDayMode } from '../../../shared/donor/ai-farm-xay-nha/dayCyclePresentation';
 import { getMapDefinition, isOutdoorMapUnlocked } from '../../../shared/maps';
 import { selectLatestPresenceByUser } from '../../../shared/realtime';
 import type { BackendMode, MapId, PresencePayload, WorldMember } from '../../../shared/types';
-import type { WorldClockPresentation } from '../../../shared/world/worldClock';
+import { compactWorldDate, type WorldClockPresentation } from '../../../shared/world/worldClock';
 import { useGlobalViewport } from '../../../app/viewport/GlobalViewportContext';
 
 interface MobileTopHudProps {
@@ -29,11 +28,9 @@ interface MobileTopHudProps {
   localUserId: string;
   presences: PresencePayload[];
   clockPresentation: WorldClockPresentation | null;
-  timeOfDayMode: TimeOfDayMode;
   walletCoins: number | null;
   hidden?: boolean;
   isRemoteClient?: boolean;
-  onTimeOfDayModeChange: (mode: TimeOfDayMode) => void;
   onOpenMenu: () => void;
   onOpenInvite: () => void;
   onOpenOutdoorNav?: () => void;
@@ -63,11 +60,9 @@ export function MobileTopHud({
   localUserId,
   presences,
   clockPresentation,
-  timeOfDayMode,
   walletCoins,
   hidden = false,
   isRemoteClient = false,
-  onTimeOfDayModeChange,
   onOpenMenu,
   onOpenInvite,
   onOpenOutdoorNav,
@@ -163,7 +158,7 @@ export function MobileTopHud({
               className="olw-m-plaque__btn"
               data-testid="mobile-clock-toggle"
               aria-expanded={openPopover === 'clock'}
-              aria-label="Thời gian & ánh sáng"
+              aria-label="Lịch và giờ trong game"
               onClick={() => setOpenPopover((cur) => (cur === 'clock' ? null : 'clock'))}
             >
               <img
@@ -175,7 +170,7 @@ export function MobileTopHud({
                 style={{ imageRendering: 'pixelated' }}
               />
               <span>
-                N{clockPresentation.calendarDay} · {clockPresentation.timeLabelVi}
+                {compactWorldDate(clockPresentation.calendar)} · {clockPresentation.timeLabelVi}
               </span>
               <WeatherPixelIcon kind={clockPresentation.weather.kind} />
             </button>
@@ -200,31 +195,9 @@ export function MobileTopHud({
         )}
 
         {openPopover === 'clock' && clockPresentation && (
-          <div className="olw-m-popover olw-m-popover--left" role="dialog" aria-label="Ánh sáng & thời tiết">
+          <div className="olw-m-popover olw-m-popover--left" role="dialog" aria-label="Lịch và thời tiết">
             <div className="olw-m-popover__title">
-              Ngày {clockPresentation.calendarDay} · {clockPresentation.weather.labelVi}
-            </div>
-            <div className="olw-m-popover__list">
-              {(
-                [
-                  ['auto', 'Ánh sáng theo giờ thật'],
-                  ['day', 'Luôn ban ngày'],
-                  ['night', 'Luôn ban đêm'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`olw-m-wood-btn olw-m-wood-btn--sm ${timeOfDayMode === value ? 'is-active' : ''}`}
-                  aria-pressed={timeOfDayMode === value}
-                  onClick={() => {
-                    onTimeOfDayModeChange(value);
-                    setOpenPopover(null);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              {compactWorldDate(clockPresentation.calendar)} · {clockPresentation.weather.labelVi}
             </div>
           </div>
         )}

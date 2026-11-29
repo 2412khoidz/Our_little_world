@@ -61,12 +61,7 @@ import { QuickNavBar } from '../features/home/QuickNavBar';
 import { TopStatusBar } from '../features/home/TopStatusBar';
 import { WorldClockHud } from '../features/home/WorldClockHud';
 import { GlobalViewportProvider, useGlobalViewport } from './viewport/GlobalViewportContext';
-import {
-  loadTimeOfDayMode,
-  resolveWorldClockPresentation,
-  saveTimeOfDayMode,
-  type TimeOfDayMode,
-} from '../shared/world/worldClock';
+import { resolveWorldClockPresentation } from '../shared/world/worldClock';
 import { FarmEconomyPanel } from '../features/farming/FarmEconomyPanel';
 import { FlowerAlbumOrchardModal } from '../features/farming/FlowerAlbumOrchardModal';
 import { LivestockPanelModal } from '../features/farming/LivestockPanelModal';
@@ -596,7 +591,6 @@ function MainCoupleApp({
   const [outgoingInviteExpiresAtMs, setOutgoingInviteExpiresAtMs] = useState<number | null>(null);
   const [coupleClockNowMs, setCoupleClockNowMs] = useState(() => Date.now());
   const [worldClockNowMs, setWorldClockNowMs] = useState(() => Date.now());
-  const [timeOfDayMode, setTimeOfDayMode] = useState<TimeOfDayMode>(() => loadTimeOfDayMode());
   const [selectedPhotoPresetId, setSelectedPhotoPresetId] = useState<string>(
     STATIC_PHOTO_PRESETS[0]!.id,
   );
@@ -1717,7 +1711,7 @@ function MainCoupleApp({
               previous.environment.rulesVersion !== environment.rulesVersion ||
               previous.environment.weatherIntensity !== environment.weatherIntensity ||
               previous.environment.season !== environment.season ||
-              previous.environment.lightMode !== environment.lightMode ||
+              Math.floor(previous.environment.hour * 60) !== Math.floor(environment.hour * 60) ||
               Math.floor(previous.environment.serverNowMs / 1000) !== Math.floor(environment.serverNowMs / 1000)) {
             setLivingEnvironment({ worldId, value: environment });
           }
@@ -2816,10 +2810,9 @@ function MainCoupleApp({
       nowMs: sharedEnvironment?.serverNowMs ?? worldClockNowMs,
       worldId: worldSnapshot.world.id,
       worldCreatedAtMs,
-      mode: timeOfDayMode,
       environment: sharedEnvironment,
     });
-  }, [worldSnapshot, worldClockNowMs, timeOfDayMode, sharedLivingWorld, sharedEnvironment]);
+  }, [worldSnapshot, worldClockNowMs, sharedLivingWorld, sharedEnvironment]);
 
   const farmClockContext = useMemo(
     () => (worldClockPresentation ? farmContextFromWorldClock(worldClockPresentation) : null),
@@ -2837,16 +2830,6 @@ function MainCoupleApp({
     if (!worldClockPresentation) return;
     gameEventBus.emit('cmd:sync-world-clock', worldClockPresentation);
   }, [worldClockPresentation]);
-
-  const handleTimeOfDayModeChange = useCallback((mode: TimeOfDayMode) => {
-    if (sharedLivingWorld) {
-      realtimeRef.current?.publishLivingInteraction?.({ kind: 'world_light', mode });
-      return;
-    }
-    setTimeOfDayMode(mode);
-    saveTimeOfDayMode(mode);
-    gameEventBus.emit('cmd:set-lighting-mode', mode);
-  }, [sharedLivingWorld]);
 
   async function handleSaveAvatar(nickname: string, config: AvatarConfig): Promise<boolean> {
     const res = await backend.updateProfile(nickname, config);
@@ -3080,10 +3063,8 @@ function MainCoupleApp({
           {worldClockPresentation ? (
             <WorldClockHud
               presentation={worldClockPresentation}
-              mode={worldClockPresentation.lightMode ?? timeOfDayMode}
               hidden={petCareMode || isAnyModalOpen || decorateActive}
               walletCoins={backend.farm ? farmWalletCoins : null}
-              onModeChange={handleTimeOfDayModeChange}
             />
           ) : null}
         </>
@@ -3097,11 +3078,9 @@ function MainCoupleApp({
           localUserId={currentUser.userId}
           presences={presences}
           clockPresentation={worldClockPresentation}
-          timeOfDayMode={worldClockPresentation?.lightMode ?? timeOfDayMode}
           walletCoins={backend.farm ? farmWalletCoins : null}
           hidden={petCareMode || isAnyModalOpen || decorateActive}
           isRemoteClient={isRemoteClient}
-          onTimeOfDayModeChange={handleTimeOfDayModeChange}
           onOpenMenu={() => setActiveModal('menu')}
           onOpenInvite={() => setActiveModal('invite')}
           onOpenOutdoorNav={() => setOutdoorNavOpen(true)}

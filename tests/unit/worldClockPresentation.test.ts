@@ -5,14 +5,13 @@ describe('worldClock presentation authority', () => {
   const base = {
     worldId: 'world-a',
     worldCreatedAtMs: Date.UTC(2026, 0, 1),
-    mode: 'auto' as const,
   };
 
   it('derives calendar day from world createdAt', () => {
     const day3Noon = Date.UTC(2026, 0, 1) + 2 * 15 * 60_000 + 60_000;
     const p = resolveWorldClockPresentation({ ...base, nowMs: day3Noon });
     expect(p.calendarDay).toBe(3);
-    expect(p.timeLabelVi).toMatch(/\d{1,2}:\d{2}/);
+    expect(p.timeLabelVi).toBe('01:36');
   });
 
   it('keeps weather stable for the same world day', () => {
@@ -22,13 +21,13 @@ describe('worldClock presentation authority', () => {
     expect(a.weather.kind).toBe(b.weather.kind);
   });
 
-  it('forces daylight in day mode', () => {
+  it('uses game noon for daylight and game midnight for darkness', () => {
     const p = resolveWorldClockPresentation({
       ...base,
-      nowMs: Date.UTC(2026, 0, 5, 23),
-      mode: 'day',
+      nowMs: base.worldCreatedAtMs + 450_000,
     });
     expect(p.lighting.night).toBe(0);
     expect(p.clockIcon).toBe('sun');
+    expect(resolveWorldClockPresentation({ ...base, nowMs: base.worldCreatedAtMs }).clockIcon).toBe('moon');
   });
 });

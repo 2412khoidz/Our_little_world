@@ -405,7 +405,9 @@ export function createDevLanHandler({
   const EMPTY_PLACEMENTS = [];
 
   // All gameplay reads share a monotonic server wall clock.
-  let lastFarmNow = Date.now();
+  let lastFarmNow = Math.max(Date.now(),
+    ...Object.values(db.worldCalendar ?? {}).map((calendar) => calendar.base?.atMs ?? 0),
+    ...Object.values(db.worldRules ?? {}).map((history) => history.at(-1)?.atMs ?? 0));
   let lastFarmMonotonic = performance.now();
   const getFarmNowMs = () => {
     const monotonicNow = performance.now();
@@ -415,12 +417,30 @@ export function createDevLanHandler({
   };
 
   const serverNow = farmAuthority?.nowMs ?? getFarmNowMs;
-  const calendarEpoch = (worldId) => db.v015?.deepFarms?.[worldId]?.weatherEpochMs ??
-    db.v015?.farms?.[worldId]?.farm.weatherEpochMs ?? 0;
   const worldRulesHistory = (worldId) => db.worldRules?.[worldId] ?? [];
-  const getWorldConditions = (worldId) => {
-    const rules = getWorldAdminRules();
-    return rules?.createWorldConditionSource?.(worldId, calendarEpoch(worldId), worldRulesHistory(worldId));
+  const calendarMigration = (worldId) => db.worldCalendar?.[worldId];
+  function ensureWorldCalendar(worldId, rules, nowMs) {
+    const world = db.worlds[worldId];
+    if (!world || rules.validWorldEpoch(world.calendarStartMs, nowMs) || calendarMigration(worldId)?.version === 1) return;
+    const deepEpoch = db.v015?.deepFarms?.[worldId]?.weatherEpochMs;
+    const farmEpoch = db.v015?.farms?.[worldId]?.farm.weatherEpochMs;
+    const migration = rules.migrateWorldCalendar({
+      worldId, nowMs, history: worldRulesHistory(worldId), createdAtMs: Date.parse(world.createdAt),
+      legacyEpochMs: deepEpoch ?? farmEpoch ?? 0,
+      intendedEpochMs: rules.validWorldEpoch(deepEpoch, nowMs) ? deepEpoch : farmEpoch,
+    });
+    const previous = db.worldCalendar;
+    db.worldCalendar = { ...previous, [worldId]: migration };
+    try { saveDb(); } catch (error) {
+      db.worldCalendar = previous;
+      throw error;
+    }
+  }
+  const calendarEpoch = (worldId) => calendarMigration(worldId)?.epochMs ?? db.worlds[worldId]?.calendarStartMs ?? 0;
+  const getWorldConditions = (worldId, rules = getWorldAdminRules(), nowMs = serverNow()) => {
+    if (!rules?.createWorldConditionSource) return undefined;
+    ensureWorldCalendar(worldId, rules, nowMs);
+    return rules.createWorldConditionSource(worldId, calendarEpoch(worldId), worldRulesHistory(worldId), calendarMigration(worldId));
   };
 
   const wsHub = createDevLanWsHub({
@@ -439,8 +459,10 @@ export function createDevLanHandler({
     getLivingWorldInput(worldId, nowMs) {
       if (!db.worlds[worldId]) return null;
       const deep = db.v015?.deepFarms?.[worldId];
-      const conditionsAt = getWorldConditions(worldId);
-      if (worldRulesHistory(worldId).length && !conditionsAt) return null;
+      let conditionsAt;
+      try { conditionsAt = getWorldConditions(worldId, undefined, nowMs); }
+      catch { return null; } // Retry next tick if the migration could not be saved.
+      if (!conditionsAt && getWorldAdminRules()) return null;
       return {
         placements: db.placements[worldId] ?? EMPTY_PLACEMENTS,
         pet: projectPet(db.v015?.pets?.[worldId], nowMs),
@@ -510,6 +532,7 @@ export function createDevLanHandler({
       name: 'Nhà của Mây & Nắng',
       layoutVersion: 1,
       createdAt: nowIso,
+      calendarStartMs: serverNow(),
     };
     db.memberships[worldId] = [
       { userId: may.userId, role: 'owner', joinedAt: nowIso },
@@ -731,7 +754,7 @@ export function createDevLanHandler({
       rules: history.at(-1)?.rules ?? module.DEFAULT_WORLD_RULES,
       revision: history.at(-1)?.version ?? 0,
       override: history.at(-1)?.weatherOverride?.untilMs > nowMs ? history.at(-1).weatherOverride : null,
-      conditions: module.createWorldConditionSource(worldId, calendarEpoch(worldId), history)(nowMs),
+      conditions: getWorldConditions(worldId, module, nowMs)(nowMs),
       history: history.map(({ version, atMs, actor, restoredFrom }) => ({ version, atMs, actor, restoredFrom })).reverse(),
     };
   }
@@ -741,9 +764,15 @@ export function createDevLanHandler({
     getRulesModule: getWorldAdminRules,
     getWorlds: () => Object.values(db.worlds).map(({ id, name }) => ({ id, name })),
     getState: worldAdminState,
-    getBackup: (worldId) => ({
-      schemaVersion: 1, worldId, calendarEpochMs: calendarEpoch(worldId), revisions: worldRulesHistory(worldId),
-    }),
+    async getBackup(worldId) {
+      const rules = await getWorldAdminRules();
+      if (!rules) throw new Error('World authority unavailable');
+      ensureWorldCalendar(worldId, rules, serverNow());
+      return {
+        schemaVersion: 1, worldId, calendarEpochMs: calendarEpoch(worldId), revisions: worldRulesHistory(worldId),
+        ...(calendarMigration(worldId) && { calendarMigration: calendarMigration(worldId) }),
+      };
+    },
     updateState(worldId, actor, change, module) {
       const queued = physicalQueue.then(async () => {
         if (!db.worlds[worldId]) return { status: 404, message: 'Không tìm thấy thế giới.' };
@@ -762,9 +791,11 @@ export function createDevLanHandler({
             ? prior?.weatherOverride ?? null
             : change.weather && { id: change.weather.id, intensity: change.weather.intensity,
               untilMs: nowMs + change.weather.durationMinutes * 60_000 };
+        const conditionsAt = getWorldConditions(worldId, module, nowMs);
         const epochMs = calendarEpoch(worldId);
+        const migration = calendarMigration(worldId);
         const revision = module.createWorldRuleRevision({
-          worldId, epochMs, history, nowMs, actor, weatherOverride,
+          worldId, epochMs, history, nowMs, actor, weatherOverride, migration,
           rules: change.action === 'restore' ? backup?.rules ?? module.DEFAULT_WORLD_RULES : change.rules,
           hour: change.hour, season: change.season,
           restoredFrom: change.action === 'restore' ? change.version : undefined,
@@ -773,8 +804,7 @@ export function createDevLanHandler({
         const oldStore = db.worldRules;
         if (farmRow) {
           const timeScale = process.env.OLW_FARM_DEV_FAST_GROW === '0' ? 1 : 120;
-          const conditionsAt = module.createWorldConditionSource(worldId, epochMs, history);
-          const farm = module.migrateFarmGrowth(farmRow.farm, worldId, nowMs, timeScale);
+          const farm = module.migrateFarmGrowth(farmRow.farm, worldId, nowMs, timeScale, true, migration?.base.atMs);
           db.v015.farms[worldId] = { ...farmRow, farm: module.checkpointFarmGrowth(farm, nowMs, timeScale,
             { worldId, worldEpochMs: epochMs, conditionsAt }) };
         }
@@ -1063,7 +1093,7 @@ export function createDevLanHandler({
           avatarConfig: body.avatarConfig ?? fallbackAvatar,
           updatedAt: nowIso,
         };
-        db.worlds[worldId] = { id: worldId, name: worldName, layoutVersion: 1, createdAt: nowIso };
+        db.worlds[worldId] = { id: worldId, name: worldName, layoutVersion: 1, createdAt: nowIso, calendarStartMs: serverNow() };
         db.memberships[worldId] = [{ userId, role: 'owner', joinedAt: nowIso }];
         db.placements[worldId] = buildStarterPlacements(worldId, userId, nowIso);
         initializeDevLanWorldInventory(ensureV015Db(db), worldId, nowIso, true);
@@ -1473,9 +1503,10 @@ export function createDevLanHandler({
         sendJson(res, 409, { ok: false, code: 'VALIDATION_ERROR', message: 'Hãy mở save này bằng chế độ túi đồ INV.2.' });
         return;
       }
-      if (route.startsWith('/farm')) {
-        const farmWorldId = typeof body.worldId === 'string' ? body.worldId : reqUrl.searchParams.get('worldId');
-        if (farmWorldId && worldRulesHistory(farmWorldId).length && !await getWorldAdminRules()) {
+      if (route.startsWith('/farm') && isWorldMember(physicalWorldId, userId)) {
+        const rules = await getWorldAdminRules();
+        if (rules) ensureWorldCalendar(physicalWorldId, rules, serverNow());
+        else if (worldRulesHistory(physicalWorldId).length || calendarMigration(physicalWorldId)) {
           sendJson(res, 503, { ok: false, code: 'UNAVAILABLE', message: 'Đang tải cấu hình nông trại.' });
           return;
         }
@@ -1500,6 +1531,7 @@ export function createDevLanHandler({
         bumpWorldStateVersion,
         getFarmNowMs: serverNow,
         getWorldConditions,
+        getCalendarCutover: (id) => calendarMigration(id)?.base.atMs,
         getFarmPlayerPosition: farmAuthority?.playerPosition ?? getFarmPlayerPosition,
         tryHandleFarmDevLan: typeof resolvedFarmDevLan === 'function' ? resolvedFarmDevLan : null,
         tryHandleDonorDevLan: typeof resolvedDonorDevLan === 'function' ? resolvedDonorDevLan : null,

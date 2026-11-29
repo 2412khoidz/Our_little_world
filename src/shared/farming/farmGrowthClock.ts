@@ -84,7 +84,7 @@ export function checkpointFarmGrowth(farm: Farm, nowMs: number, timeScale: numbe
  * Older saves have no modifier history. At cutover retain the progress a player
  * could already see, including maturity, then apply future modifiers prospectively.
  */
-export function migrateFarmGrowth(farm: Farm, worldId: string, nowMs: number, timeScale: number, enableEnvironment = true): Farm {
+export function migrateFarmGrowth(farm: Farm, worldId: string, nowMs: number, timeScale: number, enableEnvironment = true, calendarCutover?: number): Farm {
   const previousEnv = farm.weatherEpochMs === undefined ? undefined : { worldId, worldEpochMs: farm.weatherEpochMs };
   const env = previousEnv ?? (enableEnvironment ? { worldId, worldEpochMs: 0 } : undefined);
   const hasLegacy = farm.plots.some(({ crop }) => crop && !crop.growth);
@@ -95,9 +95,11 @@ export function migrateFarmGrowth(farm: Farm, worldId: string, nowMs: number, ti
     plots: farm.plots.map((plot) => {
       const crop = plot.crop;
       if (!crop || crop.growth) return plot;
-      const inherited = Math.max(0, nowMs - crop.plantedAtMs)
-        / durationAt(farm, plot.plotId, crop, nowMs, timeScale, previousEnv);
-      const growth = evaluateCropGrowth(farm, plot.plotId, crop, nowMs, timeScale, env);
+      const legacyNow = calendarCutover !== undefined && crop.plantedAtMs < calendarCutover
+        ? Math.min(calendarCutover, nowMs) : nowMs;
+      const inherited = Math.max(0, legacyNow - crop.plantedAtMs)
+        / durationAt(farm, plot.plotId, crop, legacyNow, timeScale, previousEnv);
+      const growth = evaluateCropGrowth(farm, plot.plotId, crop, legacyNow, timeScale, env);
       return {
         ...plot,
         crop: {

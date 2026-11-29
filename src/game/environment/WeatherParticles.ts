@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { PYDEW_RAIN_DROP_TEXTURE_KEYS } from '../../shared/donor/pydew/pydewRainPresentation';
 import type { EnvironmentQuality, WorldEnvironmentPresentation } from '../../shared/world/worldEnvironmentPresentation';
-import { environmentLighting, environmentWeather } from '../../shared/world/worldEnvironmentPresentation';
+import { environmentWeather } from '../../shared/world/worldEnvironmentPresentation';
+
+import { RainbowAppearance } from '../../shared/world/rainbowAppearance';
 
 type Weather = ReturnType<typeof environmentWeather>;
 const PARTICLE = 'env-weather-pixel';
@@ -13,18 +15,17 @@ export class WeatherParticles {
   private readonly snow: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly drift: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly sky: Phaser.GameObjects.Graphics;
+  private readonly rainbowBackdrop: Phaser.GameObjects.Graphics;
+  private readonly rainbow = new RainbowAppearance();
   private readonly mist: Phaser.GameObjects.Image[];
   private readonly emitters: Phaser.GameObjects.Particles.ParticleEmitter[];
   private readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private clock = 0;
   private previous = '';
-  private lastWeather: WorldEnvironmentPresentation['weatherId'] | null = null;
   private untilBurst = 0;
   private stormDuration = 0;
   private nextThunder = 0;
   private flash = 0;
-  private rainbowFade = 0;
-  private afterRain = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
     const textures = scene.textures;
@@ -65,6 +66,7 @@ export class WeatherParticles {
     }).setDepth(9722);
     this.emitters = [this.rain, this.snow, this.drift];
     this.sky = scene.add.graphics().setDepth(9725);
+    this.rainbowBackdrop = scene.add.graphics().setDepth(13);
     this.mist = Array.from({ length: 6 }, () => scene.add.image(0, 0, MIST).setDepth(9710).setVisible(false));
   }
 
@@ -75,11 +77,13 @@ export class WeatherParticles {
     for (const patch of this.mist) patch.setVisible(false);
     this.sky.clear();
     this.previous = '';
-    this.lastWeather = null;
-    this.stormDuration = this.nextThunder = this.flash = this.rainbowFade = this.afterRain = 0;
+    this.rainbowBackdrop.clear();
+    this.rainbow.cancel();
+    this.stormDuration = this.nextThunder = this.flash = 0;
   }
 
   update(state: WorldEnvironmentPresentation, weather: Weather, quality: EnvironmentQuality, indoors: boolean, dt: number): boolean {
+    const rainbowAlpha = this.rainbow.alpha(state, performance.now(), !indoors && quality !== 'off');
     if (indoors || quality === 'off') {
       if (this.previous) this.clear();
       return false;
@@ -88,7 +92,7 @@ export class WeatherParticles {
     const cam = this.scene.cameras.main;
     const view = cam.worldView;
     if (view.width < 1 || view.height < 1) return false;
-    const { rain, snow, wind, storm, fog, rainbow } = weather;
+    const { rain, snow, wind, storm, fog } = weather;
     const key = `${state.weatherId}:${quality}`;
     const density = quality === 'high' && !this.motion.matches ? 1 : 0.52;
     const drift = Math.max(wind, state.season === 'fall' ? 0.21 : state.season === 'spring' ? 0.15 : 0);
@@ -98,10 +102,6 @@ export class WeatherParticles {
       this.previous = key;
       this.untilBurst = 0;
       this.stormDuration = this.nextThunder = this.flash = 0;
-    }
-    if (state.weatherId !== this.lastWeather) {
-      this.afterRain = state.weatherId === 'sunny' && (this.lastWeather === 'rain' || this.lastWeather === 'storm') ? 8 : 0;
-      this.lastWeather = state.weatherId;
     }
     this.clock += dt;
     this.untilBurst -= dt;
@@ -129,10 +129,7 @@ export class WeatherParticles {
       }
     }
     this.flash = Math.max(0, this.flash - dt * 2.4);
-    this.afterRain = Math.max(0, this.afterRain - dt);
-    const postRain = Math.min(1, this.afterRain / 3) * environmentLighting(state.hour, state.lightMode).daylight * 0.78;
-    this.rainbowFade += (Math.max(rainbow, postRain) - this.rainbowFade) * Math.min(1, dt * 2.4);
-    this.paintSky(view, fog, density);
+    this.paintSky(view, fog, density, rainbowAlpha);
     return thunder;
   }
 
@@ -144,7 +141,7 @@ export class WeatherParticles {
     }
   }
 
-  private paintSky(view: Phaser.Geom.Rectangle, fog: number, density: number): void {
+  private paintSky(view: Phaser.Geom.Rectangle, fog: number, density: number, rainbowAlpha: number): void {
     for (const [i, patch] of this.mist.entries()) {
       const visible = fog > 0.025 && i < (density === 1 ? 6 : 4);
       patch.setVisible(visible);
@@ -156,11 +153,12 @@ export class WeatherParticles {
     }
 
     this.sky.clear();
-    if (this.rainbowFade > 0.025) {
-      const radius = Math.min(view.width * 0.38, view.height * 0.35);
+    this.rainbowBackdrop.clear();
+    if (rainbowAlpha > 0.005) {
+      const radius = Math.min(view.width * 0.19, view.height * 0.175);
       for (const [i, color] of RAINBOW.entries()) {
-        this.sky.lineStyle(Math.max(1, radius * 0.042), color, this.rainbowFade * 0.83)
-          .beginPath().arc(view.x + view.width * 0.64, view.y + view.height * 0.53, radius * (1 - i * 0.042), Math.PI * 1.05, Math.PI * 1.96)
+        this.rainbowBackdrop.lineStyle(Math.max(0.5, radius * 0.042), color, rainbowAlpha)
+          .beginPath().arc(view.x + view.width * 0.77, view.y + view.height * 0.35, radius * (1 - i * 0.042), Math.PI * 1.05, Math.PI * 1.96)
           .strokePath();
       }
     }
@@ -173,6 +171,7 @@ export class WeatherParticles {
     for (const emitter of this.emitters) emitter.destroy();
     for (const patch of this.mist) patch.destroy();
     this.sky.destroy();
+    this.rainbowBackdrop.destroy();
     this.scene.textures.remove(PARTICLE);
     this.scene.textures.remove(MIST);
   }

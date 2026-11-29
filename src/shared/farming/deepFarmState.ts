@@ -285,7 +285,7 @@ export function projectDeepFarmSnapshot(
     orchard: state.orchard,
     orchardViews: projectOrchard(state.orchard, nowMs),
     livestock: state.livestock,
-    projectedLivestock: projectLivestock(state.livestock, nowMs, state.weatherEpochMs, calendar.totalDay),
+    projectedLivestock: projectLivestock(state.livestock, nowMs, state.weatherEpochMs, conditions?.progressionDay ?? calendar.totalDay),
     workshops: state.workshops,
     orderBoard,
   };
@@ -580,7 +580,7 @@ function computeDeepFarmMutation(input: DeepFarmMutationInput): DeepFarmMutation
     }
 
     case 'pet_livestock': {
-      const res = petLivestockAnimal(state.livestock, params.animalId, nowMs, actorId, state.weatherEpochMs, calendar.totalDay);
+      const res = petLivestockAnimal(state.livestock, params.animalId, nowMs, actorId, state.weatherEpochMs, conditions?.progressionDay ?? calendar.totalDay);
       if (!res.ok) return { ok: false, code: res.code, messageVi: res.messageVi };
       return commit(
         { livestock: res.state },
