@@ -106,7 +106,7 @@
 ## M3g — Câu cá chuyên sâu
 
 - Phase A có 5 cơ chế trong sandbox DEV, hồ sơ cá, độ bền, bộ sinh lượt theo trọng số, lượt nhiều chặng và bộ kiểm tra replay phía server cô lập. [Bàn giao và số liệu mô phỏng](handovers/M3G_FISHING_PHASE_A.md).
-- Phase B chờ Inventory Authority Hotfix, M3d và M3e trên origin/main. Phiên production, dữ liệu bền vững, thưởng, journal và nghiệm thu iPhone Safari thuộc Phase B.
+- Phase B có lớp trình bày production chung cho năm kiểu câu, atlas cá và hoạt ảnh trên nhánh riêng. Bàn nghiệm thu DEV dùng module này với hard mode v7. Còn duyệt cảm quan, kiểm trên iPhone và ghép world, phiên có thẩm quyền, phần thưởng và nhật ký trong M3g-C. [Hướng dẫn chạy và số liệu](handovers/M3G_FISHING_PHASE_B.md).
 
 ## CANONICAL RC2 INTEGRATION (`integration/olw-canonical-rc2` → `main`)
 
