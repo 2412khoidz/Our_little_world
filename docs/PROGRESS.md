@@ -108,6 +108,7 @@
 - Phase A có 5 cơ chế trong sandbox DEV, hồ sơ cá, độ bền, bộ sinh lượt theo trọng số, lượt nhiều chặng và bộ kiểm tra replay phía server cô lập. [Bàn giao và số liệu mô phỏng](handovers/M3G_FISHING_PHASE_A.md).
 - Phase B có lớp trình bày production chung cho năm kiểu câu, atlas cá và hoạt ảnh trên nhánh riêng. Bàn nghiệm thu DEV dùng module này với hard mode v7. Còn duyệt cảm quan, kiểm trên iPhone và ghép world, phiên có thẩm quyền, phần thưởng và nhật ký trong M3g-C. [Hướng dẫn chạy và số liệu](handovers/M3G_FISHING_PHASE_B.md).
 - Phase C1 đã ghép năm lối câu vào world Dev LAN dùng INV.2, giữ cân bằng v8 tăng vùng xanh 18%, thêm wear, thưởng và Sổ cá lưu qua restart. Đã kiểm hai client và Chromium cảm ứng qua LAN HTTP. C2 Cloud cần adapter physical inventory, authority vị trí và giao dịch Supabase. [Bàn giao Phase C](handovers/M3G_FISHING_PHASE_C.md).
+- C1.2 có bản thử v9 với vùng xanh rộng hơn, áp lực cá thoát, điều kiện trang bị theo loài hiếm và Quầy dụng cụ qua INV.2. Đang chờ duyệt độ khó trên thiết bị thật. [Bàn giao C1.2](handovers/M3G_C1_2_FISHING_BALANCE.md).
 
 ## CANONICAL RC2 INTEGRATION (`integration/olw-canonical-rc2` → `main`)
 
