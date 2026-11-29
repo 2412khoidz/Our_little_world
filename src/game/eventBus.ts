@@ -143,6 +143,7 @@ export interface GameEventMap {
   'cmd:sync-deep-farm': import('../shared/farming/deepFarmState').DeepFarmSnapshot;
   /** React shell → Phaser presentation-only day/night + weather overlay. */
   'cmd:sync-world-clock': import('../shared/world/worldClock').WorldClockPresentation;
+  'cmd:set-lighting-mode': import('../shared/world/worldClock').TimeOfDayMode;
   /** DEV living-pet local simulation — presentation only, no consumption. */
   'cmd:pet-local-food-offer': PetFoodOfferInput;
   'cmd:pet-care-mode': { active: boolean };

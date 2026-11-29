@@ -15,6 +15,7 @@ export { loadTimeOfDayMode, saveTimeOfDayMode } from '../donor/ai-farm-xay-nha/d
 export interface WorldClockPresentation {
   nowMs: number;
   hour: number;
+  lightMode?: TimeOfDayMode;
   timeLabelVi: string;
   calendarDay: number;
   calendar?: WorldCalendarState;
@@ -70,24 +71,6 @@ export function resolveWorldClockPresentation(input: {
   return {
     nowMs: input.nowMs,
     hour,
+    lightMode: input.sharedTime?.lightMode ?? input.mode,
     timeLabelVi: formatTimeVi(input.nowMs, input.sharedTime),
-    calendarDay,
-    calendar,
-    lighting: lightingState,
-    weather,
-    clockIcon: clockIconKind(hour, lightingState.night),
-  };
-}
-
-/** Map donor background + night factor to a Phaser-friendly fullscreen tint. */
-export function phaserLightingOverlayFromPresentation(
-  presentation: WorldClockPresentation,
-): { color: number; alpha: number; weatherDim: number } {
-  const { night, backgroundColor } = presentation.lighting;
-  const hex = backgroundColor.replace('#', '');
-  const color = Number.parseInt(hex, 16);
-  const alpha = Math.min(0.42, night * 0.38 + (presentation.weather.kind === 'drizzle' ? 0.08 : 0));
-  const weatherDim =
-    presentation.weather.kind === 'cloudy' ? 0.06 : presentation.weather.kind === 'drizzle' ? 0.12 : 0;
-  return { color, alpha: alpha + weatherDim, weatherDim };
 }

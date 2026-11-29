@@ -183,6 +183,7 @@ function preferDemoEHomeGarden(
   return art?.has(backgroundFrame) ?? false;
 }
 import { WorldLightingOverlay } from '../world/WorldLightingOverlay';
+import { createEnvironmentPreview, type EnvironmentPreview } from '../environment/environmentPreview';
 import type { WorldClockPresentation } from '../../shared/world/worldClock';
 import { isLivingPetLocalSimulationEnabled } from '../../shared/petLiving/mainGame/petLivingDevFlag';
 import { FOLLOW_CAT_MAPS, PetLivingMainGameDriver } from '../../shared/petLiving/mainGame/PetLivingMainGameDriver';
@@ -413,6 +414,7 @@ export class WorldScene extends Phaser.Scene {
   private farmPlotsCache: readonly import('../../shared/farming/farmSnapshotTypes').FarmPlotView[] = [];
   private deepFarmCache: DeepFarmSnapshot | null = null;
   private worldLighting: WorldLightingOverlay | null = null;
+  private environmentPreview: EnvironmentPreview | null = null;
   private worldClockPresentation: WorldClockPresentation | null = null;
 
   private unsubscribes: Array<() => void> = [];
@@ -484,7 +486,8 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    this.worldLighting = new WorldLightingOverlay(this);
+    if (import.meta.env.DEV) this.environmentPreview = createEnvironmentPreview(this);
+    this.worldLighting = this.environmentPreview ? null : new WorldLightingOverlay(this);
     this.buildMap(this.currentMapId);
     this.setupPointerInput();
     this.bindEventBus();
@@ -802,10 +805,13 @@ export class WorldScene extends Phaser.Scene {
       artIds.background[mapId === 'outdoor' ? 'garden' : (mapId as keyof typeof artIds.background)];
     const demoEHomeGarden = preferDemoEHomeGarden(this, mapId, background);
 
+    let seasonalGarden: Phaser.GameObjects.Image | null = null;
     this.homeHasDemoE = mapId === 'home' && demoEHomeGarden;
     this.storageCabinet = null;
     if (demoEHomeGarden && art?.has(background)) {
-      this.mapLayers.push(this.add.image(0, 0, WORLD_ART_KEY, background).setOrigin(0, 0).setDepth(1));
+      const backdrop = this.add.image(0, 0, WORLD_ART_KEY, background).setOrigin(0, 0).setDepth(1);
+      this.mapLayers.push(backdrop);
+      if (mapId === 'garden') seasonalGarden = backdrop;
       if (mapId === 'home') {
         this.buildHomeDemoEAccents();
       } else if (mapId === 'garden') {
@@ -829,6 +835,7 @@ export class WorldScene extends Phaser.Scene {
         this.placeProp.bind(this),
         (obj) => this.mapLayers.push(obj),
         this,
+        Boolean(this.environmentPreview),
       );
       this.ambientChickens = accents.chickens ?? [];
       this.ambientDucks = accents.ducks ?? [];
@@ -931,6 +938,8 @@ export class WorldScene extends Phaser.Scene {
       this.ranchFishing = new RanchFishingVisuals(this, targets, this.tilePx());
     }
 
+    this.environmentPreview?.bind(mapId, this.isIndoorMap(), this.tilemap, seasonalGarden);
+    this.worldLighting?.bind(mapId, this.isIndoorMap(), this.tilemap);
     this.lastPortalAtMs = Date.now();
     this.buildingMap = false;
     this.emitCurrentTile(true);
@@ -2633,15 +2642,7 @@ export class WorldScene extends Phaser.Scene {
 
       gameEventBus.on('cmd:sync-world-clock', (payload) => {
         this.worldClockPresentation = payload;
-        const cam = this.cameras.main;
-        const playerScreenPos =
-          this.localSprite && cam.width > 0 && cam.height > 0
-            ? {
-                x: cam.width * 0.5 + (this.localSprite.x - cam.worldView.centerX) * cam.zoom,
-                y: cam.height * 0.5 + (this.localSprite.y - 10 - cam.worldView.centerY) * cam.zoom,
-              }
-            : null;
-        this.worldLighting?.apply(payload, this.isIndoorMap(), playerScreenPos);
+        this.environmentPreview?.syncClock(payload);
       }),
     );
 
@@ -3111,17 +3112,8 @@ export class WorldScene extends Phaser.Scene {
     this.checkPortalsAndNearbyInteractable();
     this.syncHeldItemPresentation(time);
     this.emitInteractionFrameIfDue(now);
-    if (this.worldClockPresentation && this.worldLighting) {
-      const cam = this.cameras.main;
-      const playerScreenPos =
-        this.localSprite && cam.width > 0 && cam.height > 0
-          ? {
-              x: cam.width * 0.5 + (this.localSprite.x - cam.worldView.centerX) * cam.zoom,
-              y: cam.height * 0.5 + (this.localSprite.y - 10 - cam.worldView.centerY) * cam.zoom,
-            }
-          : null;
-      this.worldLighting.apply(this.worldClockPresentation, this.isIndoorMap(), playerScreenPos);
-    }
+    this.environmentPreview?.update(deltaMs);
+    if (this.worldClockPresentation) this.worldLighting?.apply(this.worldClockPresentation, deltaMs);
     this.syncCameraDataset();
     this.emitLocalMovement(this.localMoving ? 'walk' : 'idle');
 
@@ -5042,6 +5034,8 @@ export class WorldScene extends Phaser.Scene {
     this.farmHoverGraphics = null;
     this.mapDebugOverlay?.destroy();
     this.mapDebugOverlay = null;
+    this.environmentPreview?.destroy();
+    this.environmentPreview = null;
     this.worldLighting?.destroy();
     this.worldLighting = null;
     this.worldClockPresentation = null;
