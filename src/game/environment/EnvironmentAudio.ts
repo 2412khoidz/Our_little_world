@@ -6,6 +6,7 @@ type Conditions = ReturnType<typeof environmentWeather>;
 export class EnvironmentAudio {
   private context: AudioContext | null = null;
   private source: AudioBufferSourceNode | null = null;
+  private thunderSource: AudioBufferSourceNode | null = null;
   private filter: BiquadFilterNode | null = null;
   private gain: GainNode | null = null;
   private settings = gameAudio.getSettings();
@@ -76,7 +77,34 @@ export class EnvironmentAudio {
     this.filter.frequency.setTargetAtTime(frequency, now, 0.35);
   }
 
+  thunder(): void {
+    const context = this.context;
+    const noise = this.source?.buffer;
+    if (!context || !noise || context.state !== 'running' || this.paused || this.renderSuspended || document.hidden || this.settings.muted) return;
+    const level = this.settings.masterVolume * this.settings.sfxVolume * 0.48;
+    if (!level) return;
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    const gain = context.createGain();
+    source.connect(filter).connect(gain).connect(context.destination);
+    const start = context.currentTime + 0.26;
+    filter.frequency.setValueAtTime(185, start);
+    filter.frequency.exponentialRampToValueAtTime(46, start + 1.5);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(level, start + 0.09);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 1.75);
+    this.thunderSource = source;
+    source.onended = () => {
+      if (this.thunderSource === source) this.thunderSource = null;
+    };
+    source.start(start, Math.random() * 0.7, 1.8);
+  }
+
   silence(): void {
+    this.thunderSource?.stop();
+    this.thunderSource = null;
     if (this.context) this.gain?.gain.setTargetAtTime(0, this.context.currentTime, 0.055);
   }
 

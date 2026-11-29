@@ -9,11 +9,13 @@ describe('environment visual presentation', () => {
     expect(environmentLighting(12).daylight).toBe(1);
     expect(environmentLighting(18.75).sunset).toBeGreaterThan(0.9);
     expect(environmentLighting(22).night).toBe(1);
+    expect(environmentLighting(12, 'night')).toEqual(environmentLighting(23));
+    expect(environmentLighting(22, 'day')).toEqual(environmentLighting(12));
   });
 
   it('uses the supplied weather directly and distinguishes rain, storm, snow, fog and rainbow', () => {
     const read = (weather: EnvironmentWeather, intensity = 0.8, indoors = false) =>
-      environmentWeather({ season: 'winter', hour: 17, weather, intensity }, indoors);
+      environmentWeather({ season: 'winter', hour: 17, weatherId: weather, weatherIntensity: intensity }, indoors);
     expect(read('rain', 0.35)).toMatchObject({ rain: 0.35, storm: 0, snow: 0 });
     expect(read('rain', 1.3).rain).toBe(1);
     expect(read('storm')).toMatchObject({ rain: 0.8, storm: 0.8, snow: 0 });

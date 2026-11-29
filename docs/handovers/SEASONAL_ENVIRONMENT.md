@@ -1,6 +1,6 @@
-# ENV.0–1 — Môi trường bốn mùa
+# ENV.1a — Môi trường bốn mùa
 
-Prototype DEV dùng bản đồ Nông trại hiện có (`farm`). Bốn mùa đổi ngay trên lớp hiển thị. Hè dùng atlas Cabacos gốc. Xuân thêm tán hoa và cánh hoa. Thu có lá vàng, cam và lá rơi. Đông dùng nền tuyết, hai mẫu cây rụng lá, cây lá kim phủ sương và tuyết vẽ khớp trên mái nhà, nhà kính và giếng. Ao giữ mặt nước để hoạt ảnh và ngữ cảnh câu cá vẫn khớp.
+Prototype DEV có bốn mùa ở Nông trại, Làng, Rừng, Vườn và Bãi biển. Bốn mùa đổi ngay trên lớp hiển thị. Hè dùng atlas Cabacos gốc. Xuân thêm tán hoa và cánh hoa. Thu có lá vàng, cam và lá rơi. Đông dùng nền tuyết, hai mẫu cây rụng lá, cây lá kim phủ sương và tuyết vẽ khớp trên mái nhà, nhà kính và giếng. Ao giữ mặt nước để hoạt ảnh và ngữ cảnh câu cá vẫn khớp.
 
 Chi phí bổ sung 0₫. Tài nguyên lấy từ OLW và thư viện đã có trên máy.
 
@@ -12,11 +12,10 @@ PowerShell, từ máy Windows phát triển.
 Set-Location 'C:\Users\admin\Downloads\OLW-feat-seasonal-environment'
 npm ci
 npm run assets:private:verify
-$env:OLW_DEV_LAN_STATE_FILE = '.dev-lan-state-env-preview.json'
-npm run dev -- --host 127.0.0.1 --port 5178 --strictPort
+npm run dev:env
 ```
 
-Mở [prototype DEV](http://127.0.0.1:5178/?extended-world=1&env-preview=1). Với save mới, dùng nút tạo cặp đôi thử nghiệm rồi chọn một người. Vào **Nông trại**, mở **Môi trường · DEV** và đổi mùa, giờ, thời tiết, cường độ hoặc mức hiệu ứng. Giá trị khởi đầu là Xuân, 12:00 và trời quang. Trên màn hình nhỏ, mức Nhẹ là mặc định.
+Mở [prototype DEV](http://127.0.0.1:5178/?extended-world=1&env-preview=1). Với save mới, dùng nút tạo cặp đôi thử nghiệm rồi chọn một người. Vào **Nông trại**, mở **Mùa & thời tiết · DEV** và đổi mùa, giờ, thời tiết, cường độ hoặc mức hiệu ứng. Giá trị khởi đầu là Xuân, 12:00 và trời quang. Trên màn hình nhỏ, mức Nhẹ là mặc định.
 
 - Thử Xuân 06:00, Hè 12:00, Thu 18:30 và Đông 22:00. Quan sát mép ao, tán cây, tuyết trên mái và cửa sổ sáng khi trời tối.
 - Chọn Mưa cường độ 25% rồi 100%, sau đó Mưa giông. Kiểm tra hạt mưa, vũng nước, gợn bắn và chớp dịu. Chọn Gió lớn, Tuyết, Sương mù và Cầu vồng để xem các hiệu ứng còn lại.
@@ -25,9 +24,9 @@ Mở [prototype DEV](http://127.0.0.1:5178/?extended-world=1&env-preview=1). V�
 
 ## Kết nối trạng thái NET.2
 
-`WorldEnvironmentRenderer.update(state, quality, deltaMs)` nhận `WorldEnvironmentPresentation` gồm `season`, `hour` dạng giờ thập phân, `weather` và `intensity` trong khoảng 0–1. Dùng cùng mã mùa `spring | summer | fall | winter` và mã thời tiết hiện có của Webfarmville. Hợp đồng hiển thị chấp nhận thêm `fog` nếu nguồn gọi cung cấp. Mưa nhẹ và mưa nặng hạt là cùng mã `rain` ở hai mức cường độ.
+`WorldEnvironmentRenderer.update(state, quality, deltaMs)` nhận `WorldEnvironmentPresentation` gồm `season`, `hour` dạng giờ thập phân, `lightMode` tùy chọn, `weatherId` và `weatherIntensity` trong khoảng 0–1. Dùng cùng mã mùa `spring | summer | fall | winter` và mã thời tiết hiện có của Webfarmville. Hợp đồng hiển thị chấp nhận thêm `fog` nếu nguồn gọi cung cấp. Mưa nhẹ và mưa nặng hạt là cùng mã `rain` ở hai mức cường độ.
 
-Sau khi NET.2 sẵn sàng, ánh xạ snapshot chung sang hợp đồng này rồi truyền vào renderer. Render có nội suy ánh sáng và thời tiết giữa các snapshot. Đồng hồ trong vòng lặp Phaser chỉ phục vụ chuyển động hạt, ánh đèn và nhịp chớp cục bộ. Bảng DEV dùng snapshot mock cố định có thể chỉnh bằng tay. Chất lượng, hạt, âm nền, vũng nước và tuyết tích là trình bày cục bộ.
+Có thể truyền trực tiếp snapshot `LivingWorldEnvironment` của NET.2 vào renderer khi tích hợp. Render có nội suy ánh sáng và thời tiết giữa các snapshot. Đồng hồ trong vòng lặp Phaser chỉ phục vụ chuyển động hạt, ánh đèn và nhịp chớp cục bộ. Bảng DEV dùng snapshot mock cố định có thể chỉnh bằng tay. Chất lượng, hạt, âm nền, vũng nước và tuyết tích là trình bày cục bộ.
 
 Lớp Cabacos hiện có đổi texture bằng `Tileset.setImage`. Tile ID, chiều atlas và thứ tự lớp giữ nguyên. Cửa ra vào, va chạm, cao độ, cây trồng, nội thất và vị trí không lấy dữ liệu từ renderer. Bản mùa được tải theo yêu cầu và ghép đúng ô từ PNG nhỏ. Chuyển mùa hoặc rời Nông trại giải phóng texture cũ. Lượt tải chậm bị vô hiệu hóa khi người chơi đã chọn mùa khác hay rời bản đồ. Tài nguyên mùa không thuộc danh sách PWA precache.
 
@@ -67,10 +66,8 @@ $env:PLAYWRIGHT_PORT = '4187'
 npm run test:e2e -- tests/e2e/seasonal-environment.spec.ts
 ```
 
-Khi thay art, chạy `npm run assets:environment` bằng Python có Pillow. Lệnh tái tạo PNG và manifest từ atlas đã có trong repo. Các file sinh ra được lưu cùng mã nguồn để npm ci và Vite có thể chạy trực tiếp. Kiểm tra hình ảnh bằng playtest chủ dự án. Đo hiệu năng, âm thanh và Safari/PWA iPhone thật còn chờ kiểm tra trên thiết bị.
+Khi thay art, chạy `npm run assets:environment` bằng Python có Pillow. Lệnh tái tạo atlas từ nguồn Cabacos đã có và trích một số mẫu thực vật từ Pixel Farm Seasons cùng Farm & Ranch Life trong thư viện OLW_assets. Các file sinh ra được lưu cùng mã nguồn để npm ci và Vite có thể chạy trực tiếp. Kiểm tra hình ảnh bằng playtest chủ dự án. Đo hiệu năng, âm thanh và Safari/PWA iPhone thật còn chờ kiểm tra trên thiết bị.
 
-Kết quả tại thời điểm bàn giao
+ENV.1a dùng một CanvasTexture nhân màu theo từng bản đồ và những nguồn sáng đặt tại đèn, mái hiên và cửa sổ. Màu vùng nước lấy từ lớp biển, ao và ô sông trong map. Các mức thời tiết DEV giữ nguyên khi đổi bản đồ. Lệnh chạy dùng save ENV riêng và đặt cờ kho vật lý INV.2 về 0 trong tiến trình Vite.
 
-- Atlas tái tạo khớp, lint và typecheck đạt, production build đạt. Đã kiểm tra bundle và service worker không chứa bảng DEV hoặc precache atlas mùa.
-- Vitest ENV đạt 2/2. Playwright ENV đạt 2/2 trên Chromium desktop và Chromium giả lập iPhone 16 Pro Max. Bài test dùng điểm dịch chuyển DEV có sẵn để vào bản đồ và kiểm tra đổi mùa tại chỗ, tải ảnh theo yêu cầu, đổi thiết lập và vào Nhà khi đang giông.
-- Full Vitest chạy một lần trước khi build hoàn tất. Kết quả 992 bài pass, bốn bài fail do timeout worktree hoặc dist chưa sẵn sàng, và hai suite donor không khởi tạo được Canvas 2D trong jsdom. Bốn bài worktree và precache đạt khi chạy lại tập trung sau build với timeout 30 giây. Hai suite Canvas 2D là lỗi đã biết của baseline.
+Playwright ENV.1a đạt 4/4 trên Chromium desktop và cấu hình giả lập iPhone 16 Pro Max. Bài kiểm thử đo pixel nước, ánh sáng, mùa và hiệu ứng thời tiết trực tiếp từ framebuffer. Chất lượng mỹ thuật và âm thanh trên thiết bị thật chờ chủ dự án nghiệm thu.

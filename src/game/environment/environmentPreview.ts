@@ -3,6 +3,7 @@ import type { MapId } from '../../shared/types';
 import { CALENDAR_SEASONS, SEASON_SHORT_VI } from '../../shared/world/worldCalendar';
 import type { EnvironmentQuality, EnvironmentWeather, WorldEnvironmentPresentation } from '../../shared/world/worldEnvironmentPresentation';
 import { gameEventBus } from '../eventBus';
+import { seasonalZone } from './SeasonalScenery';
 import { WorldEnvironmentRenderer } from './WorldEnvironmentRenderer';
 
 const WEATHER_LABELS: Record<EnvironmentWeather, string> = {
@@ -19,7 +20,10 @@ function select<T extends string>(parent: HTMLElement, label: string, values: re
   for (const value of values) input.add(new Option(labels[value], value));
   input.value = initial;
   input.setAttribute('aria-label', label);
-  input.style.minHeight = '2rem';
+  Object.assign(input.style, {
+    minHeight: '2.1rem', background: '#fff1d6', color: '#30251c',
+    border: '1px solid #b98f5d', borderRadius: '0.4rem', paddingInline: '0.4rem',
+  });
   input.addEventListener('change', () => {
     const value = values.find((entry) => entry === input.value);
     if (value) change(value);
@@ -56,13 +60,15 @@ function range(parent: HTMLElement, label: string, max: number, step: number, in
   field.append(label, ' ', value, input);
   input.style.display = 'block';
   input.style.width = '100%';
+  input.style.accentColor = '#efb760';
+  value.style.color = '#ffdd9f';
   parent.append(field);
 }
 
 export function createEnvironmentPreview(scene: Phaser.Scene) {
   if (!import.meta.env.DEV || new URLSearchParams(location.search).get('env-preview') !== '1') return null;
   const renderer = new WorldEnvironmentRenderer(scene);
-  let state: WorldEnvironmentPresentation = { season: 'spring', hour: 12, weather: 'sunny', intensity: 0.65 };
+  let state: WorldEnvironmentPresentation = { season: 'spring', hour: 12, weatherId: 'sunny', weatherIntensity: 0.65 };
   let quality: EnvironmentQuality = window.matchMedia('(pointer: coarse), (max-width: 600px)').matches ? 'low' : 'high';
   let currentMap: MapId | undefined;
   let applied: WorldEnvironmentPresentation['season'] | null = null;
@@ -73,16 +79,16 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
   panel.className = 'olw-environment-preview';
   panel.dataset.testid = 'env-preview';
   const title = document.createElement('summary');
-  title.textContent = 'Môi trường · DEV';
+  title.textContent = 'Mùa & thời tiết · DEV';
   Object.assign(title.style, { cursor: 'pointer', minHeight: '1.75rem', fontWeight: '600' });
   const fields = document.createElement('div');
   Object.assign(panel.style, {
-    position: 'fixed', insetBlockStart: 'max(4.4rem, env(safe-area-inset-top))',
-    insetInlineEnd: 'max(1rem, env(safe-area-inset-right))', zIndex: '1900',
+    position: 'absolute', insetBlockStart: 'calc(3.9rem + env(safe-area-inset-top))',
+    insetInlineEnd: 'max(0.65rem, env(safe-area-inset-right))', zIndex: '40',
     width: 'max-content', maxWidth: 'min(14rem, 75vw)', padding: '0.65rem 0.85rem',
     border: '1px solid #8f7d61', borderRadius: '0.8rem', background: '#201e29',
-    color: '#fff1dc', font: '0.85rem system-ui, sans-serif',
-    boxShadow: '0 6px 20px #17132266', maxHeight: '70dvh', overflow: 'auto',
+    color: '#fff4df', font: '500 0.9rem system-ui, sans-serif',
+    boxShadow: '0 6px 20px #17132266', maxHeight: 'min(70dvh, calc(100% - 4.25rem - env(safe-area-inset-top)))', overflow: 'auto',
   });
   Object.assign(fields.style, { display: 'grid', gap: '0.48rem', minWidth: '10.5rem' });
   panel.append(title, fields);
@@ -90,22 +96,22 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
   panel.addEventListener('keyup', (event) => event.stopPropagation());
   select(fields, 'Mùa', CALENDAR_SEASONS, SEASON_SHORT_VI, state.season, (season) => { state = { ...state, season }; });
   range(fields, 'Giờ', 23.75, 0.25, state.hour, (hour) => { state = { ...state, hour }; });
-  select(fields, 'Thời tiết', Object.keys(WEATHER_LABELS) as EnvironmentWeather[], WEATHER_LABELS, state.weather, (weather) => { state = { ...state, weather }; });
-  range(fields, 'Cường độ', 1, 0.05, state.intensity, (intensity) => { state = { ...state, intensity }; });
+  select(fields, 'Thời tiết', Object.keys(WEATHER_LABELS) as EnvironmentWeather[], WEATHER_LABELS, state.weatherId, (weatherId) => { state = { ...state, weatherId }; });
+  range(fields, 'Cường độ', 1, 0.05, state.weatherIntensity, (weatherIntensity) => { state = { ...state, weatherIntensity }; });
   select(fields, 'Hiệu ứng', ['off', 'low', 'high'] as const, QUALITY_LABELS, quality, (value) => { quality = value; });
   const status = document.createElement('small');
   status.setAttribute('role', 'status');
-  status.style.color = '#d8c9b2';
+  status.style.color = '#f4d8aa';
   fields.append(status);
-  document.body.append(panel);
+  (scene.game.canvas.closest('.stage-area') ?? scene.game.canvas.parentElement ?? document.body).append(panel);
 
   function paintStatus() {
     panel.dataset.atlas = applied ?? '';
-    panel.dataset.weather = indoors ? 'indoor' : state.weather;
+    panel.dataset.weather = indoors ? 'indoor' : state.weatherId;
     panel.dataset.quality = quality;
-    const message = failed ? 'Chưa tải được hình ảnh theo mùa.' : currentMap === 'farm'
-      ? applied ? `Nông trại · ${SEASON_SHORT_VI[applied]}` : 'Đang tải ảnh mùa…'
-      : 'Đến Nông trại để xem đủ bốn mùa.';
+    const message = failed ? 'Chưa tải được hình ảnh theo mùa.' : currentMap && seasonalZone(currentMap)
+      ? applied ? `Mùa ${SEASON_SHORT_VI[applied]}` : 'Đang tải ảnh mùa…'
+      : 'Ra ngoài trời để xem ảnh theo mùa.';
     if (status.textContent !== message) status.textContent = message;
   }
 
@@ -114,10 +120,10 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
     gameEventBus.on('cmd:set-render-suspended', ({ suspended }) => renderer.setRenderSuspended(suspended)),
   ];
   return {
-    bind(mapId: MapId, isIndoor: boolean, map: Phaser.Tilemaps.Tilemap | null) {
+    bind(mapId: MapId, isIndoor: boolean, map: Phaser.Tilemaps.Tilemap | null, garden: Phaser.GameObjects.Image | null) {
       currentMap = mapId;
       indoors = isIndoor;
-      renderer.bind(mapId, isIndoor, map);
+      renderer.bind(mapId, isIndoor, map, garden);
       applied = null;
       failed = false;
       paintStatus();
@@ -125,7 +131,7 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
     update(deltaMs: number) {
       renderer.update(state, quality, deltaMs);
       if (applied !== renderer.appliedSeason || failed !== renderer.assetFailed ||
-          panel.dataset.weather !== (indoors ? 'indoor' : state.weather) || panel.dataset.quality !== quality) {
+          panel.dataset.weather !== (indoors ? 'indoor' : state.weatherId) || panel.dataset.quality !== quality) {
         applied = renderer.appliedSeason;
         failed = renderer.assetFailed;
         paintStatus();

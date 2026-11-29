@@ -797,10 +797,13 @@ export class WorldScene extends Phaser.Scene {
       artIds.background[mapId === 'outdoor' ? 'garden' : (mapId as keyof typeof artIds.background)];
     const demoEHomeGarden = preferDemoEHomeGarden(this, mapId, background);
 
+    let seasonalGarden: Phaser.GameObjects.Image | null = null;
     this.homeHasDemoE = mapId === 'home' && demoEHomeGarden;
     this.storageCabinet = null;
     if (demoEHomeGarden && art?.has(background)) {
-      this.mapLayers.push(this.add.image(0, 0, WORLD_ART_KEY, background).setOrigin(0, 0).setDepth(1));
+      const backdrop = this.add.image(0, 0, WORLD_ART_KEY, background).setOrigin(0, 0).setDepth(1);
+      this.mapLayers.push(backdrop);
+      if (mapId === 'garden') seasonalGarden = backdrop;
       if (mapId === 'home') {
         this.buildHomeDemoEAccents();
       } else if (mapId === 'garden') {
@@ -924,7 +927,7 @@ export class WorldScene extends Phaser.Scene {
       this.ranchFishing = new RanchFishingVisuals(this, targets, this.tilePx());
     }
 
-    this.environmentPreview?.bind(mapId, this.isIndoorMap(), this.tilemap);
+    this.environmentPreview?.bind(mapId, this.isIndoorMap(), this.tilemap, seasonalGarden);
     this.lastPortalAtMs = Date.now();
     this.buildingMap = false;
     this.emitCurrentTile(true);

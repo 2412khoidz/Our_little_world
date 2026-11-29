@@ -2,6 +2,8 @@
 import argparse
 import json
 from pathlib import Path
+from io import BytesIO
+from zipfile import ZipFile
 
 from PIL import Image, ImageChops, ImageDraw
 
@@ -10,22 +12,23 @@ OUT = ROOT / "src/game/environment/art"
 TILE = 16
 SHEET_WIDTH = 448
 COLUMNS = SHEET_WIDTH // TILE
-GRASS = (66, 130, 131, 132, 194, 195, 258)
+GRASS = (66, 130, 131, 132, 194, 195, 197, 198, 199, 258, 260, 262, 263, 264, 397)
 SHORES = (474, 476, 539)
 PATHS = (459, 460, 522)
 TREES = ((242, 243, 306, 307), (370, 371, 434, 435), (436, 437, 500, 501, 564, 565))
 FLOWERS = (96, 99, 160, 224, 228)
 FENCE = (169,)
-TILES = GRASS + SHORES + PATHS + sum(TREES, ()) + FLOWERS + FENCE
-ROOFS = (("farmhouse", 0, 32, 160, 96), ("greenhouse", 160, 32, 192, 56), ("wishing_well", 352, 32, 64, 28))
+VILLAGE_ROOFS = (1683, 1809, 2833, 2897)
+TILES = GRASS + SHORES + PATHS + sum(TREES, ()) + FLOWERS + FENCE + VILLAGE_ROOFS
+ROOFS = (("farmhouse", 0, 48, 160, 96), ("greenhouse", 160, 48, 192, 56), ("wishing_well", 352, 48, 64, 28))
 
-GROUND_COLORS = "3d8847 3e8948 4da76f 5fc14c 63c74d 7bcf5c 87cf5e"
+GROUND_COLORS = "3d8847 3e8948 4da76f 5fc14c 63c74d 7bcf5c 87cf5e 51ac69 469847 479948"
 LEAF_COLORS = "193c3e 1f4d37 265c42 2e6635 3e8948 53a641 63c74d 9ac77f"
 FRUIT_COLORS = "bf4b30 e53c44 f77723 faad34"
 GROUND = {
-    "spring": "518758 548b59 6ba785 83c578 8ccc7e a5da8a b7df91",
-    "fall": "8a6843 926d46 a4824c b4a05a bbab62 d3be72 dbcb81",
-    "winter": "697f92 758d9e 9fb9c9 d2e7ed dceef2 eff9f9 f7ffff",
+    "spring": "518758 548b59 6ba785 83c578 8ccc7e a5da8a b7df91 74aa76 609360 609360",
+    "fall": "8a6843 926d46 a4824c b4a05a bbab62 d3be72 dbcb81 a28754 987247 987247",
+    "winter": "697f92 758d9e 9fb9c9 d2e7ed dceef2 eff9f9 f7ffff aac6d4 758d9e 758d9e",
 }
 LEAVES = {
     "spring": ("493b56 62475d 855871 a66b84 c9809a e69db1 f5bfc9 fff0e5",
@@ -115,7 +118,7 @@ def snow_roof(name, width, height):
 
 
 def make_sheet(base, season):
-    height = 128 if season == "winter" else 32
+    height = 144 if season == "winter" else 32
     sheet = Image.new("RGBA", (SHEET_WIDTH, height))
     ground = palette(GROUND_COLORS, GROUND[season])
     leaves = [palette(LEAF_COLORS, ramp) for ramp in LEAVES[season]]
@@ -135,6 +138,14 @@ def make_sheet(base, season):
             tile = remap(tile, ramp | fruit)
         elif gid in PATHS and season == "winter":
             tile = remap(tile, palette("c28569 e4a672 e8b796", "9f9e9f bcb1a5 d6c8b5"))
+        elif gid in VILLAGE_ROOFS and season == "winter":
+            # Snow rests on the raised ends and leaves some of the original shingles exposed.
+            shades = palette("9e477e 733566 b76baa 7d3e72 b882b7 ef9734 be4a2f e5a74c df6a28 97432a",
+                             "d0e3e7 9fb9ce ecf5f3 b7cdda f5fbfb ecf6ef b7cbd7 f8faf2 d3e4e5 a9bdc9")
+            remapped = remap(tile, shades)
+            mask = Image.new("L", (TILE, TILE))
+            ImageDraw.Draw(mask).polygon([(0, 0), (15, 0), (15, 10), (12, 11), (8, 9), (3, 12), (0, 10)], fill=255)
+            tile.paste(remapped, (0, 0), mask)
         elif gid in FENCE and season == "winter":
             draw = ImageDraw.Draw(tile)
             for x in range(TILE):
@@ -153,10 +164,33 @@ def make_sheet(base, season):
     return sheet
 
 
+def decorations(library):
+    # A selective in-game atlas. Source archives remain in the local library.
+    tiles_path = library / "Pixel_Farm_Seasons_Tileset_Vol2_v1.0.zip"
+    ranch_path = library / "items&farm/FarmRanchLife_v1.0.zip"
+    output = Image.new("RGBA", (192, 192))
+    with ZipFile(tiles_path) as tiles, ZipFile(ranch_path) as ranch:
+        def read(archive, name):
+            with Image.open(BytesIO(archive.read(name))) as image:
+                return image.convert("RGBA")
+        cherry = read(ranch, "FarmRanchLife/03_Fruit_Trees/cherry/cherry_tree_states_32x48_7f.png")
+        for row, (season, tree) in enumerate((("spring", 2), ("summer", 1), ("autumn", 5), ("winter", 6))):
+            folder = f"PNG/native/{season}/"
+            for column, name in enumerate(("flower_a", "flower_b", "bush", "foliage_pile", "rock")):
+                source_name = "snow_pile" if season == "winter" and name == "foliage_pile" else name
+                sprite = read(tiles, f"{folder}{source_name}.png")
+                output.paste(sprite, (column * 32 + 8, row * 48 + 32))
+            canopy = cherry.crop((tree * 32, 0, (tree + 1) * 32, 48))
+            output.paste(canopy, (160, row * 48))
+    return output
+
+
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--check", action="store_true")
-    check = cli.parse_args().check
+    cli.add_argument("--library", type=Path, default=ROOT.parent / "OLW_assets")
+    args = cli.parse_args()
+    check = args.check
     if not check:
         OUT.mkdir(parents=True, exist_ok=True)
     with Image.open(ROOT / "public/maps/donor/cabacos/ts_map.png") as image:
@@ -172,6 +206,14 @@ def main():
                     raise SystemExit(f"Regenerate {target}")
         else:
             sheet.save(target, optimize=True)
+    target = OUT / "seasonal-decorations.png"
+    decorated = decorations(args.library)
+    if check:
+        with Image.open(target) as existing:
+            if existing.size != decorated.size or existing.convert("RGBA").tobytes() != decorated.tobytes():
+                raise SystemExit(f"Regenerate {target}")
+    else:
+        decorated.save(target, optimize=True)
     manifest = {"columns": COLUMNS, "tileIds": TILES, "roofs": ROOFS}
     target = OUT / "farm-patches.json"
     if check:

@@ -27,12 +27,14 @@ export class FarmSeasonalArt {
   private revision = 0;
   private tileset: Phaser.Tilemaps.Tileset | null = null;
   private roofs: Phaser.GameObjects.Image[] = [];
+  private farm = false;
   applied: CalendarSeason | null = null;
   failed = false;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  bind(map: Phaser.Tilemaps.Tilemap | null): void {
+  bind(map: Phaser.Tilemaps.Tilemap | null, farm = false): void {
+    this.farm = farm;
     this.revision += 1;
     if (this.tileset) this.tileset.setImage(this.scene.textures.get(BASE));
     this.clearAssets();
@@ -81,7 +83,7 @@ export class FarmSeasonalArt {
       if (!texture) throw new Error('Seasonal texture unavailable');
       texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
       tileset.setImage(texture);
-      if (season === 'winter') this.addRoofs(sheet);
+      if (season === 'winter' && this.farm) this.addRoofs(sheet);
       this.applied = season;
     }).catch(() => {
       if (revision !== this.revision) return;
