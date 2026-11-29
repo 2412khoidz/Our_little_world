@@ -1,12 +1,14 @@
 import { FISH_BEHAVIORS, FISHING_LOCATIONS, HOOKS, LINES, RODS } from './catalog';
-import { clamp, FISHING_DT, type FishingEncounter } from './encounter';
+import { clamp, FISHING_DT, V8_WINDOW_SCALE, type FishingEncounter } from './encounter';
 import { initialFight, tickFight, type FightState } from './fight';
 
 export type TensionFailure = 'slack' | 'line_snap' | 'hook_failure' | 'rod_break';
 export type TensionZone = 'slack' | 'safe' | 'overload';
 
-export const TENSION_SAFE_WIDTH_MIN = .01125;
-export const TENSION_SAFE_WIDTH_MAX = .205;
+const V7_WIDTH_MIN = .01125;
+const V7_WIDTH_MAX = .205;
+export const TENSION_SAFE_WIDTH_MIN = V7_WIDTH_MIN * V8_WINDOW_SCALE;
+export const TENSION_SAFE_WIDTH_MAX = V7_WIDTH_MAX * V8_WINDOW_SCALE;
 
 export interface TensionState {
   readonly fight: FightState;
@@ -28,7 +30,7 @@ export interface TensionState {
 }
 
 function tensionSafeBounds(encounter: FishingEncounter) {
-  const width = clamp(encounter.safeWidth / 4, TENSION_SAFE_WIDTH_MIN, TENSION_SAFE_WIDTH_MAX);
+  const width = clamp(encounter.safeWidth / 4, V7_WIDTH_MIN, V7_WIDTH_MAX) * (encounter.version === 7 ? 1 : V8_WINDOW_SCALE);
   return { low: .5 - width / 2, high: .5 + width / 2 };
 }
 

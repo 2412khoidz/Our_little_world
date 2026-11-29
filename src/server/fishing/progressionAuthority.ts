@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { BAITS } from '../../shared/fishing/progression/catalog';
 import {
-  clamp, FISHING_HZ, FISHING_SIM_VERSION, MAX_FISHING_TICKS, generateFishingEncounter, parseFishingCastIntent,
+  clamp, FISHING_HZ, MAX_FISHING_TICKS, generateFishingEncounter, parseFishingCastIntent,
   type FishingCastContext, type FishingEncounter,
 } from '../../shared/fishing/progression/encounter';
 import { createFishingState, fishingOutcome, NEUTRAL_CONTROLS, stepFishing, type FishingOutcome, type FishingState } from '../../shared/fishing/progression/engine';
@@ -11,7 +11,7 @@ type ServerCastContext = Omit<FishingCastContext, 'seed' | 'sessionId'>;
 type FishingActor = Pick<FishingCastContext, 'worldId' | 'anglerId'>;
 
 const CAST_WEAR = .06;
-const MIN_CAST_INTERVAL_MS = 4000;
+export const FISHING_CAST_COOLDOWN_MS = 4000;
 const SESSION_LEASE_MS = 90_000;
 
 interface SettlementReceipt {
@@ -73,7 +73,7 @@ export function startFishingSession(
   if (current) {
     assertActor(actor, current);
     if (!current.receipt) return resumeFishingSession(actor, current, current.encounter.sessionId, nowMs);
-    if (nowMs < current.openedAtMs + MIN_CAST_INTERVAL_MS) return current;
+    if (nowMs < current.openedAtMs + FISHING_CAST_COOLDOWN_MS) return current;
   }
   if (!Number.isSafeInteger(nowMs) || nowMs < 0 || actor.equipment.durability <= 0) {
     throw new RangeError('Fishing cast requires a valid clock and a functional rod');
@@ -138,7 +138,7 @@ export function applyFishingCheckpoint(
   const changes = [...current.replay, ...checkpoint.changes];
   const elapsed = clamp(1 + Math.floor((nowMs - current.openedAtMs) * FISHING_HZ / 1000), 0, MAX_FISHING_TICKS);
   const state = replayFishingState(current.encounter, {
-    version: FISHING_SIM_VERSION, sessionId: checkpoint.sessionId, endTick: checkpoint.throughTick, changes,
+    version: current.encounter.version, sessionId: checkpoint.sessionId, endTick: checkpoint.throughTick, changes,
   }, elapsed);
   if (!state) throw new RangeError('Invalid fishing input sequence or elapsed time');
   const next = { ...current, state, replay: changes };

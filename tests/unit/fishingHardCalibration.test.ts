@@ -117,21 +117,34 @@ describe('M3g Phase A.1b.1 — Harder fishing calibration', () => {
 
     // Legendary + starter rod drops below old 8% floor (~5%).
     const legBasic = makeEncounter('tension', 'fish_golden_koi', 'gull_bay', STARTER_LOADOUT, 23);
-    const legTension = createTension(legBasic, 0);
+    const legTension = createTension({ ...legBasic, version: 7 }, 0);
     expect(TENSION_SAFE_WIDTH_MIN).toBeLessThanOrEqual(.05);
     expect(legTension.high - legTension.low).toBeLessThanOrEqual(.01625);
     expect(legTension.high - legTension.low).toBeGreaterThanOrEqual(.01124);
 
     const lotus = makeEncounter('tracking', 'lotus_trout', 'meadow_pond', STARTER_LOADOUT, 23);
     const previousWidth = lotus.safeWidth * .88 + .035 * RODS.rod_basic.control;
-    expect(createTracking(lotus).width).toBeCloseTo(previousWidth / 4, 10);
-    expect(createTracking(lotus).width * 100).toBeCloseTo(3.75, 1);
+    expect(createTracking({ ...lotus, version: 7 }).width).toBeCloseTo(previousWidth / 4, 10);
+    expect(createTracking({ ...lotus, version: 7 }).width * 100).toBeCloseTo(3.75, 1);
+    expect(createTracking(lotus).width * 100).toBeCloseTo(4.425, 1);
 
     const sturdyGear = { ...STARTER_LOADOUT, rod: 'rod_sturdy', durability: RODS.rod_sturdy.maximum } as const;
     const lotusSturdy = makeEncounter('tracking', 'lotus_trout', 'meadow_pond', sturdyGear, 23);
-    expect(createTracking(lotusSturdy).width).toBeCloseTo((lotusSturdy.safeWidth * .88 + .035 * RODS.rod_sturdy.control) / 4, 10);
+    expect(createTracking(lotusSturdy).width).toBeCloseTo((lotusSturdy.safeWidth * .88 + .035 * RODS.rod_sturdy.control) / 4 * 1.18, 10);
     const carp = makeEncounter('tracking', 'carp_pond', 'meadow_pond', STARTER_LOADOUT, 23);
-    expect(createTracking(carp).width).toBeCloseTo((carp.safeWidth * .88 + .035 * RODS.rod_basic.control) / 4, 10);
+    expect(createTracking(carp).width).toBeCloseTo((carp.safeWidth * .88 + .035 * RODS.rod_basic.control) / 4 * 1.18, 10);
+
+    for (const rod of Object.keys(RODS) as (keyof typeof RODS)[]) {
+      const equipment = { ...STARTER_LOADOUT, rod, durability: RODS[rod].maximum };
+      for (const row of sample) {
+        const current = makeEncounter(row.mode, row.sku, row.loc, equipment, 23);
+        const approved = { ...current, version: 7 as const };
+        const v7 = createTension(approved, 0);
+        const v8 = createTension(current, 0);
+        expect(v8.high - v8.low).toBeCloseTo((v7.high - v7.low) * 1.18, 12);
+        expect(createTracking(current).width).toBeCloseTo(createTracking(approved).width * 1.18, 12);
+      }
+    }
 
     // Precision targetWidth stays preserved and unaffected by aggressive Tension/Tracking shrinking.
     const koiPrecision = makeEncounter('precision', 'koi_pastel', 'meadow_pond', STARTER_LOADOUT, 23);
@@ -139,7 +152,7 @@ describe('M3g Phase A.1b.1 — Harder fishing calibration', () => {
     const starter = RODS.rod_basic;
     const previousPrecisionWidth = .145 + .34 * (.30 - .04 * koiPrecision.strength) + .11 * starter.control + .048 * .8;
     expect(prec.bar.targetWidth).toBeCloseTo(previousPrecisionWidth, 10);
-    expect(FISHING_SIM_VERSION).toBe(7);
+    expect(FISHING_SIM_VERSION).toBe(8);
   });
 
   it('challenges human-delay play on rare/legendary starter setups while rewarding upgrades', () => {

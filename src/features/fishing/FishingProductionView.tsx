@@ -34,7 +34,8 @@ export function FishingProductionView(props: FishingProductionProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const actionPointer = useRef<number | null>(null);
-  const dragPointer = useRef<number | null>(null);
+  const steerPad = useRef<HTMLDivElement>(null);
+  const dragPointer = useRef<{ id: number; target: HTMLElement } | null>(null);
   const ended = useRef(false);
   const cancelAt = useRef<number | null>(null);
 
@@ -54,8 +55,9 @@ export function FishingProductionView(props: FishingProductionProps) {
   useEffect(() => {
     const element = panel.current;
     const surface = canvas.current;
+    const pad = steerPad.current;
     const action = button.current;
-    if (!element || !surface || !action) return;
+    if (!element || !surface || !action || !pad) return;
     const ctx = surface.getContext('2d');
     const render = ctx && createFishingScene(ctx, encounter, avatar, facing);
     const cue = element.querySelector<HTMLElement>('[data-cue]')!;
@@ -75,9 +77,11 @@ export function FishingProductionView(props: FishingProductionProps) {
       arrows.clear();
       keyboardHeld = false;
       if (actionPointer.current !== null && action.hasPointerCapture(actionPointer.current)) action.releasePointerCapture(actionPointer.current);
-      if (dragPointer.current !== null && surface.hasPointerCapture(dragPointer.current)) surface.releasePointerCapture(dragPointer.current);
+      const drag = dragPointer.current;
+      if (drag?.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id);
       actionPointer.current = null;
       dragPointer.current = null;
+      element.removeAttribute('data-aiming');
       handlers.current.onRelease();
     };
     let art: FishingSceneArt | null = null;
@@ -149,6 +153,8 @@ export function FishingProductionView(props: FishingProductionProps) {
             (encounter.stages.length > 1 ? ' · ' + (state.stageIndex + 1) + '/' + encounter.stages.length : ''));
           setText(condition, Math.max(0, encounter.equipment.durability - state.wear).toFixed(1) + ' / ' + RODS[encounter.equipment.rod].maximum);
           surface.dataset.steer = String(state.phase === 'fight' && state.activity?.mode === 'underwater');
+          pad.hidden = surface.dataset.steer !== 'true';
+          element.dataset.steer = surface.dataset.steer;
           catchReveal.hidden = state.phase !== 'landed' || elapsed < 400;
           if (!catchReveal.hidden) setText(catchReveal, encounter.fish.labelVi + ' · ' + encounter.sizeCm + ' cm');
           meter.hidden = !hud.meter;
@@ -216,7 +222,7 @@ export function FishingProductionView(props: FishingProductionProps) {
   // The host updates callbacks through handlers and mounts a new view for each encounter.
   }, [encounter, avatar, avatarSheet, facing]);
 
-  const aim = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+  const aim = (event: ReactPointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     props.onAim(Math.round(clamp((event.clientX - box.left) / box.width) * STEER_SCALE),
       Math.round(clamp((event.clientY - box.top) / box.height) * STEER_SCALE));
@@ -227,51 +233,62 @@ export function FishingProductionView(props: FishingProductionProps) {
     if (event.type === 'pointerup') props.onAction(false);
     else props.onRelease();
   };
-  const finishAim = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (dragPointer.current !== event.pointerId) return;
+  const beginAim = (event: ReactPointerEvent<HTMLElement>) => {
+    const state = props.readState();
+    if (event.button !== 0 || !event.isPrimary || dragPointer.current || state.phase !== 'fight' || state.activity?.mode !== 'underwater') return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragPointer.current = { id: event.pointerId, target: event.currentTarget };
+    panel.current?.setAttribute('data-aiming', 'true');
+    aim(event);
+  };
+  const moveAim = (event: ReactPointerEvent<HTMLElement>) => {
+    if (dragPointer.current?.id === event.pointerId) aim(event);
+  };
+  const finishAim = (event: ReactPointerEvent<HTMLElement>) => {
+    if (dragPointer.current?.id !== event.pointerId) return;
     dragPointer.current = null;
+    panel.current?.removeAttribute('data-aiming');
     if (event.type !== 'pointerup') props.onRelease();
   };
 
   return (
     <FishingModalFrame title={FISHING_LOCATIONS[encounter.location].label} testId="m3g-fishing-production" onClose={close}>
-      <div ref={panel} className="m3g-fishing">
+      <div ref={panel} className="m3g-fishing" onContextMenu={(event) => event.preventDefault()}>
         <div className="m3g-fishing__scene">
           <canvas ref={canvas} width={SCENE_WIDTH} height={SCENE_HEIGHT} tabIndex={0} aria-label="Mặt nước câu cá"
-            onPointerDown={(event) => {
-              if (event.button !== 0 || dragPointer.current !== null || props.readState().activity?.mode !== 'underwater') return;
-              event.currentTarget.setPointerCapture(event.pointerId);
-              dragPointer.current = event.pointerId;
-              aim(event);
-            }}
-            onPointerMove={(event) => { if (dragPointer.current === event.pointerId) aim(event); }}
+            onPointerDown={beginAim} onPointerMove={moveAim}
             onPointerUp={finishAim} onPointerCancel={finishAim} onLostPointerCapture={finishAim}
           />
           <div className="m3g-fishing__cue"><span data-stage /><strong data-cue role="status" /></div>
         </div>
-        <p data-art-error hidden>Chưa tải đủ hình ảnh. Bạn vẫn có thể tiếp tục câu.</p>
-        <div className="m3g-fishing__meters">
-          <span data-meter-caption />
-          <span>Độ bền <strong data-condition /></span>
-          <div data-meter className="m3g-fishing__meter" aria-hidden="true"><b /><i /></div>
+        <div className="m3g-fishing__controls">
+          <p data-art-error hidden>Chưa tải đủ hình ảnh. Bạn vẫn có thể tiếp tục câu.</p>
+          <div className="m3g-fishing__meters">
+            <span data-meter-caption />
+            <span>Độ bền <strong data-condition /></span>
+            <div data-meter className="m3g-fishing__meter" aria-hidden="true"><b /><i /></div>
+          </div>
+          <button ref={button} type="button" className="m3g-fishing__action" onPointerDown={(event) => {
+            if (event.button !== 0 || !event.isPrimary || actionPointer.current !== null || isFishingTerminal(props.readState())) return;
+            void gameAudio.unlock();
+            actionPointer.current = event.pointerId;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            props.onAction(true);
+          }} onPointerUp={finishAction} onPointerCancel={finishAction} onLostPointerCapture={finishAction}
+          onClick={(event) => {
+            if (isFishingTerminal(props.readState())) close();
+            else if (event.detail === 0) { void gameAudio.unlock(); props.onAction(true); props.onAction(false); }
+          }}>Quăng câu</button>
+          <div className="m3g-fishing__steer-pad" ref={steerPad} hidden aria-label="Bàn rê lưỡi câu"
+            onPointerDown={beginAim} onPointerMove={moveAim}
+            onPointerUp={finishAim} onPointerCancel={finishAim} onLostPointerCapture={finishAim}>Rê để dẫn lưỡi câu</div>
+          <div className="m3g-fishing__progress">
+            <label hidden>Kéo cá <progress max={1} aria-label="Kéo cá" /></label>
+            <label hidden>Sức cá <progress max={1} aria-label="Sức cá" /></label>
+            <label hidden>Quá tải <progress max={1} aria-label="Quá tải" /></label>
+          </div>
+          <p className="m3g-fishing__catch" data-catch hidden />
         </div>
-        <button ref={button} type="button" className="m3g-fishing__action" onPointerDown={(event) => {
-          if (event.button !== 0 || actionPointer.current !== null || isFishingTerminal(props.readState())) return;
-          void gameAudio.unlock();
-          actionPointer.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          props.onAction(true);
-        }} onPointerUp={finishAction} onPointerCancel={finishAction} onLostPointerCapture={finishAction}
-        onClick={(event) => {
-          if (isFishingTerminal(props.readState())) close();
-          else if (event.detail === 0) { void gameAudio.unlock(); props.onAction(true); props.onAction(false); }
-        }}>Quăng câu</button>
-        <div className="m3g-fishing__progress">
-          <label hidden>Kéo cá <progress max={1} aria-label="Kéo cá" /></label>
-          <label hidden>Sức cá <progress max={1} aria-label="Sức cá" /></label>
-          <label hidden>Quá tải <progress max={1} aria-label="Quá tải" /></label>
-        </div>
-        <p className="m3g-fishing__catch" data-catch hidden />
       </div>
     </FishingModalFrame>
   );

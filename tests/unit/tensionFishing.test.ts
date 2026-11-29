@@ -58,7 +58,7 @@ function runEncounter(encounter: FishingEncounter, policy: (state: FishingState)
     if (change) changes.push(change);
     state = stepFishing(state, encounter, next);
   }
-  return { state, replay: { version: FISHING_SIM_VERSION, sessionId: encounter.sessionId, changes, endTick: state.tick } };
+  return { state, replay: { version: encounter.version, sessionId: encounter.sessionId, changes, endTick: state.tick } };
 }
 
 describe('M3g Phase A.1a — Tension mechanics', () => {
@@ -229,13 +229,19 @@ describe('M3g Phase A.1a — Tension mechanics', () => {
     }, 23);
     const { state, replay } = runEncounter(encounter, anglerPolicy('expert', encounter));
     expect(state.phase).toBe('landed');
-    expect(FISHING_SIM_VERSION).toBe(7);
+    expect(FISHING_SIM_VERSION).toBe(8);
 
     const verified = replayFishing(encounter, JSON.parse(JSON.stringify(replay)), state.tick);
     expect(verified?.state).toEqual(state);
     expect(verified?.outcome).toEqual(fishingOutcome(state, encounter));
 
-    // Earlier replays use different rules.
+    const approved = { ...encounter, version: 7 as const };
+    const previous = runEncounter(approved, anglerPolicy('expert', approved));
+    expect(previous.state.phase).toBe('landed');
+    expect(replayFishing(approved, previous.replay, previous.state.tick)?.state).toEqual(previous.state);
+    expect(replayFishing(encounter, previous.replay, previous.state.tick)).toBeNull();
+
+    // Unsupported earlier replays use different rules.
     expect(replayFishing(encounter, { ...replay, version: 2 }, state.tick)).toBeNull();
     expect(replayFishing(encounter, { ...replay, version: 3 }, state.tick)).toBeNull();
     expect(replayFishing(encounter, { ...replay, version: 4 }, state.tick)).toBeNull();

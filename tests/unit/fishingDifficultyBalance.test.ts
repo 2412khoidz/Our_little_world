@@ -96,7 +96,7 @@ describe('M3g Phase A.1b — Fish difficulty & equipment balance', () => {
       }
       expect(state.activity?.mode).toBe('tension');
       if (state.activity?.mode === 'tension') {
-        const expected = Math.min(TENSION_SAFE_WIDTH_MAX, Math.max(TENSION_SAFE_WIDTH_MIN, encounter.safeWidth / 4));
+        const expected = Math.min(TENSION_SAFE_WIDTH_MAX, Math.max(TENSION_SAFE_WIDTH_MIN, encounter.safeWidth / 4 * 1.18));
         expect(state.activity.state.high - state.activity.state.low).toBeCloseTo(expected, 10);
       }
     }
@@ -166,7 +166,7 @@ describe('M3g Phase A.1b — Fish difficulty & equipment balance', () => {
     // Mid-tier gear catches rare pike reliably under skilled play.
     const pikeMid = makeEncounter('tension', 'fish_pike', 'east_stream', midGear, 23);
     expect(runPolicy(pikeMid, anglerPolicy('expert', pikeMid)).outcome.quantity).toBe(1);
-    expect(FISHING_SIM_VERSION).toBe(7);
+    expect(FISHING_SIM_VERSION).toBe(8);
   });
 
   it('keeps the Tension-only panel hidden via explicit scoped CSS rule and synchronous reset', () => {

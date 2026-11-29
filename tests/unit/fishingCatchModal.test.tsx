@@ -67,6 +67,21 @@ const minnow = resolveCanonicalFishByCritterId('minnow');
 const result = { itemSku: minnow.sku, spriteUrl: minnow.spriteUrl, labelVi: minnow.labelVi, rarity: minnow.rarity, escaped: false };
 const start = (seed: number) => ({ seed, castId: `cast-for-${seed}`, preview: { name: 'Minnow', critterId: 'minnow', ...result } });
 
+it.each(['chill', 'tension'])('retries a %s cast with the same UUID when randomUUID is unavailable', async (mode) => {
+  const getRandomValues = crypto.getRandomValues.bind(crypto);
+  vi.stubGlobal('crypto', { getRandomValues });
+  api.start.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(start(23));
+  const props = { worldId: 'world', onClose: vi.fn(), onInventoryRefresh: vi.fn().mockResolvedValue(undefined) };
+  render(mode === 'chill' ? <ChillFishingModal {...props} /> : <TensionFishingModal {...props} spotId="east_stream" titleVi="Suối" />);
+  const cast = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Quăng cần' })); });
+  await cast();
+  await cast();
+  expect(api.start).toHaveBeenCalledTimes(2);
+  const ids = api.start.mock.calls.map((args) => args[3]);
+  expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(ids[1]).toBe(ids[0]);
+});
+
 it('shows the confirmed minnow in Chill and never re-resolves it while the next cast is starting', async () => {
   const refresh = vi.fn().mockResolvedValue(undefined);
   let secondCast!: (value: ReturnType<typeof start>) => void;

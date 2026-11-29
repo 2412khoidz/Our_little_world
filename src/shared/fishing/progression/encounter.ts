@@ -8,7 +8,9 @@ import { chooseFishingStages } from './profiles';
 export const FISHING_HZ = 60;
 export const FISHING_DT = 1 / FISHING_HZ;
 export const MAX_FISHING_TICKS = FISHING_HZ * 75;
-export const FISHING_SIM_VERSION = 7;
+export const FISHING_SIM_VERSION = 8;
+export type FishingSimVersion = 7 | typeof FISHING_SIM_VERSION;
+export const V8_WINDOW_SCALE = 1.18;
 
 export interface FishingEnvironment {
   readonly weather: 'clear' | 'rain';
@@ -28,7 +30,7 @@ export interface FishingCastContext {
 }
 
 export interface FishingEncounter extends Readonly<FishingCastContext> {
-  readonly version: typeof FISHING_SIM_VERSION;
+  readonly version: FishingSimVersion;
   readonly depth: number;
   readonly mode: FishingMode;
   readonly stages: readonly [FishingMode, ...FishingMode[]];

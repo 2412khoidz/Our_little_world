@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../src/styles/app.css';
 import { DEFAULT_AVATAR_PARTNER_A, DEFAULT_AVATAR_PARTNER_B } from '../../src/shared/avatar';
+import { createFishingCastId } from '../../src/shared/fishing/fishingCastId';
 import { STARTER_LOADOUT, RODS, type FishingMode } from '../../src/shared/fishing/progression/catalog';
 import { FISHING_HZ, type FishingEncounter } from '../../src/shared/fishing/progression/encounter';
 import { createFishingState, isFishingTerminal, NEUTRAL_CONTROLS, stepFishing } from '../../src/shared/fishing/progression/engine';
@@ -86,7 +87,7 @@ export function Acceptance() {
     const equipment = active === 'tension' ? { ...STARTER_LOADOUT, rod: 'rod_deep' as const, line: 'line_heavy' as const,
       hook: 'hook_large' as const, durability: RODS.rod_deep.maximum } : STARTER_LOADOUT;
     return createFishingScenarioForDev({
-      sessionId: 'm3g-art-acceptance', worldId: 'local-fixture', anglerId: partner ? 'nang' : 'may',
+      sessionId: createFishingCastId(), worldId: 'local-fixture', anglerId: partner ? 'nang' : 'may',
       seed: 23, location, mode, depth: .30, equipment,
       environment: { weather: 'clear', light: 'dusk', season: 'summer' },
     }, sku, active === 'two-stage' ? ['precision'] : []);

@@ -1,5 +1,5 @@
 import { FISH_BEHAVIORS, RODS } from './catalog';
-import { clamp, FISHING_DT, type FishingEncounter } from './encounter';
+import { clamp, FISHING_DT, V8_WINDOW_SCALE, type FishingEncounter } from './encounter';
 import { createChillReelReady, type ChillReelBehavior } from '../../donor/chill-fishing/reelMinigame';
 import { initialFight, tickFight, type FightState } from './fight';
 import { moveAxis } from './motion';
@@ -18,7 +18,8 @@ export interface TrackingState {
 
 export function createTracking(encounter: FishingEncounter): TrackingState {
   const rod = RODS[encounter.equipment.rod];
-  const width = clamp(encounter.safeWidth * .88 + .035 * rod.control, .055, .48) / 4;
+  const width = clamp(encounter.safeWidth * .88 + .035 * rod.control, .055, .48) / 4
+    * (encounter.version === 7 ? 1 : V8_WINDOW_SCALE);
   const behavior = encounter.fish.behavior;
   const legacy: ChillReelBehavior = behavior === 'calm' ? 'normal' : behavior === 'tank' || behavior === 'zigzag' ? behavior : 'burst';
   const ready = createChillReelReady({ reelBehavior: legacy, speed: FISH_BEHAVIORS[behavior].speed }, width);

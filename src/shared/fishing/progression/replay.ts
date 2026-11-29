@@ -31,7 +31,7 @@ export function fishingInputChange(tick: number, current: FishingControls, next:
 export function replayFishingState(
   encounter: FishingEncounter, replay: FishingReplay, elapsedTickBudget: number,
 ): FishingState | null {
-  if (!replay || replay.version !== FISHING_SIM_VERSION || encounter.version !== replay.version ||
+  if (!replay || (replay.version !== 7 && replay.version !== FISHING_SIM_VERSION) || encounter.version !== replay.version ||
       replay.sessionId !== encounter.sessionId || !Number.isSafeInteger(elapsedTickBudget) ||
       !Number.isInteger(replay.endTick) || replay.endTick < 1 ||
       replay.endTick > Math.min(MAX_FISHING_TICKS, elapsedTickBudget) ||

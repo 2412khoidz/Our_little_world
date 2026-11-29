@@ -146,3 +146,48 @@ test('follow-up stages and reconnect preserve the production canvas and release 
   await expect(canvas).toHaveAttribute('data-original-canvas', 'yes');
   await expect(dialog.locator('[data-stage]')).toHaveText('Chuẩn nhịp · 2/2');
 });
+
+test('LAN HTTP supports casting, hold and drag without obstructing the HUD', async ({ page, context, hasTouch }) => {
+  const base = process.env.OLW_FISHING_LAN_TEST_URL;
+  test.skip(!hasTouch || !base);
+  await page.goto(new URL(path, base).href);
+  expect(await page.evaluate(() => ({ secure: isSecureContext, uuid: typeof crypto.randomUUID, bytes: typeof crypto.getRandomValues })))
+    .toEqual({ secure: false, uuid: 'undefined', bytes: 'function' });
+  const cdp = await context.newCDPSession(page);
+  const dialog = page.getByTestId('m3g-fishing-production');
+  const view = dialog.locator('.m3g-fishing');
+  const action = dialog.locator('.m3g-fishing__action');
+  const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', points: { x: number; y: number }[] = []) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  };
+  await page.getByRole('button', { name: 'Ghìm dây', exact: true }).tap();
+  await action.tap();
+  await expect(view).toHaveAttribute('data-phase', 'bite');
+  await action.tap();
+  await expect(view).toHaveAttribute('data-phase', 'fight');
+  const button = (await action.boundingBox())!;
+  await touch('touchStart', [{ x: button.x + 15, y: button.y + 14 }]);
+  await expect(view).toHaveAttribute('data-holding', 'true');
+  await touch('touchEnd');
+  await expect(view).toHaveAttribute('data-holding', 'false');
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).tap();
+  await expect(dialog).toHaveCount(0);
+
+  await page.setViewportSize({ width: 932, height: 430 });
+  await page.getByRole('button', { name: 'Dẫn lưỡi', exact: true }).tap();
+  await action.tap();
+  const pad = dialog.getByLabel('Bàn rê lưỡi câu');
+  await expect(pad).toBeVisible();
+  const bounds = (await pad.boundingBox())!;
+  const scene = (await dialog.locator('canvas').boundingBox())!;
+  expect(bounds.x).toBeGreaterThan(scene.x + scene.width);
+  expect(bounds.y + bounds.height).toBeLessThan(430);
+  const originalScroll = await page.evaluate(() => scrollY);
+  await touch('touchStart', [{ x: bounds.x + 16, y: bounds.y + 12 }]);
+  await touch('touchMove', [{ x: bounds.x + bounds.width - 14, y: bounds.y + bounds.height - 10 }]);
+  await expect(view).toHaveAttribute('data-aiming', 'true');
+  await touch('touchCancel');
+  await expect(view).not.toHaveAttribute('data-aiming', 'true');
+  expect(await page.evaluate(() => scrollY)).toBe(originalScroll);
+  await cdp.detach();
+});
