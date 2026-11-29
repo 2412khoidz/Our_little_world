@@ -1,3 +1,4 @@
+import type { LivingInteraction, LivingWorldDelta, LivingWorldFrame } from '../world/livingWorldState';
 import { z } from 'zod';
 import type { CoupleEventPacket } from '../couple/coupleTypes';
 import type { DonorFishSessionView } from '../donor/donorFishSessionTypes';
@@ -65,6 +66,8 @@ export const presencePayloadSchema = z.object({
 });
 
 export type ClientWsFrame =
+  | { type: 'living_interaction'; interaction: LivingInteraction }
+  | { type: 'living_visibility'; hidden: boolean }
   | {
       type: 'hello';
       worldId: string;
@@ -108,6 +111,8 @@ export type ClientWsFrame =
     };
 
 export type ServerWsFrame =
+  | { type: 'living_world'; serverSeq: number; snapshot: LivingWorldFrame }
+  | { type: 'living_world_delta'; serverSeq: number; delta: LivingWorldDelta }
   | {
       type: 'welcome';
       sessionId: string;
@@ -118,6 +123,7 @@ export type ServerWsFrame =
       domainVersions: WorldDomainVersions;
       presences: PresencePayload[];
       latestMovements: MovementPacket[];
+      livingWorld?: LivingWorldFrame;
     }
   | {
       type: 'pong';
@@ -180,6 +186,19 @@ export type ServerWsFrame =
     };
 
 export const clientWsFrameSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('living_visibility'), hidden: z.boolean() }),
+  z.object({
+    type: z.literal('living_interaction'),
+    interaction: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('wildlife_pet'), entityId: z.string().min(1).max(128) }),
+      z.object({ kind: z.literal('dialogue'), entityId: z.string().min(1).max(128).nullable() }),
+      z.object({ kind: z.literal('pet_care'), active: z.boolean() }),
+      z.object({ kind: z.literal('call_pet') }),
+      z.object({ kind: z.literal('world_light'), mode: z.enum(['auto', 'day', 'night']) }),
+      z.object({ kind: z.literal('tool_swing') }),
+      z.object({ kind: z.literal('dev_food_preview') }),
+    ]),
+  }),
   z.object({
     type: z.literal('hello'),
     worldId: z.string().min(1).max(128),

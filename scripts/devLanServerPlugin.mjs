@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { V015_CATALOG, ensureV015Db, initializeDevLanWorldInventory, handleV015Route } from './devLanV015Handlers.mjs';
+import { V015_CATALOG, projectPet, ensureV015Db, initializeDevLanWorldInventory, handleV015Route } from './devLanV015Handlers.mjs';
 import { createSharedPetCareSession, mergeSharedPetCareSession } from './devLanPetCareSession.mjs';
 import { handleBilliardsRoute } from './devLanBilliardsHandlers.mjs';
 import { createDevLanWsHub } from './devLanWsHub.mjs';
@@ -288,6 +288,7 @@ export function createDevLanHandler({
   getTryHandleFarmDevLan = () => null,
   getTryHandleDonorDevLan = () => null,
   getTryHandlePhysicalInventory = () => null,
+  getCreateLivingWorld = () => null,
   getServerPort = () => 5173,
   wsOptions = {},
 } = {}) {
@@ -397,12 +398,32 @@ export function createDevLanHandler({
   }
 
   const liveDb = () => db;
+  const EMPTY_PLACEMENTS = [];
 
   const wsHub = createDevLanWsHub({
     isWorldMember,
     getMemberRole,
     getProfile,
     getWorldStateMeta: ensureWorldVersionState,
+    getCreateLivingWorld,
+    getLivingWorldCheckpoint: (worldId) => db.livingWorldCheckpoints?.[worldId],
+    saveLivingWorldCheckpoint(worldId, checkpoint) {
+      if (!db.worlds[worldId]) return;
+      (db.livingWorldCheckpoints ??= {})[worldId] = checkpoint;
+      saveDb();
+    },
+    getLivingWorldInput(worldId, nowMs) {
+      if (!db.worlds[worldId]) return null;
+      const deep = db.v015?.deepFarms?.[worldId];
+      return {
+        placements: db.placements[worldId] ?? EMPTY_PLACEMENTS,
+        pet: projectPet(db.v015?.pets?.[worldId], nowMs),
+        bowl: db.v015?.petBowls?.[worldId],
+        petCare: db.petCareSessions?.[worldId]?.physical,
+        livestock: deep?.livestock,
+        calendarEpochMs: deep?.weatherEpochMs ?? 0,
+      };
+    },
     ...wsOptions,
   });
 
@@ -1446,6 +1467,15 @@ export function devLanServerPlugin(options = {}) {
     configureServer(server) {
       let tryHandleFarmDevLan = null;
       let tryHandleDonorDevLan = null;
+      let createLivingWorld = null;
+      void server.ssrLoadModule('/src/server/devLanLivingWorld.ts').then((mod) => {
+        createLivingWorld = {
+          create: (worldId, checkpoint) => new mod.DevLanLivingWorld(worldId, checkpoint),
+          delta: mod.buildLivingWorldDelta,
+        };
+      }).catch((err) => {
+        console.error('[dev-lan] shared living world unavailable:', err?.message ?? err);
+      });
       const farmRoutePromise = server
         .ssrLoadModule('/src/server/devLanFarmRoute.ts')
         .then((mod) => {
@@ -1476,6 +1506,7 @@ export function devLanServerPlugin(options = {}) {
         : null;
       const handler = createDevLanHandler({
         stateFilePath,
+        getCreateLivingWorld: () => createLivingWorld,
         getTryHandlePhysicalInventory: () => physicalRoute,
         getTryHandleFarmDevLan: () => tryHandleFarmDevLan ?? farmRoutePromise,
         getTryHandleDonorDevLan: () => tryHandleDonorDevLan ?? donorRoutePromise,

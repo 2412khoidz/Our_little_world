@@ -57,7 +57,10 @@ export type ConnectionStatus =
   | 'reconnecting'
   | 'offline';
 
+import type { LivingInteraction, LivingWorldFrame } from '../../shared/world/livingWorldState';
+
 export interface RealtimeHandlers {
+  onLivingWorld?: (snapshot: LivingWorldFrame) => void;
   onPresenceChange: (presences: PresencePayload[]) => void;
   onMovement: (packet: MovementPacket) => void;
   onWorldMutated: (
@@ -78,6 +81,7 @@ export interface RealtimeHandlers {
 }
 
 export interface RealtimeHandle {
+  publishLivingInteraction?: (interaction: LivingInteraction) => void;
   publishMovement: (packet: MovementPacket) => void;
   updatePresence: (presence: PresencePayload) => void;
   notifyWorldMutated: (reason: WorldMutationReason) => void;

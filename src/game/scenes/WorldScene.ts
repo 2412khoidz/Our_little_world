@@ -1,3 +1,7 @@
+import { LivingWorldPresentation } from '../world/LivingWorldPresentation';
+import { createLocomotionSnapshot } from '../../shared/petLiving/petMovement/petLocomotionModel';
+import type { LivingEntity, LivingReaction } from '../../shared/world/livingWorldState';
+import { createAmbientChickens, createAmbientDucks, createAmbientSnails } from '../../shared/world/livingWorldSpawns';
 import { PhysicalDropVisuals } from '../interaction/PhysicalDropVisuals';
 import Phaser from 'phaser';
 import { avatarConfigsEqual, DEFAULT_AVATAR_PARTNER_A } from '../../shared/avatar';
@@ -53,9 +57,6 @@ import {
   syncAmbientSheepVisual,
 } from '../farming/ambientAnimalVisualAdapter';
 import {
-  createChickenActorState,
-  createDuckActorState,
-  createSnailActorState,
   stepEmergentChicken,
   stepEmergentCrab,
   stepEmergentDuck,
@@ -184,7 +185,7 @@ function preferDemoEHomeGarden(
 import { WorldLightingOverlay } from '../world/WorldLightingOverlay';
 import type { WorldClockPresentation } from '../../shared/world/worldClock';
 import { isLivingPetLocalSimulationEnabled } from '../../shared/petLiving/mainGame/petLivingDevFlag';
-import { FOLLOW_CAT_MAPS, PetLivingMainGameDriver } from '../pet/PetLivingMainGameDriver';
+import { FOLLOW_CAT_MAPS, PetLivingMainGameDriver } from '../../shared/petLiving/mainGame/PetLivingMainGameDriver';
 import { enterPetCareRuntime, exitPetCareRuntime } from '../pet/care/PetCareRuntime';
 import { getPersistedPetCareV2State } from '../pet/care/petCareBridgeState';
 import { setPetCareModeActive } from '../../shared/petLiving/petCare/petCareModeFlag';
@@ -265,6 +266,10 @@ export class WorldScene extends Phaser.Scene {
   private moteBounds = { x: -32, y: 0, w: 352, h: 240 };
 
   private worldId = 'local-world';
+  private sharedLivingWorld = false;
+  private readonly livingWorld = new LivingWorldPresentation();
+  private readonly livingReactions = new Map<string, string>();
+  private sharedFoodPreviewHandled = false;
   private localUserId = '';
   private sessionId = '';
   private members: WorldMember[] = [];
@@ -550,6 +555,7 @@ export class WorldScene extends Phaser.Scene {
       forceRestart,
     );
     if (triggered) {
+      if (this.sharedLivingWorld) gameEventBus.emit('evt:living-interaction', { kind: 'tool_swing' });
       const animAction = kind === 'axe' ? 'tool' : kind === 'rod' ? 'fish' : kind;
       playDonorToolUseAnim(this, this.localSprite, this.localTextureKey, this.localFacing, animAction);
       if (kind === 'plant' || kind === 'harvest') {
@@ -768,6 +774,8 @@ export class WorldScene extends Phaser.Scene {
       npc.label.destroy();
       npc.emoteBadge.destroy();
     }
+    this.livingWorld.clear();
+    this.livingReactions.clear();
     this.tiledNpcs = [];
     this.ambientChickens = [];
     this.ambientDucks = [];
@@ -897,8 +905,11 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.rebuildFurnitureAndCollisions();
-    this.petEntity?.syncSnapshot(this.petSnapshot, mapId);
-    if (this.petSnapshot && FOLLOW_CAT_MAPS.has(mapId)) {
+    this.petEntity?.syncSnapshot(this.petSnapshot, mapId, this.sharedLivingWorld);
+    if (this.sharedLivingWorld) {
+      this.petEntity?.setVisible(false);
+      this.hideUnconfirmedLivingActors();
+    } else if (this.petSnapshot && FOLLOW_CAT_MAPS.has(mapId)) {
       const petPos = this.findSafePetSpawnPx(spawn.tileX + partnerOffsetX, spawn.tileY, px, py);
       this.petEntity?.teleportNear(petPos.x, petPos.y, mapId);
     } else if (!this.petSnapshot && mapId === 'home') {
@@ -1098,17 +1109,13 @@ export class WorldScene extends Phaser.Scene {
       frog.play('olw-frog');
       this.mapLayers.push(frog);
     }
-    const duckConfigs = [
-      { id: 'garden_pond_duck_0', x: 168, y: 168, bounds: { minX: 146, maxX: 174, minY: 154, maxY: 174 }, phase: 1.1 },
-      { id: 'garden_pond_duck_1', x: 96, y: 160, bounds: { minX: 86, maxX: 108, minY: 150, maxY: 170 }, phase: 3.4 },
-    ];
-    for (const dc of duckConfigs) {
-      const duckState = createDuckActorState(dc.id, dc.x, dc.y, dc.bounds, dc.phase);
+    for (const duckState of createAmbientDucks('garden')) {
+      const { x, y } = duckState;
       const spawned = spawnAmbientDonorAnimal(this, {
         kind: 'duck',
-        x: dc.x,
-        y: dc.y,
-        depth: dc.y + 2,
+        x: x,
+        y: y,
+        depth: y + 2,
         facing: duckState.facing,
         waterMode: true,
         legacyFrame: `${extIds.sheets.duck}:0`,
@@ -1155,23 +1162,19 @@ export class WorldScene extends Phaser.Scene {
     this.mapLayers.push(placeSoftShadow(this, 266, 137, 20, 6, 128, 0.45));
     this.placeProp(extIds.props.beehive, 266, 138, 0.5, 1, 138);
 
-    const chickSpecs = [
-      { id: 'garden_chicken_0', x: 184, y: 144, phase: 0.9 },
-      { id: 'garden_chicken_1', x: 48, y: 108, phase: 2.7 },
-    ];
-    for (const cs of chickSpecs) {
-      const chState = createChickenActorState(cs.id, cs.x, cs.y, cs.phase);
+    for (const chState of createAmbientChickens('garden')) {
+      const { x, y } = chState;
       const spawned = spawnAmbientDonorAnimal(this, {
         kind: 'chicken',
-        x: cs.x,
-        y: cs.y,
-        depth: cs.y,
+        x: x,
+        y: y,
+        depth: y,
         facing: chState.facing,
         legacyFrame: `${extIds.sheets.chicken}:0`,
         legacyAnimKey: 'olw-chicken',
       });
       if (!spawned) continue;
-      const chShadow = placeSoftShadow(this, cs.x, cs.y - 1, 11, 4, cs.y - 9, 0.45);
+      const chShadow = placeSoftShadow(this, x, y - 1, 11, 4, y - 9, 0.45);
       this.mapLayers.push(chShadow);
       this.mapLayers.push(spawned.sprite);
       this.ambientChickens.push({
@@ -1184,19 +1187,16 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (this.textures.exists(SNAIL_SHEET_KEY) && this.anims.exists('olw-snail')) {
-      const snailSpecs: readonly { id: string; x: number; y: number; axis: 'x' | 'y'; span: number; phase: number }[] = [
-        { id: 'garden_snail_0', x: 92, y: 134, axis: 'x', span: 16, phase: 0.6 },
-        { id: 'garden_snail_1', x: 206, y: 174, axis: 'y', span: 14, phase: 2.1 },
-      ];
-      for (const sn of snailSpecs) {
-        const snShadow = placeSoftShadow(this, sn.x, sn.y - 1, 8, 3, Math.round(sn.y) - 1, 0.36);
-        const snSprite = this.add.sprite(sn.x, sn.y, SNAIL_SHEET_KEY, 0).setOrigin(0.5, 0.85).setDepth(Math.round(sn.y));
+      for (const state of createAmbientSnails('garden')) {
+        const { x, y } = state;
+        const snShadow = placeSoftShadow(this, x, y - 1, 8, 3, Math.round(y) - 1, 0.36);
+        const snSprite = this.add.sprite(x, y, SNAIL_SHEET_KEY, 0).setOrigin(0.5, 0.85).setDepth(Math.round(y));
         snSprite.play('olw-snail');
         this.mapLayers.push(snShadow, snSprite);
         this.ambientSnails.push({
           sprite: snSprite,
           shadow: snShadow,
-          state: createSnailActorState(sn.id, sn.x, sn.y, sn.axis, sn.span, sn.phase),
+          state,
         });
       }
     }
@@ -1826,7 +1826,7 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.tiledNpcs.length > 0 && this.localSprite) {
       const tappedNpc = this.tiledNpcs.find(
-        (npc) => Math.hypot(worldPt.x - npc.body.x, worldPt.y - (npc.body.y - 8)) <= 16,
+        (npc) => npc.body.visible && Math.hypot(worldPt.x - npc.body.x, worldPt.y - (npc.body.y - 8)) <= 16,
       );
       if (tappedNpc) {
         const distToPlayer = Math.hypot(
@@ -2165,7 +2165,18 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.unsubscribes.push(
+      gameEventBus.on('cmd:living-world', (frame) => {
+        if (this.sharedLivingWorld && frame.worldId === this.worldId && frame.mapId === this.currentMapId) {
+          this.livingWorld.receive(frame, performance.now());
+        }
+      }),
       gameEventBus.on('cmd:sync-world', (payload: WorldSyncPayload) => {
+        if (this.sharedLivingWorld !== Boolean(payload.sharedLivingWorld) || this.worldId !== payload.worldId) {
+          this.livingWorld.clear();
+          this.livingReactions.clear();
+          this.sharedLivingWorld = Boolean(payload.sharedLivingWorld);
+          if (this.sharedLivingWorld) this.hideUnconfirmedLivingActors();
+        }
         this.worldId = payload.worldId;
         this.localUserId = payload.localUserId;
         this.sessionId = payload.sessionId;
@@ -2279,6 +2290,11 @@ export class WorldScene extends Phaser.Scene {
       }),
 
       gameEventBus.on('cmd:pet-field-animal', ({ targetId }) => {
+        if (this.sharedLivingWorld) {
+          const entityId = targetId.replace(/^field-livestock:/, '');
+          gameEventBus.emit('evt:living-interaction', { kind: 'wildlife_pet', entityId });
+          return;
+        }
         if (!this.localSprite || !this.ranchEffects) return;
         const target = this.collectFieldAnimalTargets().find((entry) => entry.id === targetId);
         if (!target || Math.hypot(target.x - this.localSprite.x, target.y - this.localSprite.y) > target.maxRadiusPx) return;
@@ -2348,6 +2364,7 @@ export class WorldScene extends Phaser.Scene {
           this.livestockVisual?.sync(deep.projectedLivestock);
           this.syncWorkshopMachines();
           for (const effect of confirmedDeepFarmEffects(previous, deep)) {
+            if (this.sharedLivingWorld && effect.kind !== 'tree') continue;
             const anchor = effect.kind === 'tree'
               ? this.orchardVisual?.playHarvestShake(effect.slotIndex)
               : this.livestockVisual?.getEffectAnchor(effect.animalId);
@@ -2430,10 +2447,11 @@ export class WorldScene extends Phaser.Scene {
 
       gameEventBus.on('cmd:sync-pet', (pet) => {
         this.petSnapshot = pet;
-        this.petEntity?.syncSnapshot(pet, this.currentMapId);
+        this.petEntity?.syncSnapshot(pet, this.currentMapId, this.sharedLivingWorld);
       }),
 
       gameEventBus.on('cmd:pet-reaction', ({ action }) => {
+        if (this.sharedLivingWorld) return;
         this.petEntity?.triggerReaction(action);
         gameAudio.playNaturalCatMeow(action === 'feed' ? 'hungry_food' : 'happy', { force: true });
       }),
@@ -2444,11 +2462,16 @@ export class WorldScene extends Phaser.Scene {
       }),
       gameEventBus.on('cmd:set-active-npc-dialogue', ({ npcId }) => {
         this.activeDialogueNpcId = npcId;
+        if (this.sharedLivingWorld) gameEventBus.emit('evt:living-interaction', { kind: 'dialogue', entityId: npcId });
       }),
 
       gameEventBus.on('cmd:pet-local-food-offer', (offer) => {
+        if (import.meta.env.DEV && this.sharedLivingWorld) {
+          gameEventBus.emit('evt:living-interaction', { kind: 'dev_food_preview' });
+          return;
+        }
         this.livingPetDriver?.setFoodOffer(offer);
-        this.petEntity?.triggerReaction('feed');
+        if (!this.sharedLivingWorld) this.petEntity?.triggerReaction('feed');
       }),
 
       gameEventBus.on('cmd:pet-care-mode', ({ active }) => {
@@ -2702,7 +2725,7 @@ export class WorldScene extends Phaser.Scene {
       if (!this.paused && !this.renderSuspended) {
         this.scene.resume();
       }
-      if (this.petEntity && (this.petSnapshot ? FOLLOW_CAT_MAPS.has(this.currentMapId) : this.currentMapId === 'home')) {
+      if (!this.sharedLivingWorld && this.petEntity && (this.petSnapshot ? FOLLOW_CAT_MAPS.has(this.currentMapId) : this.currentMapId === 'home')) {
         this.petEntity.setCareCloseUp(false);
         this.petEntity.setVisible(true);
       }
@@ -2827,7 +2850,7 @@ export class WorldScene extends Phaser.Scene {
     this.localMoving = moved;
     this.updatePendingTapAction();
     this.updateFarmTouch();
-    const isNight = Boolean(this.worldClockPresentation?.lighting.night);
+    const isNight = this.sharedLivingWorld ? this.livingWorld.night : Boolean(this.worldClockPresentation?.lighting.night);
     const weatherKind = this.worldClockPresentation?.weather.kind ?? 'sunny';
     const mapDef = getMapDefinition(this.currentMapId);
     const tPx = this.tilePx();
@@ -2838,6 +2861,7 @@ export class WorldScene extends Phaser.Scene {
       ty >= mapDef.heightTiles ||
       this.blockedGrid.has(`${tx},${ty}`);
 
+    const sampleAt = performance.now();
     let nearestChickenDistPx = Infinity;
     const running = Boolean(this.wasd?.SHIFT.isDown);
     const toolSwinging = this.donorToolController.isMovementLocked();
@@ -2845,7 +2869,8 @@ export class WorldScene extends Phaser.Scene {
     const catPos = this.petEntity?.isOnMapVisible() ? this.petEntity.getWorldPosition() : null;
     if (this.ambientChickens.length > 0) {
       for (const ch of this.ambientChickens) {
-        stepEmergentChicken(ch.state, {
+        if (this.sharedLivingWorld && !this.applySharedWildlife(ch, sampleAt, now)) continue;
+        if (!this.sharedLivingWorld) stepEmergentChicken(ch.state, {
           nowMs: now,
           dtSec,
           tilePx: tPx,
@@ -2870,7 +2895,8 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.ambientDucks.length > 0) {
       for (const dk of this.ambientDucks) {
-        stepEmergentDuck(dk.state, {
+        if (this.sharedLivingWorld && !this.applySharedWildlife(dk, sampleAt, now)) continue;
+        if (!this.sharedLivingWorld) stepEmergentDuck(dk.state, {
           nowMs: now,
           dtSec,
           playerX: this.localSprite?.x ?? null,
@@ -2900,7 +2926,8 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.ambientSheep.length > 0) {
       for (const sp of this.ambientSheep) {
-        stepEmergentSheep(sp.state, {
+        if (this.sharedLivingWorld && !this.applySharedWildlife(sp, sampleAt, now)) continue;
+        if (!this.sharedLivingWorld) stepEmergentSheep(sp.state, {
           nowMs: now,
           dtSec,
           tilePx: tPx,
@@ -2923,7 +2950,8 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.ambientCrabs.length > 0) {
       for (const cr of this.ambientCrabs) {
-        stepEmergentCrab(cr.state, {
+        if (this.sharedLivingWorld && !this.applySharedWildlife(cr, sampleAt, now)) continue;
+        if (!this.sharedLivingWorld) stepEmergentCrab(cr.state, {
           nowMs: now,
           dtSec,
           tilePx: tPx,
@@ -2947,7 +2975,8 @@ export class WorldScene extends Phaser.Scene {
 
     if (this.ambientSnails.length > 0) {
       for (const sn of this.ambientSnails) {
-        stepEmergentSnail(sn.state, {
+        if (this.sharedLivingWorld && !this.applySharedWildlife(sn, sampleAt, now)) continue;
+        if (!this.sharedLivingWorld) stepEmergentSnail(sn.state, {
           nowMs: now,
           dtSec,
           tilePx: tPx,
@@ -2969,7 +2998,9 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    if (
+    if (this.sharedLivingWorld) {
+      this.renderSharedCat(sampleAt);
+    } else if (
       !this.petCareMode &&
       this.livingPetDriver &&
       this.petEntity &&
@@ -3053,6 +3084,7 @@ export class WorldScene extends Phaser.Scene {
       });
     }
     tickTiledWorldNpcs(this, this.tiledNpcs, now, dtSec, {
+      authority: this.sharedLivingWorld ? (id) => this.livingWorld.get(id, sampleAt) : undefined,
       playerX: this.localSprite?.x ?? null,
       playerY: this.localSprite?.y ?? null,
       playerPosture: this.localPosture,
@@ -3067,7 +3099,14 @@ export class WorldScene extends Phaser.Scene {
       actorObstacles: npcActorObstacles,
     });
     if (this.currentMapId === 'farm') {
-      this.livestockVisual?.step(deltaMs);
+      if (this.sharedLivingWorld) {
+        this.livestockVisual?.applyAuthority((id) => {
+          const entity = this.livingWorld.get(id, sampleAt);
+          if (entity && this.consumeLivingReaction(entity, sampleAt)) this.playLivingAnimalReaction(entity);
+          return entity;
+        });
+      }
+      this.livestockVisual?.step(deltaMs, this.sharedLivingWorld);
     }
     this.checkPortalsAndNearbyInteractable();
     this.syncHeldItemPresentation(time);
@@ -4264,7 +4303,7 @@ export class WorldScene extends Phaser.Scene {
       ...position,
       vx,
       vy,
-      ...(anim === 'walk' ? { facing8: this.localFacing8 } : {}),
+      ...(anim === 'walk' ? { facing8: this.localFacing8, ...(this.wasd?.SHIFT.isDown ? { running: true } : {}) } : {}),
       anim,
       posture: this.localPosture,
       heldItemSku: this.heldItem.itemSku,
@@ -4619,20 +4658,114 @@ export class WorldScene extends Phaser.Scene {
     );
   }
 
+  private hideUnconfirmedLivingActors(): void {
+    this.petEntity?.setVisible(false);
+    for (const npc of this.tiledNpcs) {
+      npc.body.setVisible(false);
+      npc.shadow.setVisible(false);
+      npc.label.setVisible(false);
+    }
+    for (const group of [this.ambientChickens, this.ambientDucks, this.ambientSheep, this.ambientSnails, this.ambientCrabs]) {
+      for (const actor of group) {
+        actor.sprite.setVisible(false);
+        if ('shadow' in actor) actor.shadow.setVisible(false);
+      }
+    }
+    this.livestockVisual?.applyAuthority(() => undefined);
+  }
+
+  private consumeLivingReaction(entity: LivingEntity & { reaction?: LivingReaction }, sampleAt: number): boolean {
+    const reaction = entity.reaction;
+    if (!reaction || reaction.untilMs <= this.livingWorld.serverNow(sampleAt) ||
+        this.livingReactions.get(entity.id) === reaction.id) return false;
+    this.livingReactions.set(entity.id, reaction.id);
+    return true;
+  }
+
+  private applySharedWildlife(
+    actor: AmbientChickenHandle | AmbientDuckHandle | AmbientSheepHandle | AmbientCrabHandle | AmbientSnailHandle,
+    sampleAt: number,
+    timeMs: number,
+  ): boolean {
+    const entity = this.livingWorld.get(actor.state.id, sampleAt);
+    const visible = Boolean(entity);
+    if (actor.sprite.visible !== visible) {
+      actor.sprite.setVisible(visible);
+      if ('shadow' in actor) actor.shadow.setVisible(visible);
+    }
+    if (!entity) {
+      if ('bubble' in actor) actor.bubble?.setVisible(false);
+      return false;
+    }
+    const { state } = actor;
+    const { x, y, activity } = entity;
+    Object.assign(state, {
+      x, y, activity, facing: entity.facing, vx: (entity.destination?.x ?? x) - x, vy: (entity.destination?.y ?? y) - y,
+    });
+    const startled = activity === 'startled_hop' || activity === 'fleeing_player' || activity === 'startled_splash';
+    const asleep = activity === 'sleeping' || activity === 'roosting_sleep';
+    state.animRateScale = asleep ? 0.25 : startled ? 2.1 : 1;
+    if ('bubbleText' in state) state.bubbleText = entity.reaction?.text ?? null;
+    if ('hopOffsetY' in state) state.hopOffsetY = startled ? -Math.abs(Math.sin(timeMs * 0.022)) * 5.5 : 0;
+    if ('grazeBobY' in state) state.grazeBobY = startled ? -Math.abs(Math.sin(timeMs * 0.02)) * 5 : 0;
+    if ('bobOffsetY' in state) {
+      state.bobOffsetY = Math.sin(timeMs * 0.008 + state.phase) * (startled ? 2 : 0.8);
+      state.ripplePulse = !asleep && (startled || activity === 'swimming');
+    }
+    if (entity.reaction?.kind === 'pet' && this.consumeLivingReaction(entity, sampleAt)) this.playLivingAnimalReaction(entity);
+    return true;
+  }
+
+  private playLivingAnimalReaction(entity: LivingEntity): void {
+    const scale = this.tilePx() / 16;
+    this.ranchEffects?.play('fx_pet', entity.x, entity.y - 15 * scale, Math.round(entity.y) + 1, scale);
+  }
+
+  private renderSharedCat(sampleAt: number): void {
+    const pet = this.petEntity;
+    if (!pet) return;
+    const entity = this.livingWorld.cat(sampleAt);
+    pet.setVisible(Boolean(entity && !this.petCareMode));
+    if (import.meta.env.DEV && this.livingPetSimulationActive && Date.now() - this.lastLivingPetTelemetryAtMs >= 500) {
+      const preview = entity?.reaction?.id.startsWith('preview-');
+      this.sharedFoodPreviewHandled ||= Boolean(preview);
+      this.lastLivingPetTelemetryAtMs = Date.now();
+      gameEventBus.emit('evt:living-pet-dev-telemetry', {
+        visible: pet.isOnMapVisible(), mapId: this.currentMapId, x: entity?.x ?? 0, y: entity?.y ?? 0,
+        animState: entity?.animation ?? 'sleep', brainPhase: entity?.phase ?? 'idle', lastIntent: entity?.activity ?? 'idle',
+        locomotionKind: entity?.activity ?? 'idle', foodOfferHandled: this.sharedFoodPreviewHandled,
+        sampleMs: this.lastLivingPetTelemetryAtMs,
+      });
+    }
+    if (!entity?.animation || this.petCareMode) return;
+    const reaction = this.consumeLivingReaction(entity, sampleAt) ? entity.reaction : undefined;
+    const facing = { up: 'north', down: 'south', left: 'west', right: 'east' } as const;
+    pet.applyLivingLocomotion({
+      ...createLocomotionSnapshot(entity.x, entity.y), facing: facing[entity.facing], animState: entity.animation,
+    }, reaction?.text ?? null);
+    if (this.localSprite && Math.hypot(this.localSprite.x - entity.x, this.localSprite.y - entity.y) <= 42) {
+      if (reaction && reaction.kind !== 'ambient') {
+        gameAudio.playNaturalCatMeow(reaction.kind === 'feed' ? 'hungry_food' : 'happy', { force: true });
+      } else if (!this.livingWorld.night && this.localPosture === 'none') {
+        gameAudio.playNaturalCatMeow('ambient', { isSleeping: false });
+      }
+    }
+  }
+
   private collectFieldAnimalTargets(): InteractableTarget[] {
     const maxRadiusPx = this.tilePx() * 1.5;
     const target = ({ state, sprite }: AmbientChickenHandle | AmbientDuckHandle | AmbientSheepHandle, labelVi: string): InteractableTarget => ({
       id: `field-livestock:${state.id}`,
       kind: 'ambient_livestock',
       labelVi,
-      x: sprite.x,
-      y: sprite.y,
+      x: this.sharedLivingWorld ? state.x : sprite.x,
+      y: this.sharedLivingWorld ? state.y : sprite.y,
       maxRadiusPx,
     });
     return [
-      ...this.ambientChickens.map((animal) => target(animal, 'Gà')),
-      ...this.ambientDucks.map((animal) => target(animal, 'Vịt')),
-      ...this.ambientSheep.map((animal) => target(animal, 'Cừu')),
+      ...this.ambientChickens.filter(({ sprite }) => sprite.visible).map((animal) => target(animal, 'Gà')),
+      ...this.ambientDucks.filter(({ sprite }) => sprite.visible).map((animal) => target(animal, 'Vịt')),
+      ...this.ambientSheep.filter(({ sprite }) => sprite.visible).map((animal) => target(animal, 'Cừu')),
     ];
   }
 
@@ -4649,6 +4782,7 @@ export class WorldScene extends Phaser.Scene {
       physicalHomeStorage: this.physicalHomeStorage,
     });
     for (const npc of this.tiledNpcs) {
+      if (!npc.body.visible) continue;
       interactables.push({
         id: `npc:${npc.id}`,
         kind: 'shop_npc',
@@ -4822,7 +4956,7 @@ export class WorldScene extends Phaser.Scene {
     this.pathQueue = [];
     this.tapMarker?.clear();
     if (action.kind === 'pet_care') {
-      if (this.petSnapshot) gameEventBus.emit('cmd:pet-care-mode', { active: true });
+      if (this.petSnapshot) gameEventBus.emit('cmd:request-pet-care');
       else gameEventBus.emit('evt:open-pet-panel');
       return;
     }

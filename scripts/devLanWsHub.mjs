@@ -57,7 +57,7 @@ export function isPositionWithinMapBounds(mapId, x, y) {
 function sendWsJson(ws, frame) {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   try {
-    ws.send(JSON.stringify(frame));
+    ws.send(typeof frame === 'string' ? frame : JSON.stringify(frame));
   } catch {
     // Ignore transient closed socket write
   }
@@ -77,6 +77,10 @@ export function createDevLanWsHub({
   getMemberRole,
   getProfile,
   getWorldStateMeta,
+  getCreateLivingWorld = () => null,
+  getLivingWorldInput,
+  getLivingWorldCheckpoint,
+  saveLivingWorldCheckpoint,
   heartbeatIntervalMs = 5_000,
   maxMissedPongs = 2,
   disconnectGraceMs = 4_500,
@@ -216,12 +220,12 @@ export function createDevLanWsHub({
     };
   }
 
-  function buildAuthoritativePresences(worldId) {
+  function buildAuthoritativePresences(worldId, activeOnly = false) {
     const room = rooms.get(worldId);
     if (!room) return [];
     const byUser = new Map();
     for (const slot of room.slots.values()) {
-      if (!slot.presence) continue;
+      if (!slot.presence || (activeOnly && (slot.closing || slot.superseded || slot.helloReceived === false))) continue;
       const prev = byUser.get(slot.userId);
       if (
         !prev ||
@@ -307,10 +311,40 @@ export function createDevLanWsHub({
     }
   }
 
+  function applySlotPresence(slot, next) {
+    const previous = slot.presence;
+    if (previous && next.mapId !== previous.mapId) {
+      slot.livingTransition = { to: next.mapId, sequence: next.presenceSeq };
+    }
+    slot.presence = next;
+  }
+
+  function livingPlayer(presence, room, nowMs) {
+    if (!presence || !isPositionWithinMapBounds(presence.mapId, presence.x, presence.y)) return null;
+    const packet = room.lastMovementByUser.get(presence.userId);
+    const running = packet?.sessionId === presence.sessionId && packet.mapId === presence.mapId &&
+      packet.anim === 'walk' && packet.running === true && nowMs - (room.slots.get(presence.sessionId)?.lastMovementAtMs ?? 0) < 650;
+    return { ...presence, running, transition: room.slots.get(presence.sessionId)?.livingTransition };
+  }
+
+  function handleLivingInteraction(room, slot, input) {
+    if (!slot || slot.closing || slot.superseded || slot.helloReceived === false || !room.living || !input) return false;
+    const player = livingPlayer(slot.presence, room, Date.now());
+    if (!player) return false;
+    if (input.kind === 'pet_care' && typeof input.active !== 'boolean') return false;
+    if (input.kind === 'dialogue' && input.entityId !== null && typeof input.entityId !== 'string') return false;
+    if (input.kind === 'wildlife_pet' && typeof input.entityId !== 'string') return false;
+    if (input.kind === 'world_light' && !['auto', 'day', 'night'].includes(input.mode)) return false;
+    if (!['pet_care', 'dialogue', 'wildlife_pet', 'tool_swing', 'dev_food_preview', 'call_pet', 'world_light'].includes(input.kind)) return false;
+    return room.living.interact(player, input, Date.now());
+  }
+
   function sendWelcomeSnapshot(room, slot) {
     const meta = getWorldStateMeta(room.worldId);
     const presences = buildAuthoritativePresences(room.worldId);
     const latestMovements = buildReplayMovements(room.worldId, slot.userId);
+    const livingWorld = slot.presence && room.living?.frame(slot.presence.mapId);
+    slot.lastLivingFrame = livingWorld;
     sendWsJson(slot.ws, {
       type: 'welcome',
       sessionId: slot.sessionId,
@@ -321,6 +355,7 @@ export function createDevLanWsHub({
       domainVersions: meta.domainVersions,
       presences,
       latestMovements,
+      livingWorld,
     });
   }
 
@@ -387,6 +422,7 @@ export function createDevLanWsHub({
     const slot = room.slots.get(sessionId);
     let syncNeeded = false;
     if (slot && slot.userId === userId && slot.presence) {
+      slot.lastMovementAtMs = Date.now();
       const prev = slot.presence;
       if (
         prev.mapId !== payload.mapId ||
@@ -395,7 +431,7 @@ export function createDevLanWsHub({
       ) {
         syncNeeded = true;
       }
-      slot.presence = {
+      applySlotPresence(slot, {
         ...prev,
         mapId: payload.mapId,
         facing: payload.facing,
@@ -410,7 +446,7 @@ export function createDevLanWsHub({
         ...(payload.heldPropsIconId !== undefined ? { heldPropsIconId: payload.heldPropsIconId } : {}),
         updatedAtMs: Date.now(),
         presenceSeq: nextPresenceSeq(room),
-      };
+      });
     }
 
     if (syncNeeded) {
@@ -580,8 +616,19 @@ export function createDevLanWsHub({
         }
 
         if (msg.type === 'presence' && msg.presence && typeof msg.presence === 'object') {
-          slot.presence = sanitizePresence(room, qUserId, qSessionId, msg.presence, slot.presence);
+          applySlotPresence(slot, sanitizePresence(room, qUserId, qSessionId, msg.presence, slot.presence));
           broadcastPresenceSync(qWorldId);
+          return;
+        }
+
+        if (msg.type === 'living_interaction') {
+          handleLivingInteraction(room, slot, msg.interaction);
+          return;
+        }
+
+        if (msg.type === 'living_visibility' && typeof msg.hidden === 'boolean') {
+          slot.livingHidden = msg.hidden;
+          slot.lastLivingFrame = undefined;
           return;
         }
 
@@ -773,11 +820,11 @@ export function createDevLanWsHub({
       const existing = room.slots.get(sessionId);
       const nextPresence = sanitizePresence(room, userId, sessionId, payload, existing?.presence ?? null);
       if (existing && existing.userId === userId) {
-        existing.presence = nextPresence;
+        applySlotPresence(existing, nextPresence);
       } else {
         for (const s of room.slots.values()) {
           if (s.userId === userId) {
-            s.presence = { ...nextPresence, sessionId: s.sessionId };
+            applySlotPresence(s, { ...nextPresence, sessionId: s.sessionId });
           }
         }
       }
@@ -785,6 +832,14 @@ export function createDevLanWsHub({
       return true;
     }
 
+    if (kind === 'living_interaction' || kind === 'living_visibility') {
+      const slot = room.slots.get(sessionId);
+      if (slot?.userId !== userId || slot.transport !== 'sse' || slot.closing) return false;
+      if (kind === 'living_interaction') return handleLivingInteraction(room, slot, payload);
+      slot.livingHidden = payload?.hidden === true;
+      slot.lastLivingFrame = undefined;
+      return true;
+    }
     if (kind === 'movement' && payload) {
       return handleClientMovement(room, userId, sessionId || payload.sessionId, payload);
     }
@@ -847,6 +902,8 @@ export function createDevLanWsHub({
   function resetAllRooms(affectedWorldIds) {
     for (const wid of affectedWorldIds) {
       billiardsLobby.resetWorld(wid);
+      const room = rooms.get(wid);
+      if (room) room.living = undefined;
       broadcastEvent(wid, 'world_reset', { reset: true });
     }
     for (const room of rooms.values()) {
@@ -857,6 +914,71 @@ export function createDevLanWsHub({
       room.lastSeqBySession.clear();
     }
   }
+
+  // Reuse authenticated room slots and the welcome snapshot. Only active map occupants receive that map.
+  function checkpointLivingRoom(room, nowMs) {
+    if (!room.living || !saveLivingWorldCheckpoint) return;
+    room.livingSavedAtMs = nowMs;
+    try {
+      saveLivingWorldCheckpoint(room.worldId, room.living.checkpoint());
+    } catch (error) {
+      console.warn('[dev-lan] shared living world checkpoint failed:', error.message);
+    }
+  }
+
+  const livingTimer = setInterval(() => {
+    const engine = getCreateLivingWorld();
+    if (!engine) return;
+    const nowMs = Date.now();
+    for (const room of rooms.values()) {
+      const presences = buildAuthoritativePresences(room.worldId, true);
+      const players = presences.map(p => livingPlayer(p, room, nowMs)).filter(Boolean);
+      if (!players.length) {
+        if (room.livingActive) {
+          room.living?.tick([], null, nowMs);
+          checkpointLivingRoom(room, nowMs);
+        }
+        room.livingActive = false;
+        continue;
+      }
+      const input = getLivingWorldInput(room.worldId, nowMs);
+      if (!input) continue;
+      if (!room.living) {
+        room.living = engine.create(room.worldId, getLivingWorldCheckpoint?.(room.worldId));
+        room.livingSavedAtMs = nowMs;
+      }
+      room.livingActive = true;
+      room.living.tick(players, input, nowMs);
+      if (nowMs - room.livingSavedAtMs >= 30_000) checkpointLivingRoom(room, nowMs);
+      const frames = new Map();
+      const encoded = new Map();
+      const serverSeq = nextServerSeq(room);
+      for (const slot of room.slots.values()) {
+        if (slot.closing || slot.superseded || slot.helloReceived === false || slot.livingHidden || !slot.presence) continue;
+        const mapId = slot.presence.mapId;
+        if (!frames.has(mapId)) frames.set(mapId, room.living.frame(mapId));
+        const snapshot = frames.get(mapId);
+        if (!snapshot) continue;
+        if (slot.transport === 'ws' && slot.ws.bufferedAmount < 16_384) {
+          const previous = slot.lastLivingFrame;
+          const useDelta = previous?.mapId === mapId && previous.epoch === snapshot.epoch
+            && previous.sequence === snapshot.sequence - 1 && snapshot.sequence % 20 !== 0;
+          const encodeKey = mapId + (useDelta ? '/delta' : '/snapshot');
+          if (!encoded.has(encodeKey)) {
+            const frame = useDelta
+              ? { type: 'living_world_delta', serverSeq, delta: engine.delta(previous, snapshot) }
+              : { type: 'living_world', serverSeq, snapshot };
+            encoded.set(encodeKey, JSON.stringify(frame));
+          }
+          sendWsJson(slot.ws, encoded.get(encodeKey));
+          slot.lastLivingFrame = snapshot;
+        } else if (slot.transport === 'sse' && !slot.res.writableNeedDrain) {
+          sendSseFrame(slot.res, 'living_world', snapshot);
+        }
+      }
+    }
+  }, 250);
+  livingTimer.unref?.();
 
   // Protocol-level WebSocket heartbeat (ws ping/pong) to prune dead half-open mobile sockets
   const wsHeartbeatTimer = setInterval(() => {
@@ -902,9 +1024,11 @@ export function createDevLanWsHub({
 
   function closeAll() {
     billiardsLobby.closeAll();
+    clearInterval(livingTimer);
     clearInterval(wsHeartbeatTimer);
     clearInterval(sseKeepaliveTimer);
     for (const room of rooms.values()) {
+      if (room.livingActive) checkpointLivingRoom(room, Date.now());
       for (const slot of room.slots.values()) {
         clearSlotGraceTimer(slot);
         if (slot.transport === 'ws' && slot.ws) {

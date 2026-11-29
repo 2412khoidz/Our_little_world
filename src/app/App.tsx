@@ -36,6 +36,7 @@ import { CoupleEmoteDock } from '../features/couple/CoupleEmoteDock';
 import { ScrapbookAlbumModal } from '../features/couple/ScrapbookAlbumModal';
 import { applyRemoteStickerToStoredAlbum } from '../features/couple/scrapbookAlbumStorage';
 import { DecorateDrawer } from '../features/home/DecorateDrawer';
+import type { LivingWorldEnvironment, LivingWorldFrame } from '../shared/world/livingWorldState';
 import { GameViewport } from '../features/home/GameViewport';
 import { OutdoorWorldNavSheet } from '../features/home/OutdoorWorldNavSheet';
 import {
@@ -565,6 +566,12 @@ function MainCoupleApp({
   const [mailboxBusy, setMailboxBusy] = useState(false);
   const [petSnapshot, setPetSnapshot] = useState<PetSnapshot | null>(null);
   const [petCareMode, setPetCareMode] = useState(false);
+  const sharedLivingWorld = import.meta.env.DEV && backend.mode === 'dev-lan';
+  const livingFrameRef = useRef<LivingWorldFrame | null>(null);
+  const [recallState, setRecallState] = useState<{ worldId: string; locked: boolean; cooling: boolean } | null>(null);
+  const [livingEnvironment, setLivingEnvironment] = useState<{ worldId: string; value: LivingWorldEnvironment } | null>(null);
+  const careRequestTimer = useRef<number | null>(null);
+  const careRequestSent = useRef(false);
   const [petCareBowlVersion, setPetCareBowlVersion] = useState(1);
   const [petBusy, setPetBusy] = useState(false);
   const [petSoundMutedState, setPetSoundMutedState] = useState(() => isPetSoundMuted());
@@ -1683,6 +1690,41 @@ function MainCoupleApp({
             })),
           );
         },
+        onLivingWorld: (frame) => {
+          if (cancelled || frame.worldId !== worldId) return;
+          const previous = livingFrameRef.current;
+          if (previous?.worldId === worldId && frame.epoch === previous.epoch && frame.sequence < previous.sequence) return;
+          livingFrameRef.current = frame;
+          if (sceneReadyRef.current) gameEventBus.emit('cmd:living-world', frame);
+          const environment = frame.environment;
+          const cooling = (frame.recallReadyAtMs ?? 0) > environment.serverNowMs;
+          const locked = Boolean(frame.caregiverId);
+          if (previous?.worldId !== worldId || previous.epoch !== frame.epoch ||
+              Boolean(previous.caregiverId) !== locked ||
+              ((previous.recallReadyAtMs ?? 0) > previous.environment.serverNowMs) !== cooling) {
+            setRecallState({ worldId, locked, cooling });
+          }
+          if (!previous || previous.worldId !== frame.worldId || previous.epoch !== frame.epoch ||
+              previous.environment.calendarDay !== environment.calendarDay || previous.environment.night !== environment.night ||
+              previous.environment.weatherId !== environment.weatherId ||
+              previous.environment.lightMode !== environment.lightMode ||
+              Math.floor(previous.environment.serverNowMs / 1000) !== Math.floor(environment.serverNowMs / 1000)) {
+            setLivingEnvironment({ worldId, value: environment });
+          }
+          const mine = frame.caregiverSessionId === sessionId;
+          if (!careRequestSent.current && careRequestTimer.current !== null &&
+              frame.mapId === frame.catMapId && realtimeRef.current?.publishLivingInteraction) {
+            careRequestSent.current = true;
+            realtimeRef.current.publishLivingInteraction({ kind: 'pet_care', active: true });
+          }
+          if (mine && frame.careReady && careRequestTimer.current !== null) {
+            window.clearTimeout(careRequestTimer.current);
+            careRequestTimer.current = null;
+            gameEventBus.emit('cmd:pet-care-mode', { active: true });
+          } else if (!mine && isPetCareModeActive()) {
+            gameEventBus.emit('cmd:pet-care-mode', { active: false });
+          }
+        },
         onMovement: (packet) => {
           pendingRemoteMovementsRef.current.set(packet.userId, packet);
           if (sceneReadyRef.current) {
@@ -2180,6 +2222,7 @@ function MainCoupleApp({
 
     const unsubSceneReady = gameEventBus.on('evt:scene-ready', ({ mapId }) => {
       sceneReadyRef.current = true;
+      if (livingFrameRef.current) gameEventBus.emit('cmd:living-world', livingFrameRef.current);
       setCurrentMapId((prev) => (prev === mapId ? prev : mapId));
       for (const pkt of pendingRemoteMovementsRef.current.values()) {
         gameEventBus.emit('cmd:remote-movement', pkt);
@@ -2357,11 +2400,48 @@ function MainCoupleApp({
         });
       }
     });
+    const unsubLiving = gameEventBus.on('evt:living-interaction', (intent) => {
+      if (sharedLivingWorld) realtimeRef.current?.publishLivingInteraction?.(intent);
+    });
+    const unsubCareRequest = gameEventBus.on('cmd:request-pet-care', () => {
+      if (isPetCareModeActive()) return;
+      if (!sharedLivingWorld) {
+        gameEventBus.emit('cmd:pet-care-mode', { active: true });
+        return;
+      }
+      if (careRequestTimer.current !== null) return;
+      const frame = livingFrameRef.current;
+      const worldId = snapshotRef.current?.world.id;
+      const known = frame?.worldId === worldId ? frame : null;
+      if (known?.caregiverSessionId && known.caregiverSessionId !== sessionId) {
+        setToast({ message: 'Quýt đang chơi với người kia.', isError: true });
+        return;
+      }
+      if (!realtimeRef.current?.publishLivingInteraction || realtimeStatusRef.current !== 'connected') {
+        setToast({ message: 'Hãy chờ kết nối lại để chơi với Quýt.', isError: true });
+        return;
+      }
+      if (known && known.catMapId !== known.mapId) {
+        setToast({ message: 'Hãy đến gần Quýt rồi thử lại.', isError: true });
+        return;
+      }
+      careRequestSent.current = false;
+      careRequestTimer.current = window.setTimeout(() => {
+        careRequestTimer.current = null;
+        if (careRequestSent.current) realtimeRef.current?.publishLivingInteraction?.({ kind: 'pet_care', active: false });
+        setToast({ message: 'Hãy đến gần Quýt rồi thử lại.', isError: true });
+      }, 11_000);
+      if (known) {
+        careRequestSent.current = true;
+        realtimeRef.current.publishLivingInteraction({ kind: 'pet_care', active: true });
+      }
+    });
     const unsubCareMode = gameEventBus.on('cmd:pet-care-mode', ({ active }) => {
       setPetCareModeActive(active);
       setPetCareMode(active);
       if (!active) {
         pendingEnterPetCareRef.current = false;
+        if (sharedLivingWorld) realtimeRef.current?.publishLivingInteraction?.({ kind: 'pet_care', active: false });
         return;
       }
       if (!sceneReadyRef.current) {
@@ -2390,8 +2470,14 @@ function MainCoupleApp({
       unsubLocalPatch();
       unsubAction();
       unsubCareMode();
+      unsubLiving();
+      unsubCareRequest();
+      if (careRequestTimer.current !== null) {
+        window.clearTimeout(careRequestTimer.current);
+        careRequestTimer.current = null;
+      }
     };
-  }, [backend.mode, currentUser]);
+  }, [backend.mode, currentUser, sessionId, sharedLivingWorld]);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -2709,17 +2795,21 @@ function MainCoupleApp({
     };
   }, [handlePlaceRequest, handleMoveRequest]);
 
+  const sharedEnvironment = livingEnvironment?.worldId === worldId ? livingEnvironment?.value : undefined;
   const worldClockPresentation = useMemo(() => {
-    if (!worldSnapshot) return null;
+    if (!worldSnapshot || (sharedLivingWorld && !sharedEnvironment)) return null;
     const created = Date.parse(worldSnapshot.world.createdAt);
-    const worldCreatedAtMs = Number.isFinite(created) ? created : worldClockNowMs;
+    const worldCreatedAtMs = sharedLivingWorld
+      ? sharedEnvironment?.worldEpochMs ?? 0
+      : Number.isFinite(created) ? created : worldClockNowMs;
     return resolveWorldClockPresentation({
-      nowMs: worldClockNowMs,
+      nowMs: sharedEnvironment?.serverNowMs ?? worldClockNowMs,
       worldId: worldSnapshot.world.id,
       worldCreatedAtMs,
       mode: timeOfDayMode,
+      environment: sharedEnvironment,
     });
-  }, [worldSnapshot, worldClockNowMs, timeOfDayMode]);
+  }, [worldSnapshot, worldClockNowMs, timeOfDayMode, sharedLivingWorld, sharedEnvironment]);
 
   const farmClockContext = useMemo(
     () => (worldClockPresentation ? farmContextFromWorldClock(worldClockPresentation) : null),
@@ -2728,9 +2818,10 @@ function MainCoupleApp({
 
   useEffect(() => {
     if (!worldSnapshot) return;
+    if (sharedLivingWorld) return;
     const id = window.setInterval(() => setWorldClockNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [worldSnapshot]);
+  }, [worldSnapshot, sharedLivingWorld]);
 
   useEffect(() => {
     if (!worldClockPresentation) return;
@@ -2738,9 +2829,13 @@ function MainCoupleApp({
   }, [worldClockPresentation]);
 
   const handleTimeOfDayModeChange = useCallback((mode: TimeOfDayMode) => {
+    if (sharedLivingWorld) {
+      realtimeRef.current?.publishLivingInteraction?.({ kind: 'world_light', mode });
+      return;
+    }
     setTimeOfDayMode(mode);
     saveTimeOfDayMode(mode);
-  }, []);
+  }, [sharedLivingWorld]);
 
   async function handleSaveAvatar(nickname: string, config: AvatarConfig): Promise<boolean> {
     const res = await backend.updateProfile(nickname, config);
@@ -2777,8 +2872,10 @@ function MainCoupleApp({
       ? worldSnapshot.members.find((m) => m.userId !== currentUser.userId)
       : undefined;
   const activeNpcMapId = activeNpcDialogue?.mapId ?? currentMapId;
-  const activeNpcIsNight = (worldClockPresentation?.lighting.night ?? 0) >= 0.45;
-  const activeNpcWeatherKind = worldClockPresentation?.weather.kind ?? 'sunny';
+  const activeNpcIsNight = sharedLivingWorld
+    ? sharedEnvironment?.night ?? false
+    : (worldClockPresentation?.lighting.night ?? 0) >= 0.45;
+  const activeNpcWeatherKind = sharedEnvironment?.weatherKind ?? worldClockPresentation?.weather.kind ?? 'sunny';
   const activeNpcHasPet = Boolean(petSnapshot);
   const activeNpcPetName = petSnapshot?.name;
   const activeNpcPlayerNickname = localMember?.nickname ?? 'Bạn';
@@ -2974,7 +3071,7 @@ function MainCoupleApp({
           {worldClockPresentation ? (
             <WorldClockHud
               presentation={worldClockPresentation}
-              mode={timeOfDayMode}
+              mode={sharedLivingWorld ? sharedEnvironment?.lightMode ?? 'auto' : timeOfDayMode}
               hidden={petCareMode || isAnyModalOpen || decorateActive}
               walletCoins={backend.farm ? farmWalletCoins : null}
               onModeChange={handleTimeOfDayModeChange}
@@ -2991,7 +3088,7 @@ function MainCoupleApp({
           localUserId={currentUser.userId}
           presences={presences}
           clockPresentation={worldClockPresentation}
-          timeOfDayMode={timeOfDayMode}
+          timeOfDayMode={sharedLivingWorld ? sharedEnvironment?.lightMode ?? 'auto' : timeOfDayMode}
           walletCoins={backend.farm ? farmWalletCoins : null}
           hidden={petCareMode || isAnyModalOpen || decorateActive}
           isRemoteClient={isRemoteClient}
@@ -3079,6 +3176,7 @@ function MainCoupleApp({
         joystickDeadzone={touchLayout?.deadzone}
         hudLayoutMode={layoutMode}
         petCareActive={petCareMode}
+        sharedLivingWorld={sharedLivingWorld}
         movementConnection={connectionStatus === 'connected' ? movementConnectionVersion : null}
         isModalOpen={isAnyModalOpen}
         animateUnderModal={
@@ -3237,6 +3335,13 @@ function MainCoupleApp({
 
             {!decorateActive && !hasBaseModal && !petCareMode && (
         <CoupleEmoteDock
+          recall={sharedLivingWorld && petSnapshot && !isAnyModalOpen ? {
+            unavailable: connectionStatus !== 'connected' || recallState?.worldId !== worldId
+              ? 'Đang chờ kết nối'
+              : recallState.locked ? 'Quýt đang được chăm sóc'
+              : recallState.cooling ? 'Chờ một chút để gọi lại' : undefined,
+            onCall: () => realtimeRef.current?.publishLivingInteraction?.({ kind: 'call_pet' }),
+          } : undefined}
           tradeAction={import.meta.env.DEV && PhysicalTrade && worldId && backend.inventory?.physical
             ? <Suspense fallback={null}><PhysicalTrade worldId={worldId} userId={currentUser.userId}
               backend={backend.inventory.physical} onOpenChange={setTradeOpen} /></Suspense> : undefined}

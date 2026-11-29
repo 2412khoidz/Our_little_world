@@ -21,7 +21,7 @@ import {
   livingCatWorldScale,
   livingCatWorldTextureKey,
 } from '../pet/livingCatWorldSprite';
-import { FOLLOW_CAT_MAPS, type PetLivingMainGameDriver } from '../pet/PetLivingMainGameDriver';
+import { FOLLOW_CAT_MAPS, type PetLivingMainGameDriver } from '../../shared/petLiving/mainGame/PetLivingMainGameDriver';
 
 /** Mission 04C — readable in world without blurry upscale. */
 const LIVING_PET_WORLD_SCALE = 1.45;
@@ -100,6 +100,7 @@ export class PetEntity {
   }
 
   setVisible(visible: boolean): void {
+    if (this.visible === visible) return;
     this.visible = visible;
     this.sprite.setVisible(visible);
     this.shadow.setVisible(visible);
@@ -187,12 +188,12 @@ export class PetEntity {
     return this.loco;
   }
 
-  syncSnapshot(pet: PetSnapshot | null, currentMapId: import('../../shared/types').MapId): void {
+  syncSnapshot(pet: PetSnapshot | null, currentMapId: import('../../shared/types').MapId, shared = false): void {
     this.petSnapshot = pet;
     this.livingDriver?.seedFromSnapshot(pet);
     const show = pet === null ? currentMapId === 'home' : FOLLOW_CAT_MAPS.has(currentMapId);
     this.nameTag.setText(pet ? pet.name : 'Mèo con');
-    this.setVisible(show);
+    if (!shared) this.setVisible(show);
     if (show) {
       this.syncShadowAndLabel();
       this.playAnimState(pet ? this.loco.animState : 'sleep');

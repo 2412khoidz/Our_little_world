@@ -158,6 +158,7 @@ export interface MovementPacket {
   /** Optional 8-way facing for diagonal walk clips (cardinal `facing` remains wire-compatible). */
   facing8?: Facing8;
   anim: 'idle' | 'walk';
+  running?: boolean;
   posture?: CouplePostureKind;
   heldItemSku?: string | null;
   heldItemKind?: HeldItemKind;

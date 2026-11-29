@@ -82,6 +82,7 @@ export function MobileHudEditor({ settings, orientation, joystickMode, onSave, o
                   onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
                   {id === 'joystick' ? <span className="olw-hud-editor__stick" /> :
                     id === 'hotbar' ? Array.from({ length: view === 'portrait' ? 4 : 8 }, (_, slot) => <i key={slot} />) :
+                      id === 'recall' ? <img src="/assets/ui/hybrid/emotes/cat_happy.png" alt="" /> :
                       id === 'trade' ? <ArrowLeftRight /> : id === 'social' ? <Heart /> :
                         id === 'backpack' ? <Backpack /> : id === 'quickExit' ? <X /> :
                           id === 'primary' ? <Hand /> : <MousePointer2 />}

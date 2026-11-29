@@ -13,6 +13,8 @@ import type { MinigameEventEnvelope } from '../../shared/netcode/minigameContrac
 import { BoundedOutboundQueue } from '../../shared/netcode/outboundQueue';
 import type { ClientWsFrame, ServerWsFrame } from '../../shared/netcode/protocol';
 import { selectLatestPresenceByUser } from '../../shared/realtime';
+import { applyLivingWorldDelta } from '../../shared/world/livingWorldDelta';
+import type { LivingWorldFrame } from '../../shared/world/livingWorldState';
 import type { PetCareSessionEventPacket } from '../../shared/petLiving/petCare/sharedPetCareTypes';
 import type {
   MovementPacket,
@@ -78,6 +80,7 @@ export function createDevLanRealtimeConnection({
   const backoff = new ReconnectBackoff({ minMs: 300, maxMs: 5000, factor: 1.8, jitter: 0.4 });
   const outboundQueue = new BoundedOutboundQueue<ClientWsFrame>(64);
   const rttTracker = new RttJitterTracker();
+  let livingSnapshot: LivingWorldFrame | null = null;
   let serverClockOffsetMs = 0;
   let hasServerClockSample = false;
 
@@ -236,6 +239,8 @@ export function createDevLanRealtimeConnection({
     if (simulatedOffline || browserOffline || closedManually) return;
     if (usingSseFallback) {
       if (frame.type === 'movement') postRealtimeFallback('movement', frame.packet);
+      else if (frame.type === 'living_interaction') postRealtimeFallback('living_interaction', frame.interaction);
+      else if (frame.type === 'living_visibility') postRealtimeFallback('living_visibility', { hidden: frame.hidden });
       else if (frame.type === 'presence') postRealtimeFallback('presence', frame.presence);
       else if (frame.type === 'world_mutated') postRealtimeFallback('world_mutated', { reason: frame.reason });
       else if (frame.type === 'couple_event') postRealtimeFallback('couple_event', frame.packet);
@@ -253,6 +258,8 @@ export function createDevLanRealtimeConnection({
       }
     }
 
+    // Location-bound intents expire at disconnect instead of replaying on a different map.
+    if (frame.type === 'living_interaction' || frame.type === 'living_visibility') return;
     outboundQueue.enqueue(frame, coalesceKey, transient);
     scheduleDiagnosticsEmit(false);
   };
@@ -356,6 +363,7 @@ export function createDevLanRealtimeConnection({
       lastPacketReceivedAtMonoMs = performance.now();
       setStatus('connected');
       postRealtimeFallback('presence', currentPresence);
+      sendWsFrame({ type: 'living_visibility', hidden: document.hidden });
       handlers.onWelcomeResync?.({ stateVersion, isReconnect: wasReconnect });
     };
 
@@ -363,6 +371,11 @@ export function createDevLanRealtimeConnection({
       lastPacketReceivedAtMonoMs = performance.now();
       scheduleDiagnosticsEmit(false);
     };
+
+    es.addEventListener('living_world', (ev) => {
+      markPacket();
+      handlers.onLivingWorld?.(JSON.parse((ev as MessageEvent).data) as LivingWorldFrame);
+    });
 
     es.addEventListener('presence_sync', (ev) => {
       markPacket();
@@ -476,6 +489,7 @@ export function createDevLanRealtimeConnection({
     }
     activeWs = ws;
     let welcomedThisSocket = false;
+    livingSnapshot = null;
 
     connectTimer = window.setTimeout(() => {
       if (activeWs !== ws || welcomedThisSocket) return;
@@ -538,6 +552,11 @@ export function createDevLanRealtimeConnection({
         setStatus('connected');
         startHeartbeatsAndWatchdog(ws);
         handlers.onPresenceChange(frame.presences);
+        if (frame.livingWorld && !document.hidden) {
+          livingSnapshot = frame.livingWorld;
+          handlers.onLivingWorld?.(livingSnapshot);
+        }
+        sendWsFrame({ type: 'living_visibility', hidden: document.hidden });
         for (const pkt of frame.latestMovements) {
           handlers.onMovement(pkt);
         }
@@ -548,6 +567,27 @@ export function createDevLanRealtimeConnection({
           isReconnect,
         });
         scheduleDiagnosticsEmit(true);
+        return;
+      }
+
+      if (frame.type === 'living_world') {
+        if (!document.hidden) {
+          livingSnapshot = frame.snapshot;
+          handlers.onLivingWorld?.(livingSnapshot);
+        }
+        return;
+      }
+
+      if (frame.type === 'living_world_delta') {
+        if (document.hidden) return;
+        const snapshot = applyLivingWorldDelta(livingSnapshot, frame.delta);
+        if (snapshot) {
+          livingSnapshot = snapshot;
+          handlers.onLivingWorld?.(snapshot);
+        } else if (livingSnapshot) {
+          livingSnapshot = null;
+          sendWsFrame({ type: 'resync_request', lastStateVersion: stateVersion });
+        }
         return;
       }
 
@@ -694,7 +734,13 @@ export function createDevLanRealtimeConnection({
 
   openWebSocket();
 
+  const onLivingVisibility = () => sendWsFrame({ type: 'living_visibility', hidden: document.hidden });
+  document.addEventListener('visibilitychange', onLivingVisibility);
+
   return {
+    publishLivingInteraction(interaction) {
+      sendWsFrame({ type: 'living_interaction', interaction });
+    },
     publishMovement(packet) {
       currentPresence = {
         ...currentPresence,
@@ -806,6 +852,7 @@ export function createDevLanRealtimeConnection({
       }
     },
     async disconnect() {
+      document.removeEventListener('visibilitychange', onLivingVisibility);
       closedManually = true;
       if (onlineDebounceTimer !== null) {
         window.clearTimeout(onlineDebounceTimer);

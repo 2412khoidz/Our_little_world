@@ -189,7 +189,7 @@ export function PetPanel({
               className="btn btn--primary"
               data-testid="pet-panel-enter-care"
               onClick={() => {
-                gameEventBus.emit('cmd:pet-care-mode', { active: true });
+                gameEventBus.emit('cmd:request-pet-care');
                 onClose();
               }}
             >

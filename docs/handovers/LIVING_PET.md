@@ -7,7 +7,7 @@ Tài liệu tham chiếu gốc: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTIC
   - `src/shared/pet/{petTypes,petNeeds}.ts`
   - `src/shared/petLiving/` (`petBrainContract04B.ts`, `petAutonomousController.ts`, `petBrainConfig.ts`, `petIntelligenceConfig.ts`, `petFoodCatalog.ts`, `petFoodIntent.ts`, `petPhysicalCare.ts`, `petPrimitivesAdapter.ts`, `petVisualTypes.ts`, `mainGame/`, `petMovement/`, `petCare/`, `donor/`)
 - **Overworld 2D Cat (`Quýt`):**
-  - `src/game/pet/{livingCatWorldSprite,PetAnimationController,PetLivingMainGameDriver,petSpriteBuilder}.ts`
+  - `src/game/pet/{livingCatWorldSprite,PetAnimationController,petSpriteBuilder}.ts` và `src/shared/petLiving/mainGame/PetLivingMainGameDriver.ts`
   - `public/assets/pets/cat-orange-32px.png` (`32×32` top-down animated sheet, scale `0.78`) + `public/assets/unified/world-props.png`
 - **3D Pet Care V2 Room (`vuena-cat.glb` từ OLW-Carbon `b162a2d` + Neon upgrades):**
   - `src/game/pet/care/` (`PetCareThreeStage.ts`, `CatGltfActor.ts`, `PetCareScene.ts`, `PetCareRuntime.ts`, `catBrain.ts`, `catPlayController.ts`, `catPawIk.ts`, `catAnatomyConstraints.ts`, `CatAnimationAdapter.ts`, `petCareAudio.ts`, `petCareBridgeState.ts`, `petCareQuality.ts`, `PetCareToyLayer.ts`, `PetCarePortraitRig*.ts`)
