@@ -1,5 +1,5 @@
 import {
-  physicalHotbarIndices, playerBackpack, readPhysicalContainer, type PhysicalInventory,
+  readPhysicalContainer, type PhysicalInventory,
 } from '../../shared/inventory/physicalInventory';
 import { BAITS, HOOKS, LINES, RODS, type FishingLoadout } from '../../shared/fishing/progression/catalog';
 import type { FishingGearSelection } from './worldFishingService';
@@ -7,8 +7,6 @@ import type { FishingGearSelection } from './worldFishingService';
 /** Resolve a proposed selection against the same locked snapshot used to stage the reservation. */
 export function resolvePhysicalFishingLoadout(state: PhysicalInventory, anglerId: string, selected: FishingGearSelection) {
   const bag = readPhysicalContainer(state, 'backpack', anglerId);
-  const active = physicalHotbarIndices(playerBackpack(state, anglerId).activeRow);
-  if (!active.includes(selected.rod.index)) throw new RangeError('Hãy cầm cần câu trên hàng nhanh đang dùng.');
 
   function resolveSku<C extends object>(slot: FishingGearSelection['rod'], catalog: C) {
     const stack = bag.slots[slot.index];

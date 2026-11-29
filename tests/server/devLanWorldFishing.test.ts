@@ -6,6 +6,8 @@ import { runDevLanWorldFishing, type FishingWorldRecord } from '../../src/server
 import type { WorldFishingSnapshot } from '../../src/server/fishing/worldFishingService';
 import { BACKPACK_TIERS, PhysicalInventoryEdit, getPhysicalCatalog, physicalSlots, readPhysicalContainer,
   type PhysicalInventory, type PhysicalStack } from '../../src/shared/inventory/physicalInventory';
+import { claimStarterTools } from '../../src/server/devLanStarterTools';
+import { editPhysicalInventory } from '../../src/shared/inventory/physicalInventoryLifecycle';
 import { WEATHER_DEFS } from '../../src/shared/donor/webfarmville-c420bc2/weatherRules';
 import { PROGRESSION_FISH } from '../../src/shared/fishing/progression/catalog';
 import { buildFishingEncounter } from '../../src/shared/fishing/progression/encounter';
@@ -50,6 +52,51 @@ function call(body: unknown, options: { userId?: string; record?: FishingWorldRe
 const snapshot = (response: { data: unknown }) => response.data as WorldFishingSnapshot;
 
 describe('M3g-C Dev LAN fishing', () => {
+  it('retrieves a stored rod into an occupied backpack without sending bound gear to shared storage', async () => {
+    const inventory = newInventory();
+    const edit = new PhysicalInventoryEdit(inventory, 'a', CATALOG, true);
+    const bag = edit.edit('backpack');
+    const starter = { ...bag.slots[0]!, metadata: { instanceId: 'a-rod', starterOwner: 'a' } };
+    const savedRod = { id: 'old-rod', itemSku: 'rod_basic', qty: 1, quality: 'silver' as const,
+      metadata: { instanceId: 'owner-owned-rod', durability: 55 } };
+    bag.slots[9] = starter;
+    delete bag.slots[0];
+    edit.edit('home').slots[0] = savedRod;
+    const before = edit.finish();
+    const command = { kind: 'move' as const, from: { container: 'home' as const, index: 0 },
+      to: { container: 'backpack' as const, index: 9 }, qty: 1, stackId: savedRod.id };
+    expect(() => editPhysicalInventory(new PhysicalInventoryEdit(before, 'a', CATALOG, false), command, null)).toThrow();
+    const transfer = new PhysicalInventoryEdit(before, 'a', CATALOG, true);
+    editPhysicalInventory(transfer, command, null);
+    const moved = transfer.finish();
+    expect(readPhysicalContainer(moved, 'home', 'a').slots[0]).toBeUndefined();
+    expect(readPhysicalContainer(moved, 'backpack', 'a').slots[0]).toEqual(starter);
+    const prepared = await call(null, { inventory: moved });
+    expect(prepared.data).toMatchObject({ equipment: expect.arrayContaining([
+      { index: 9, stackId: 'old-rod', sku: 'rod_basic', qty: 1, durability: 55, reserved: false, protected: false },
+    ]) });
+    const request = cast();
+    const started = await call({ ...request, gear: { ...request.gear, rod: { index: 9, stackId: savedRod.id } } }, { inventory: moved });
+    expect(snapshot(started).encounter.equipment).toMatchObject({ rodInstanceId: 'owner-owned-rod', durability: 54.94 });
+    expect(readPhysicalContainer(started.inventory, 'backpack', 'a').slots[9]?.metadata?.reserved).toBe(true);
+  });
+
+  it('makes the basic kit available once to an existing player who lacks the new utility slots', async () => {
+    const seed = new PhysicalInventoryEdit(newInventory(), 'a', CATALOG, true);
+    const bag = seed.edit('backpack');
+    delete bag.slots[1];
+    delete bag.slots[2];
+    const issued = claimStarterTools(seed.finish(), 'a', CATALOG);
+    expect(claimStarterTools(issued, 'a', CATALOG)).toBe(issued);
+    const gear = physicalSlots(readPhysicalContainer(issued, 'backpack', 'a'));
+    const at = (sku: string) => {
+      const found = gear.find(({ stack }) => stack.itemSku === sku)!;
+      return { index: found.index, stackId: found.stack.id };
+    };
+    const response = await call({ ...cast(), gear: { rod: at('rod_basic'), line: at('line_basic'), hook: at('hook_standard') } },
+      { inventory: issued });
+    expect(snapshot(response).encounter.equipment.bait).toBe('bait_free_worm');
+  });
   it('maps all weather and canonical light boundaries independently', () => {
     for (const weather of Object.values(WEATHER_DEFS)) {
       expect(fishingEnvironmentAt({ ...CONDITIONS, weather }).weather).toBe(['rain', 'storm'].includes(weather.id) ? 'rain' : 'clear');

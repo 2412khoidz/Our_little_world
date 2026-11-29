@@ -45,6 +45,15 @@ Dùng IPv4 Wi-Fi hiện tại nếu địa chỉ máy host thay đổi. Quy trì
 - Lease 90 giây giữ nguyên. Khi reload, dùng tick cuối máy chủ đã nhận. Khi hủy, client cố gửi checkpoint còn chờ trước khi chốt. Các tick chưa được xác nhận khi mất mạng có thể mất; hao mòn khi quăng và wear đã xác nhận được chốt. Nếu không gửi được yêu cầu hủy, có thể quay lại cùng lượt. Hết lease được quét tại yêu cầu câu/kho kế tiếp và không phát cá. Cooldown từ lúc quăng là 4 giây. Hủy một lượt vẫn có hao mòn hoặc mất mồi tiêu hao theo quy tắc authority hiện có.
 - Hiệu ứng world dùng renderer Phaser và sự kiện WS sẵn có, đồng bộ người câu, map, ô nước và pha. Năm lối chơi, replay v7, độ rộng vùng xanh v8 tăng 18% ở Ghìm dây và Bám cá, xác suất loài, nhiều pha, độ bền và art Phase B dùng lại từ trước.
 
+## C1-HF — Lấy cần và chọn bộ đồ câu
+
+- Nếu kéo cần từ Kho nhà lên ô đang có dụng cụ cơ bản gắn với Ba lô, cần vào ô đã chọn và dụng cụ cũ dời sang một ô trống trong Ba lô. Tủ vẫn yêu cầu đứng đúng tầm, các ô khóa vẫn bị chặn. Nếu hết chỗ, dọn một ô hoặc lấy cần vào một ô trống.
+- Màn chuẩn bị chọn cần, dây, lưỡi và mồi từ các chồng thật trong Ba lô. Cần đang cầm được ưu tiên. Chọn cần trong màn này cũng dùng được khi cần nằm ở hàng Ba lô khác. Mồi giun mặc định vẫn dùng được theo quy tắc C1. Độ khó, tầm quăng, hao mòn và phần thưởng dùng cùng logic C1.
+- `PixelItemSlot` dùng CSS `nuvora-sl` sẵn có, nhận SKU qua `CatalogSkuIcon` hoặc art riêng của thiết bị gọi, số lượng và trạng thái chọn/khóa. Picker và chỉ số riêng của câu cá nằm trong module fishing. Cùng hợp đồng này có thể dùng cho kho, cửa hàng và chế tạo khi các giao diện đó được duyệt.
+- Trong worktree `C:\Users\admin\Downloads\OLW-fix-m3g-c1-hf`, chạy các dòng PowerShell phía trên với tên save riêng mới dạng `.dev-lan-state-inv2-m3gc-hf-*.json`. Nếu muốn thử save cũ, sao chép file trước. Vào nhà, lấy cần từ tủ rồi nhận bộ cơ bản nếu thiếu dây/lưỡi. Ra bờ ao, mở màn chuẩn bị bằng J hoặc nút cảm ứng, chọn bốn ô và quăng thử.
+
+C1-HF qua 41 ca Vitest mục tiêu và một ca Playwright cảm ứng. Build, typecheck và production guard qua. Safari/PWA trên iPhone thật vẫn chờ chủ dự án nghiệm thu.
+
 ## Kiểm chứng
 
 - **56 test Vitest tập trung** qua, gồm authority, năm mode, replay v7/v8 và tỷ lệ 18%, UUID, giới hạn vị trí, thời tiết giữa lượt, nhận thưởng khi đầy túi, giữ slot, hai actor, hủy/hết hạn và idempotency. Test relay thật chặn ghi file tạm ngay khi chốt một catch, restart rồi gửi lại replay; cuối cùng có đúng một cá, một lần trừ độ bền và một mục nhật ký.

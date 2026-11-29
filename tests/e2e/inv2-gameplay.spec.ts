@@ -239,13 +239,15 @@ test('mobile world casts over HTTP and releases touch input on cancellation', as
   expect(claim.ok(), await claim.text()).toBe(true);
   const rod = (await bag()).backpack.find(({ stack }) => stack?.itemSku === 'rod_basic')!;
   await vqgJumpMap(page, canvas, 'farm', 51, 11);
-  const quick = page.getByTestId('physical-hotbar-' + (rod.index + 1));
-  await expect(quick).toHaveAttribute('data-qty', '1');
-  await quick.tap();
-  await expect(quick).toHaveAttribute('aria-pressed', 'true');
   const context = page.getByTestId('main-game-touch-actions').getByTestId('btn-context-primary');
   await expect(context).toContainText(/câu/i);
   await context.tap();
+  const preparation = page.getByTestId('m3g-world-fishing');
+  await expect(preparation.locator('select')).toHaveCount(0);
+  await preparation.getByRole('button', { name: /Cần câu: Cần câu gỗ/ }).tap();
+  const rodPicker = preparation.getByRole('group', { name: 'Chọn cần câu' });
+  await expect(rodPicker.getByText(/Độ bền/)).toBeVisible();
+  await rodPicker.getByRole('button', { name: 'Cần câu gỗ' }).tap();
 
   const checkpoints: Array<[number, 0 | 1, number, number]> = [];
   page.on('request', (sent) => {

@@ -1,0 +1,9 @@
+.fishing-gear { display: grid; gap: .65rem; margin-block: .65rem; }
+.fishing-gear__slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; }
+.fishing-gear__slots > div { display: grid; justify-items: center; align-content: start; text-align: center; gap: .2rem; min-width: 0; }
+.fishing-gear .nuvora-sl { inline-size: 45px; block-size: 45px; }
+.fishing-gear__icon { image-rendering: pixelated; object-fit: contain; }
+.fishing-gear small { display: block; font-size: .72rem; line-height: 1.25; }
+.fishing-gear__picker { display: grid; gap: .35rem; max-block-size: min(14rem, 36dvh); overflow: auto; overscroll-behavior: contain; padding: .45rem; background: #bd946f; border: 1px solid #865b3d; }
+.fishing-gear__choice { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.fishing-gear__choice .nuvora-sl { flex: 0 0 45px; }

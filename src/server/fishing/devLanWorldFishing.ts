@@ -96,11 +96,17 @@ export async function runDevLanWorldFishing(input: {
   if (input.body === null) {
     const angler = record[userId];
     const current = angler?.currentId && angler.sessions[angler.currentId];
-    const owned = physicalSlots(readPhysicalContainer(inventory, 'backpack', userId));
+    const bag = readPhysicalContainer(inventory, 'backpack', userId);
+    const owned = physicalSlots(bag);
     data = { session: current && !current.receipt ? snapshot(current) : null,
       journal: angler?.journal ?? {},
       equipment: owned.filter(({ stack }) => [RODS, LINES, HOOKS, BAITS].some((items) => Object.hasOwn(items, stack.itemSku)))
-        .map(({ index, stack }) => ({ index, stackId: stack.id, sku: stack.itemSku })) };
+        .map(({ index, stack }) => ({
+          index, stackId: stack.id, sku: stack.itemSku, qty: stack.qty,
+          durability: stack.metadata?.durability,
+          reserved: Boolean(stack.metadata?.reserved),
+          protected: Boolean(bag.locked[index] || stack.favorite),
+        })) };
   } else {
     data = await applyWorldFishingRequest({ async transact(_actor, run) {
       const angler = editAngler(userId, record[userId]);
