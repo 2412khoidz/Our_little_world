@@ -29,6 +29,7 @@ function toIntensity(def: WeatherDef): number {
   if (def.id === 'storm') return 0.78;
   if (def.id === 'rain') return 0.56;
   if (def.id === 'snow') return 0.45;
+  if (def.id === 'rainbow') return 0.65;
   if (def.id === 'cloudy' || def.id === 'windy') return 0.18;
   return 0;
 }
