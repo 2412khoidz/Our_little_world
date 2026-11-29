@@ -1,5 +1,7 @@
 # ENV.1b — Môi trường bốn mùa và ánh sáng
 
+**OWNER APPROVED** ngày 29/11/2026 tại `2c391ddcf480996a459300df262824ff71d4ae36`. Chủ dự án đã duyệt chất lượng mùa, thời tiết và ánh sáng. Giữ nguyên phần trình bày đã duyệt khi tích hợp.
+
 Prototype DEV có bốn mùa ở Nông trại, Làng, Rừng, Vườn và Bãi biển. Bốn mùa đổi ngay trên lớp hiển thị. Hè dùng atlas Cabacos gốc. Xuân thêm tán hoa và cánh hoa. Thu có lá vàng, cam và lá rơi. Đông dùng nền tuyết, hai mẫu cây rụng lá, cây lá kim phủ sương và tuyết vẽ khớp trên mái nhà, nhà kính và giếng. Ao giữ mặt nước để hoạt ảnh và ngữ cảnh câu cá vẫn khớp.
 
 Chi phí bổ sung 0₫. Tài nguyên lấy từ OLW và thư viện đã có trên máy.
@@ -29,6 +31,16 @@ Mở [prototype DEV](http://127.0.0.1:5178/?extended-world=1&env-preview=1). V�
 Có thể truyền trực tiếp snapshot `LivingWorldEnvironment` của NET.2 vào renderer khi tích hợp. Render có nội suy ánh sáng và thời tiết giữa các snapshot. Đồng hồ trong vòng lặp Phaser chỉ phục vụ chuyển động hạt, ánh đèn và nhịp chớp cục bộ. Bảng DEV dùng snapshot mock cố định có thể chỉnh bằng tay. Chất lượng, hạt, âm nền, vũng nước và tuyết tích là trình bày cục bộ.
 
 Lớp Cabacos hiện có đổi texture bằng `Tileset.setImage`. Tile ID, chiều atlas và thứ tự lớp giữ nguyên. Cửa ra vào, va chạm, cao độ, cây trồng, nội thất và vị trí không lấy dữ liệu từ renderer. Bản mùa được tải theo yêu cầu và ghép đúng ô từ PNG nhỏ. Chuyển mùa hoặc rời Nông trại giải phóng texture cũ. Lượt tải chậm bị vô hiệu hóa khi người chơi đã chọn mùa khác hay rời bản đồ. Tài nguyên mùa không thuộc danh sách PWA precache.
+
+### Thứ tự tích hợp đề xuất cho Project Coordinator
+
+1. Dùng NET.2 `4ce68f2` và NET.2.1 `422e455` làm phía nguồn trên worktree tích hợp riêng. Sau đó áp dụng ENV đã duyệt tại `2c391dd` và xử lý các điểm giao trong `App.tsx`, `worldClock.ts`, `WorldScene.ts` và `eventBus.ts`.
+2. Trong chế độ shared, chuyển snapshot `LivingWorldEnvironment` đã được NET.2 kiểm tra world/epoch/sequence vào Phaser. Dùng trực tiếp `hour`, `lightMode`, `season`, `weatherId` và `weatherIntensity` từ cùng một snapshot cho cả HUD và renderer. Giữ snapshot hợp lệ gần nhất khi reconnect trong cùng world. Khi đổi world, đợi snapshot của world mới và bỏ trạng thái cũ. Không suy giá trị từ đồng hồ máy hoặc tính lại luật thời tiết trong chế độ shared.
+3. Trong bản chơi shared, dùng `WorldEnvironmentRenderer` đã duyệt với snapshot đó. Một scene chỉ chạy một luồng chiếu sáng và thời tiết. Giữ luồng fallback hiện hành cho backend chưa có snapshot shared. Giữ lựa chọn chất lượng và hạt hiệu ứng ở từng thiết bị.
+4. Giữ bảng và override sau `import.meta.env.DEV` cùng `?env-preview=1`. Thanh giờ, mùa và thời tiết DEV chỉ thay đổi cách vẽ của tab đó. Trong chế độ shared, menu Ánh sáng gửi `world_light` qua NET.2 và chờ snapshot xác nhận. Giữ sự kiện local của ENV cho luồng hiện hành ở backend chưa có authority và cho override DEV cục bộ, không phát preview lên mạng.
+5. Chạy kiểm thử tập trung trên hai client với đồng hồ hoặc múi giờ hệ điều hành khác nhau. So sánh năm trường trên khi đổi ngày hoặc mùa, đổi ánh sáng từ một client, đi qua các map khác nhau và reconnect. Kiểm tra một tab DEV và một tab thường để xác nhận override chỉ có tác dụng cục bộ. Chạy lại các ca ENV đã có trên bản tích hợp và kiểm tra production loại bảng DEV.
+
+Ở nhánh ENV hiện tại, mùa và thời tiết đã duyệt vẫn được mở trong preview DEV. Các bước trên là phần việc của bản tích hợp. Chưa có kết quả kiểm thử authority hai client cho ENV + NET.2.1.
 
 ### Nguồn triển khai
 
