@@ -26,12 +26,17 @@ describe('M3g production presentation', () => {
     const atlas = JSON.parse(readFileSync('public/assets/farming/m3g-fishing.json', 'utf8'));
     expect(atlas.meta.size).toEqual({ w: png.width, h: png.height });
     const positions = new Set<string>();
-    for (const { sku } of PROGRESSION_FISH) {
-      const entry = atlas.frames[sku];
-      expect(entry?.source).toBeTruthy();
+    for (const entry of Object.values(atlas.frames) as { frame: { x: number; y: number; w: number; h: number }; source: string }[]) {
       const { x, y, w, h } = entry.frame;
+      expect(entry.source).toBeTruthy();
+      expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
+      expect(Math.min(w, h)).toBeGreaterThan(0);
       expect(x + w).toBeLessThanOrEqual(png.width);
       expect(y + h).toBeLessThanOrEqual(png.height);
+    }
+    for (const { sku } of PROGRESSION_FISH) {
+      const entry = atlas.frames[sku];
+      const { x, y, w, h } = entry.frame;
       expect(entry.pivot).toEqual([8, 8]);
       const alpha = Array.from({ length: h }, (_, row) => Array.from({ length: w }, (_, col) =>
         png.data[((y + row) * png.width + x + col) * 4 + 3]));

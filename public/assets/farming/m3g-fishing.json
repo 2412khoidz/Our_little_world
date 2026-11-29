@@ -1925,10 +1925,723 @@
         15
       ]
     },
-    "jump_0": {
+    "deck": {
       "frame": {
         "x": 147,
         "y": 191,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/03_Docks_Harbour/Pier/wood_deck_set_16x16.png",
+      "sourceFrame": 1,
+      "pivot": [
+        8,
+        16
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "pier_post": {
+      "frame": {
+        "x": 164,
+        "y": 191,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/03_Docks_Harbour/Pier/pier_front_posts_in_water_16x16_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        16
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "dock_lamp": {
+      "frame": {
+        "x": 181,
+        "y": 191,
+        "w": 12,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 12,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/03_Docks_Harbour/Props/dock_lamp_on_12x32.png",
+      "sourceFrame": 0,
+      "pivot": [
+        6,
+        32
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seaweed_rock": {
+      "frame": {
+        "x": 194,
+        "y": 191,
+        "w": 22,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 22,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 22,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/02_Water_Shore_Animated/Sea_Rocks/seaweed_rock_22x18.png",
+      "sourceFrame": 0,
+      "pivot": [
+        11,
+        18
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "pebble": {
+      "frame": {
+        "x": 217,
+        "y": 191,
+        "w": 14,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 14,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 14,
+        "h": 10
+      },
+      "source": "CoastBeachFishing/02_Water_Shore_Animated/Sea_Rocks/wet_pebble_14x10.png",
+      "sourceFrame": 0,
+      "pivot": [
+        7,
+        10
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "driftwood": {
+      "frame": {
+        "x": 0,
+        "y": 224,
+        "w": 32,
+        "h": 12
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 12
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 12
+      },
+      "source": "CoastBeachFishing/10_Beach_Life_Props/Driftwood/driftwood_1_32x12.png",
+      "sourceFrame": 0,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "coral": {
+      "frame": {
+        "x": 33,
+        "y": 224,
+        "w": 26,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 26,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 26,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Coral/coral_staghorn_26x26.png",
+      "sourceFrame": 0,
+      "pivot": [
+        13,
+        26
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_0": {
+      "frame": {
+        "x": 60,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_1": {
+      "frame": {
+        "x": 77,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_2": {
+      "frame": {
+        "x": 94,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_3": {
+      "frame": {
+        "x": 111,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_0": {
+      "frame": {
+        "x": 128,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_1": {
+      "frame": {
+        "x": 147,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_2": {
+      "frame": {
+        "x": 166,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_3": {
+      "frame": {
+        "x": 185,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_0": {
+      "frame": {
+        "x": 204,
+        "y": 224,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_1": {
+      "frame": {
+        "x": 0,
+        "y": 291,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_2": {
+      "frame": {
+        "x": 51,
+        "y": 291,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_3": {
+      "frame": {
+        "x": 102,
+        "y": 291,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_0": {
+      "frame": {
+        "x": 153,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_1": {
+      "frame": {
+        "x": 164,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_2": {
+      "frame": {
+        "x": 175,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_3": {
+      "frame": {
+        "x": 186,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "jump_0": {
+      "frame": {
+        "x": 197,
+        "y": 291,
         "w": 32,
         "h": 16
       },
@@ -1958,8 +2671,8 @@
     },
     "jump_1": {
       "frame": {
-        "x": 180,
-        "y": 191,
+        "x": 0,
+        "y": 358,
         "w": 32,
         "h": 16
       },
@@ -1989,8 +2702,8 @@
     },
     "jump_2": {
       "frame": {
-        "x": 213,
-        "y": 191,
+        "x": 33,
+        "y": 358,
         "w": 32,
         "h": 16
       },
@@ -2020,8 +2733,8 @@
     },
     "jump_3": {
       "frame": {
-        "x": 0,
-        "y": 224,
+        "x": 66,
+        "y": 358,
         "w": 32,
         "h": 16
       },
@@ -2057,7 +2770,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 255,
-      "h": 240
+      "h": 374
     },
     "scale": "1",
     "sources": [

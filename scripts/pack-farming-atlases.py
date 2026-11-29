@@ -684,6 +684,40 @@ def pack_m3g_fishing(pool: ZipPool, coast_archive: Path) -> None:
                 add(f"{sku}_swim_{index}", frame, swim_path, index, "swim", 105,
                     [w // 2, h // 2], [edge, rows[len(rows) // 2]])
 
+        props = {
+            "deck": ("03_Docks_Harbour/Pier/wood_deck_set_16x16.png", (16, 0, 32, 16)),
+            "pier_post": ("03_Docks_Harbour/Pier/pier_front_posts_in_water_16x16_4f.png", (0, 0, 16, 16)),
+            "dock_lamp": ("03_Docks_Harbour/Props/dock_lamp_on_12x32.png", None),
+            "seaweed_rock": ("02_Water_Shore_Animated/Sea_Rocks/seaweed_rock_22x18.png", None),
+            "pebble": ("02_Water_Shore_Animated/Sea_Rocks/wet_pebble_14x10.png", None),
+            "driftwood": ("10_Beach_Life_Props/Driftwood/driftwood_1_32x12.png", None),
+            "coral": ("11_Underwater/Coral/coral_staghorn_26x26.png", None),
+        }
+        for asset_id, (path, crop) in props.items():
+            source = "CoastBeachFishing/" + path
+            with archive.open(source) as data:
+                image = Image.open(BytesIO(data.read())).convert("RGBA")
+            if crop:
+                image = image.crop(crop)
+            add(asset_id, image, source, 1 if asset_id == "deck" else 0, "scenery", 0,
+                [image.width // 2, image.height])
+
+        strips = {
+            "kelp": ("11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png", 16, 48, 165),
+            "seagrass": ("11_Underwater/Kelp_Plants/seagrass_18x18_4f.png", 18, 18, 170),
+            "light": ("11_Underwater/Light_Bubbles/light_rays_50x66_4f.png", 50, 66, 180),
+            "bubbles": ("11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png", 10, 26, 135),
+        }
+        for asset_id, (path, w, h, duration) in strips.items():
+            source = "CoastBeachFishing/" + path
+            with archive.open(source) as data:
+                image = Image.open(BytesIO(data.read())).convert("RGBA")
+            if image.size != (w * 4, h):
+                raise ValueError(f"Unexpected fishing scenery dimensions: {path}")
+            for index in range(4):
+                add(f"{asset_id}_{index}", image.crop((w * index, 0, w * (index + 1), h)),
+                    source, index, "scenery", duration, [w // 2, h])
+
     splash_path = "FarmRanchLife/10_Effects/fish_jump_32x16_4f.png"
     splash = pool.load_image(farm, splash_path)
     if splash.size != (128, 16):
@@ -1662,7 +1696,7 @@ Original zip archives stay outside the repository and are not redistributed stan
 | **LPC Crops v2.1** — bluecarrot16, Daniel Eddeland, Joshua Taylor, Jetrel (`crops-v2.1.zip`) | Multi-stage growth frames (`crops-stages.png`) for field crops | CC-BY-SA 3.0 / GPL 3.0 |
 | **LPC Fruit Trees** (`lpc-fruit-trees.zip`) | Multi-stage perennial orchard tree frames (`trees-orchard.png`) | CC-BY-SA 3.0 / GPL 3.0 |
 | **Farm & Ranch Life v1.0** (`FarmRanchLife_v1.0.zip`) | Seeds, saplings, fertilizers, sprinklers, tools, livestock products, crops, machine icons, animated livestock, machines, farm FX and fishing FX | Perpetual commercial/personal game license (no standalone resale) |
-| **Coast, Beach & Fishing v1.0** (Michel Clauwaert) | 11 fish icons and 44 swim frames in the integrated M3g fishing atlas | Personal/commercial game use only. No standalone redistribution. |
+| **Coast, Beach & Fishing v1.0** (Michel Clauwaert) | Fish icons, swim frames, pier and underwater scenery in the integrated M3g fishing atlas | Personal/commercial game use only. No standalone redistribution. |
 | **Cabacos + Tidefall Phaser** (OLW vendored assets) | Cabacos pond tile repeat, Tidefall water ripples and small-fish shadow loop in `ranch-fishing.png` | See the Cabacos vendor credits and Tidefall Phaser MIT license |
 | **Shikashi's Fantasy Icons Pack v2** (`Shikashi's Fantasy Icons Pack v2.zip`) | Powders, spices, candles, yarn, wool knitwear, basket, scrolls | Personal & commercial project license |
 | **16x16 Food / OpenGameArt (`food.zip`, `food-ocal.zip`, `food-glitch.zip`, `food-bluecarrot16_20201221.zip`)** | Vegetables, cheese, zucchini, cabbage, broccoli, soups, yogurt, olive oil, vinegar, walnuts, cocoa beans, bait | CC0 / Public Domain (FGA/OCAL/Glitch/Bluecarrot16) |

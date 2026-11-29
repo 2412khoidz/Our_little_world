@@ -18,6 +18,11 @@ const BANKS: Record<FishingLocation, readonly [string, string, string, string]> 
   east_stream: ['#ceded0', '#738e62', '#498e91', '#254c63'],
   gull_bay: ['#e3e5cc', '#d6bb85', '#478a9d', '#194862'],
 };
+const BANK_PROPS: Record<FishingLocation, readonly (readonly [string, number, number])[]> = {
+  meadow_pond: [['pebble', 11, 66], ['driftwood', 116, 65], ['pebble', 239, 65], ['seaweed_rock', 291, 79]],
+  east_stream: [['seaweed_rock', 8, 77], ['pebble', 128, 62], ['seaweed_rock', 182, 75], ['pebble', 244, 65]],
+  gull_bay: [['driftwood', 110, 64], ['seaweed_rock', 158, 74], ['pebble', 244, 66]],
+};
 
 // Length, shaft tint and handle tint for each equipment SKU.
 export const fishingRods: Record<FishingLoadout['rod'], readonly [number, string, string]> = {
@@ -72,10 +77,20 @@ export function createFishingScene(
   const ripples = Array.from({ length: 6 }, (_, index) => ranchFishingFrame('water_ripple', index));
   const reed = { x: encounter.location === 'east_stream' ? 90 : 72, y: 50, w: 16, h: 16 };
   const lily = { x: 54, y: 50, w: 16, h: 16 };
+  const horizon = ctx.createLinearGradient(0, 0, 0, SURFACE);
+  horizon.addColorStop(0, encounter.environment.light === 'dusk' ? '#b4bf9c' : '#b2d3bd');
+  horizon.addColorStop(1, sky);
   const backdrop = ctx.createLinearGradient(0, SURFACE, 0, SCENE_HEIGHT);
   backdrop.addColorStop(0, water);
   backdrop.addColorStop(1, deep);
   const artFrame = (art: FishingSceneArt | null, sku: string) => art?.fish?.manifest.frames[sku];
+  const sceneryStamp = (art: FishingSceneArt | null, id: string, x: number, y: number, time = 0, scale = 1) => {
+    if (!art?.fish) return;
+    const first = artFrame(art, id);
+    const strip = first ? undefined : artFrame(art, id + '_0');
+    const sprite = first ?? (strip && artFrame(art, id + '_' + Math.floor(time / strip.durationMs) % 4));
+    if (sprite) blit(ctx, art.fish.image, sprite.frame, x - sprite.pivot[0] * scale, y - sprite.pivot[1] * scale, scale);
+  };
   let lastFightX: number | undefined;
   let lastFightY: number | undefined;
 
@@ -89,12 +104,18 @@ export function createFishingScene(
     const underwater = Boolean(dive && state.phase === 'fight' && !cancelled);
     const reel = fishingReelMotion(tension?.progress ?? tracking?.progress ?? 0, time, state.controls.action);
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = sky;
+    ctx.fillStyle = horizon;
     ctx.fillRect(0, 0, SCENE_WIDTH, SURFACE);
     ctx.fillStyle = bank;
     ctx.fillRect(0, SURFACE - 16, SCENE_WIDTH, 16);
-    ctx.fillStyle = '#82664e';
-    ctx.fillRect(origin - 22, SURFACE - 3, 44, 5);
+    ctx.fillStyle = '#f2e5b65e';
+    ctx.fillRect(0, SURFACE - 8, SCENE_WIDTH, 2);
+    ctx.fillStyle = '#435b4b29';
+    for (let index = 0; index < 7; index++) {
+      const x = (index * 53 + 14) % SCENE_WIDTH;
+      const y = SURFACE - (index % 3) * 4;
+      ctx.fillRect(x, y - 14, 16 + (index % 3) * 7, 2);
+    }
     ctx.fillStyle = backdrop;
     ctx.fillRect(0, underwater ? 0 : SURFACE, SCENE_WIDTH, SCENE_HEIGHT);
     if (art?.ranch) {
@@ -117,6 +138,39 @@ export function createFishingScene(
         blit(ctx, art.props, lily, 124, 78);
         blit(ctx, art.props, lily, 259, 94);
       }
+    }
+    if (!underwater) {
+      ctx.globalAlpha = .84;
+      for (const [id, x, y] of BANK_PROPS[encounter.location]) {
+        if (Math.abs(x - origin) > 30) sceneryStamp(art, id, x, y);
+      }
+      ctx.globalAlpha = .40;
+      sceneryStamp(art, 'seagrass', 38, 173, time);
+      sceneryStamp(art, 'seagrass', 274, 178, time + 190, 1.25);
+      sceneryStamp(art, 'seagrass', 302, 156, time + 70);
+      ctx.globalAlpha = 1;
+      if (artFrame(art, 'deck')) {
+        for (let index = -1; index <= 1; index++) {
+          const x = origin + 16 * index;
+          sceneryStamp(art, 'pier_post', x, SURFACE + 18);
+          sceneryStamp(art, 'deck', x, SURFACE + 5);
+        }
+        if (encounter.location === 'gull_bay') sceneryStamp(art, 'dock_lamp', origin - side * 19, SURFACE + 1);
+      } else {
+        ctx.fillStyle = '#82664e';
+        ctx.fillRect(origin - 22, SURFACE - 3, 44, 5);
+      }
+    } else {
+      ctx.globalAlpha = .24;
+      sceneryStamp(art, 'light', 74, 120, time, 1.75);
+      sceneryStamp(art, 'light', 243, 114, time + 350, 1.5);
+      ctx.globalAlpha = .45;
+      sceneryStamp(art, 'kelp', 12, 182, time);
+      sceneryStamp(art, 'kelp', 303, 179, time + 320);
+      sceneryStamp(art, 'coral', 288, 188);
+      sceneryStamp(art, 'bubbles', 24, 132, time);
+      sceneryStamp(art, 'bubbles', 305, 104, time + 200);
+      ctx.globalAlpha = 1;
     }
     if (dive && underwater) {
       for (const obstacle of dive.obstacles) {

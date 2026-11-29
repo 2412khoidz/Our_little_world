@@ -93,12 +93,14 @@ export function Acceptance() {
   }, [active, partner]);
   return (
     <div style={{ padding: 20 }}>
-      <h1>Nghiệm thu câu cá</h1>
-      <label><input type="checkbox" checked={partner} onChange={(event) => setPartner(event.target.checked)} /> Dùng ngoại hình Nắng</label>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-        {Object.entries(recipes).map(([id, data]) => <button key={id} type="button" onClick={() => setActive(id as FishingMode)}>{data[2]}</button>)}
-        <button type="button" onClick={() => setActive('two-stage')}>Hai chặng</button>
-      </div>
+      {!encounter && <>
+        <h1>Nghiệm thu câu cá</h1>
+        <label><input type="checkbox" checked={partner} onChange={(event) => setPartner(event.target.checked)} /> Dùng ngoại hình Nắng</label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          {Object.entries(recipes).map(([id, data]) => <button key={id} type="button" onClick={() => setActive(id as FishingMode)}>{data[2]}</button>)}
+          <button type="button" onClick={() => setActive('two-stage')}>Hai chặng</button>
+        </div>
+      </>}
       <Suspense fallback={<p>Đang tải khung câu cá…</p>}>
         {encounter && <Session encounter={encounter} partner={partner} leave={() => setActive(null)} />}
       </Suspense>
