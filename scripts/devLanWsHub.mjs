@@ -313,8 +313,8 @@ export function createDevLanWsHub({
 
   function applySlotPresence(slot, next) {
     const previous = slot.presence;
-    if (previous && next.mapId !== previous.mapId && isPositionWithinMapBounds(previous.mapId, previous.x, previous.y)) {
-      slot.livingTransition = { from: previous.mapId, to: next.mapId, x: previous.x, y: previous.y, atMs: Date.now() };
+    if (previous && next.mapId !== previous.mapId) {
+      slot.livingTransition = { to: next.mapId, sequence: next.presenceSeq };
     }
     slot.presence = next;
   }
@@ -334,7 +334,8 @@ export function createDevLanWsHub({
     if (input.kind === 'pet_care' && typeof input.active !== 'boolean') return false;
     if (input.kind === 'dialogue' && input.entityId !== null && typeof input.entityId !== 'string') return false;
     if (input.kind === 'wildlife_pet' && typeof input.entityId !== 'string') return false;
-    if (!['pet_care', 'dialogue', 'wildlife_pet', 'tool_swing', 'dev_food_preview'].includes(input.kind)) return false;
+    if (input.kind === 'world_light' && !['auto', 'day', 'night'].includes(input.mode)) return false;
+    if (!['pet_care', 'dialogue', 'wildlife_pet', 'tool_swing', 'dev_food_preview', 'call_pet', 'world_light'].includes(input.kind)) return false;
     return room.living.interact(player, input, Date.now());
   }
 

@@ -361,6 +361,25 @@
   cursor: pointer;
 }
 
+.couple-recall {
+  display: grid;
+  place-items: center;
+}
+
+.couple-recall img,
+[data-preview-control='recall'] img {
+  display: block;
+  image-rendering: pixelated;
+}
+
+[data-preview-control='recall'] img {
+  width: min(70%, 22px);
+}
+
+.couple-recall[aria-disabled='true'] img {
+  opacity: 0.45;
+}
+
 .couple-emote-dock__fab--pulse {
   animation: coupleFabPulse 1.4s ease-in-out infinite;
 }

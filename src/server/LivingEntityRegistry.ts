@@ -27,9 +27,15 @@ export class LivingEntityRegistry<Context> {
     return mapId + '/' + id;
   }
 
-  savedEntity(id: string, kind: string): LivingEntity | undefined {
-    for (const entity of this.saved.values()) if (entity.id === id && entity.kind === kind) return entity;
-    return undefined;
+  takeSavedEntity(id: string, kind: string): LivingEntity | undefined {
+    let saved: LivingEntity | undefined;
+    for (const [key, entity] of this.saved) {
+      if (entity.id === id && entity.kind === kind) {
+        saved ??= entity;
+        this.saved.delete(key);
+      }
+    }
+    return saved;
   }
 
   register(controller: LivingEntityController<Context>, key = this.key(controller.entity.mapId, controller.entity.id)): void {

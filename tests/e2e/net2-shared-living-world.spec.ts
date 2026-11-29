@@ -5,6 +5,11 @@ import { applyLivingWorldDelta } from '../../src/shared/world/livingWorldDelta';
 import type { LivingWorldFrame } from '../../src/shared/world/livingWorldState';
 import type { MapId } from '../../src/shared/types';
 import { readFileSync } from 'node:fs';
+import { mkdtemp, rm, rmdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'vite';
+import { devLanServerPlugin } from '../../scripts/devLanServerPlugin.mjs';
 import type { AvatarConfig } from '../../src/shared/types';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
@@ -64,12 +69,13 @@ class Client {
     this.ws?.send(JSON.stringify(frame));
   }
 
-  move(mapId: MapId, x: number, y: number, running = false, heldItemSku?: string) {
+  move(mapId: MapId, x: number, y: number, running = false, heldItemSku?: string, duplicate = false) {
     const { worldId, userId, sessionId } = this;
-    this.send({ type: 'movement', packet: {
-      worldId, userId, sessionId, mapId, x, y, seq: ++this.sequence, timestampMs: Date.now(),
+    const movement: ClientWsFrame = { type: 'movement', packet: {
+      worldId, userId, sessionId, mapId, x, y, seq: duplicate ? this.sequence : ++this.sequence, timestampMs: Date.now(),
       facing: 'right', anim: 'walk', running, ...(heldItemSku ? { heldItemSku } : {}),
-    } });
+    } };
+    this.send(movement);
   }
 
   async wait(predicate: (frame: LivingWorldFrame) => boolean): Promise<LivingWorldFrame> {
@@ -221,5 +227,148 @@ test('one authority across late join, movement, both players reacting, split map
     expect(b.deltas).toBeGreaterThan(5);
   } finally {
     await Promise.all([a.close(), b.close()]);
+  }
+});
+
+
+test('companion travel keeps its target through simultaneous moves, duplicate packets, care and reconnect', async ({ request, baseURL }) => {
+  await post(request, '/reset', {});
+  const { world } = await post(request, '/seed-couple', {});
+  const pet = await post(request, '/pet/adopt-or-rename', { worldId: world.id, name: 'Quýt', idempotencyKey: 'net21-travel' });
+  const a = new Client(baseURL!, world.id, MAY, 'net21-travel-may');
+  const b = new Client(baseURL!, world.id, NANG, 'net21-travel-nang');
+
+  try {
+    b.connect('farm', 155, 226);
+    await b.wait(f => f.catMapId === 'home' && f.followTargetPlayerId === null);
+    b.move('garden', 186, 140);
+    const resting = await b.wait(f => f.mapId === 'garden');
+    expect(resting.catMapId).toBe('home');
+    expect(resting.followTargetPlayerId).toBeNull();
+    a.connect('home', 218, 168);
+    await a.wait(f => cat(f)?.id === pet.id);
+    a.send({ type: 'living_interaction', interaction: { kind: 'call_pet' } });
+    await a.wait(f => f.followTargetPlayerId === MAY);
+    b.send({ type: 'living_interaction', interaction: { kind: 'call_pet' } });
+    a.move('village', 320, 380);
+    b.move('farm', 155, 226);
+    a.move('home', 218, 168, false, undefined, true);
+    const arrived = await a.wait(f => f.mapId === 'village' && cat(f)?.id === pet.id);
+    expect(arrived.followTargetPlayerId).toBe(MAY);
+    expect(Math.hypot(cat(arrived)!.x - 320, cat(arrived)!.y - 380)).toBeLessThan(64);
+    const remote = await b.wait(f => f.sequence >= arrived.sequence && f.mapId === 'farm');
+    expect(remote.catMapId).toBe('village');
+    expect(cat(remote)).toBeUndefined();
+
+    a.move('shop_seed', 140, 170);
+    a.move('village', 320, 380);
+    a.move('shop_seed', 140, 170);
+    const shop = await a.wait(f => f.mapId === 'shop_seed' && cat(f)?.id === pet.id);
+    expect(shop.followTargetPlayerId).toBe(MAY);
+
+    await a.close();
+    await b.wait(f => f.sequence > shop.sequence + 2);
+    expect((await b.wait(f => f.catMapId === 'shop_seed')).followTargetPlayerId).toBe(MAY);
+    a.connect('home', 218, 168);
+    const rejoined = await a.wait(f => f.mapId === 'home' && f.sequence > remote.sequence);
+    expect(rejoined.catMapId).toBe('shop_seed');
+    expect(cat(rejoined)).toBeUndefined();
+
+    await b.wait(f => f.environment.serverNowMs >= (f.recallReadyAtMs ?? 0));
+    b.send({ type: 'living_interaction', interaction: { kind: 'call_pet' } });
+    const recalled = await b.wait(f => cat(f)?.id === pet.id && f.followTargetPlayerId === NANG);
+    expect(recalled.catMapId).toBe('farm');
+    b.send({ type: 'living_interaction', interaction: { kind: 'pet_care', active: true } });
+    await b.wait(f => f.careReady && f.caregiverId === NANG);
+    a.send({ type: 'living_interaction', interaction: { kind: 'call_pet' } });
+    b.move('village', 320, 380);
+    const duringCareTravel = await b.wait(f => f.mapId === 'village');
+    expect(duringCareTravel.catMapId).toBe('farm');
+    expect(duringCareTravel.followTargetPlayerId).toBe(NANG);
+
+    a.send({ type: 'living_interaction', interaction: { kind: 'world_light', mode: 'night' } });
+    const night = await a.wait(f => f.environment.lightMode === 'night' && f.environment.night);
+    const peerNight = await b.wait(f => f.environment.lightMode === 'night' && f.sequence >= night.sequence);
+    expect(peerNight.environment.night).toBe(true);
+    expect(peerNight.environment.weatherId).toBe(night.environment.weatherId);
+    b.send({ type: 'living_interaction', interaction: { kind: 'world_light', mode: 'day' } });
+    await Promise.all([a.wait(f => f.environment.lightMode === 'day' && !f.environment.night),
+      b.wait(f => f.environment.lightMode === 'day' && !f.environment.night)]);
+  } finally {
+    await Promise.all([a.close(), b.close()]);
+  }
+});
+
+test('both players see owned livestock after farm re-entry and restarting the LAN server', async ({ playwright }) => {
+  const dir = await mkdtemp(join(tmpdir(), 'olw-net21-'));
+  const stateFilePath = join(dir, '.dev-lan-state-inv2-net21-persistence.json');
+  let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  let a: Client | undefined;
+  let b: Client | undefined;
+  let request: APIRequestContext | undefined;
+  const start = async () => {
+    server = await createServer({
+      configFile: false, appType: 'custom', plugins: [devLanServerPlugin({ stateFilePath })],
+      server: { host: '127.0.0.1', port: 0, ws: false }, optimizeDeps: { noDiscovery: true },
+    });
+    await server.listen();
+    const address = server.httpServer!.address() as { port: number };
+    return 'http://127.0.0.1:' + address.port;
+  };
+
+  try {
+    let baseURL = await start();
+    request = await playwright.request.newContext({ baseURL });
+    const { world } = await post(request, '/seed-couple', {});
+    const worldId = world.id;
+    await post(request, '/dev-console/spawn-item', { worldId, itemSku: 'strawberry', qty: 25, scope: 'shared' });
+    await post(request, '/farm/sell', { worldId, sku: 'strawberry', qty: 25, idempotencyKey: 'net21-persistence-funds' });
+    const ranch = await post(request, '/farm/deep/apply', {
+      kind: 'adopt_livestock', worldId, speciesId: 'chicken', nickname: 'Lúa', idempotencyKey: 'net21-persistence-adopt',
+    });
+    const id = ranch.snapshot.livestock.animals[0].animalId as string;
+    const findAnimal = (frame: LivingWorldFrame) => frame.entities.find(entity => entity.id === id);
+    const connect = () => {
+      a = new Client(baseURL, worldId, MAY, 'net21-ranch-may');
+      b = new Client(baseURL, worldId, NANG, 'net21-ranch-nang');
+      a.connect('farm', 710, 258);
+      b.connect('farm', 739, 262);
+      return [a, b] as const;
+    };
+    const [first, other] = connect();
+    const original = await first.wait(f => Boolean(findAnimal(f)));
+    first.move('garden', 186, 140);
+    await first.wait(f => f.mapId === 'garden');
+    first.move('farm', 710, 258);
+    const reentered = await first.wait(f => Boolean(findAnimal(f)) && f.sequence > original.sequence);
+    await compare(first, other, reentered);
+    await Promise.all([first.close(), other.close()]);
+    const readCheckpointAnimal = () => findAnimal(JSON.parse(readFileSync(stateFilePath, 'utf8')).livingWorldCheckpoints?.[worldId]
+      ?? { entities: [] });
+    await expect.poll(readCheckpointAnimal).toBeTruthy();
+    const saved = readCheckpointAnimal()!;
+
+    await request.dispose();
+    await server!.close();
+    baseURL = await start();
+    request = await playwright.request.newContext({ baseURL });
+    const [restoredA, restoredB] = connect();
+    const restored = await restoredA.wait(f => Boolean(findAnimal(f)));
+    await compare(restoredA, restoredB, restored);
+    expect(restored.epoch).not.toBe(original.epoch);
+    const restoredAnimal = findAnimal(restored)!;
+    expect(restoredAnimal.status).toBe(findAnimal(reentered)?.status);
+    expect(Math.hypot(restoredAnimal.x - saved.x, restoredAnimal.y - saved.y)).toBeLessThanOrEqual(3);
+    const snapshot = await request.get(api + '/farm/deep', { params: { worldId }, headers: { 'x-dev-user-id': MAY } });
+    expect((await snapshot.json()).data.livestock.animals).toEqual([
+      expect.objectContaining({ animalId: id, nickname: 'Lúa' }),
+    ]);
+  } finally {
+    await Promise.all([a?.close(), b?.close()]);
+    await request?.dispose();
+    await server?.close();
+    await rm(stateFilePath, { force: true });
+    await rm(stateFilePath + '.tmp', { force: true });
+    await rmdir(dir);
   }
 });

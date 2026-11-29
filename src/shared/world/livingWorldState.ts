@@ -35,7 +35,10 @@ export type LivingWorldEvent =
   | { type: 'entity_reaction'; entityId: string; reaction: LivingReaction }
   | { type: 'environment_changed'; id: string; atMs: number; calendarDay: number; weatherId: WeatherId; night: boolean };
 
+export type LivingWorldLightMode = 'auto' | 'day' | 'night';
+
 export interface LivingWorldEnvironment {
+  lightMode?: LivingWorldLightMode;
   serverNowMs: number;
   worldEpochMs: number;
   hour: number;
@@ -57,6 +60,8 @@ interface LivingWorldRevision {
   mapId: MapId;
   environment: LivingWorldEnvironment;
   catMapId: MapId | null;
+  followTargetPlayerId?: string | null;
+  recallReadyAtMs?: number;
   caregiverId: string | null;
   caregiverSessionId: string | null;
   careReady: boolean;
@@ -76,11 +81,15 @@ export interface LivingWorldDelta extends LivingWorldRevision {
 export interface LivingWorldCheckpoint {
   version: 1;
   entities: LivingEntity[];
+  companion?: { petId: string; followTargetPlayerId: string | null; recallReadyAtMs: number };
+  lightMode?: LivingWorldLightMode;
 }
 
 export type LivingInteraction =
   | { kind: 'wildlife_pet'; entityId: string }
   | { kind: 'dialogue'; entityId: string | null }
   | { kind: 'pet_care'; active: boolean }
+  | { kind: 'call_pet' }
+  | { kind: 'world_light'; mode: LivingWorldLightMode }
   | { kind: 'tool_swing' }
   | { kind: 'dev_food_preview' };

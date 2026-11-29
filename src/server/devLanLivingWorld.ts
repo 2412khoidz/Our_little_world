@@ -4,9 +4,9 @@ import { buildLivingWorldDelta } from '../shared/world/livingWorldDelta';
 import { farmPlotIndexForTile } from '../shared/farming/farmPlotIndex';
 import { DEFAULT_LIVESTOCK_TILES } from '../shared/farming/farmEntityTiles';
 import { projectLivestock, type LivestockCycleStatus, type LivestockState } from '../shared/farming/livestock';
-import { getMapDefinition, getMapTilePixelSize, TILE_SIZE } from '../shared/maps';
+import { getMapDefinition, getMapTilePixelSize, MAP_IDS, TILE_SIZE } from '../shared/maps';
 import { PLAYER_ACTOR_RADIUS_PX } from '../shared/movement/actorCollision';
-import { FOLLOW_CAT_MAPS, PetLivingMainGameDriver } from '../shared/petLiving/mainGame/PetLivingMainGameDriver';
+import { PetLivingMainGameDriver, pickWalkableFollowTarget } from '../shared/petLiving/mainGame/PetLivingMainGameDriver';
 import { buildMainGameBlockedGrid } from '../shared/petLiving/mainGame/petMainGameAffordances';
 import { resolveWorldCalendar } from '../shared/world/worldCalendar';
 import { getParsedTiledWorld } from '../shared/world/tiledMapRegistry';
@@ -20,7 +20,7 @@ import {
 } from '../shared/world/livingWorldSpawns';
 import { resolveWorldClockPresentation } from '../shared/world/worldClock';
 import type {
-  LivingEntity, LivingInteraction, LivingPoint, LivingWorldCheckpoint, LivingWorldEvent, LivingWorldFrame,
+  LivingEntity, LivingInteraction, LivingPoint, LivingWorldCheckpoint, LivingWorldEvent, LivingWorldFrame, LivingWorldLightMode,
 } from '../shared/world/livingWorldState';
 import type { SharedPetCareSession } from '../shared/petLiving/petCare/sharedPetCareSession';
 import type { PetCareBowlSnapshot, PetSnapshot } from '../shared/pet/petTypes';
@@ -30,7 +30,7 @@ export { buildLivingWorldDelta };
 
 type Player = PresencePayload & LivingPoint & {
   running?: boolean;
-  transition?: LivingPoint & { from: MapId; to: MapId; atMs: number };
+  transition?: { to: MapId; sequence: number };
 };
 type ActorContext = EmergentChickenContext & { players: Player[]; cat: LivingEntity | null };
 type Actor = LivingEntityController<ActorContext>;
@@ -46,6 +46,7 @@ interface WorldInput {
 
 const STEP_MS = 50;
 const CARE_READY_RANGE = 29;
+const RECALL_COOLDOWN_MS = 8_000;
 const CARE_APPROACH_TIMEOUT_MS = 9_000;
 const CARDINAL = { north: 'up', south: 'down', east: 'right', west: 'left' } as const;
 
@@ -251,22 +252,35 @@ export class DevLanLivingWorld {
   private readonly blocked = new Map<MapId, Set<string>>();
   private placements: FurniturePlacement[] | null = null;
   private care: { userId: string; sessionId: string; requestedAtMs: number; ready: boolean } | null = null;
-  private followerId: string | null = null;
+  private followTargetPlayerId: string | null = null;
+  private handledTravelSequence = 0;
+  private recallReadyAtMs = 0;
+  private recalledPlayerId: string | null = null;
+  private lightMode: LivingWorldLightMode;
+  private clockLightMode: LivingWorldLightMode | null = null;
   private cat: SimulatedEntity | null = null;
   private catDriver: PetLivingMainGameDriver | null = null;
   private petVersion: number | null = null;
   private petReactionAtMs = 0;
   private clock: ReturnType<typeof resolveWorldClockPresentation> | null = null;
   private calendarEpochMs = 0;
-  private catGoalMap: MapId | null = null;
   private environmentEvent: LivingWorldEvent | null = null;
 
-  constructor(readonly worldId: string, checkpoint?: LivingWorldCheckpoint) {
-    this.registry = new LivingEntityRegistry(checkpoint);
+  constructor(readonly worldId: string, private readonly savedCheckpoint?: LivingWorldCheckpoint) {
+    this.lightMode = savedCheckpoint?.lightMode ?? 'auto';
+    this.registry = new LivingEntityRegistry(savedCheckpoint);
   }
 
   checkpoint(): LivingWorldCheckpoint {
-    return this.registry.checkpoint();
+    return {
+      ...this.registry.checkpoint(),
+      lightMode: this.lightMode,
+      companion: this.catDriver && this.cat ? {
+        petId: this.cat.id,
+        followTargetPlayerId: this.followTargetPlayerId,
+        recallReadyAtMs: this.recallReadyAtMs,
+      } : undefined,
+    };
   }
 
   private navigation(mapId: MapId, placements: readonly FurniturePlacement[]) {
@@ -336,14 +350,16 @@ export class DevLanLivingWorld {
       }
       this.catDriver = null;
       this.petVersion = null;
-      this.followerId = null;
+      this.followTargetPlayerId = null;
+      this.handledTravelSequence = 0;
+      this.recallReadyAtMs = 0;
+      this.recalledPlayerId = null;
       this.care = null;
-      this.catGoalMap = null;
       return;
     }
     if (!this.catDriver || !this.cat || this.cat.id !== pet.id) {
-      const saved = this.registry.savedEntity(pet.id, 'pet');
-      const savedMap = saved && FOLLOW_CAT_MAPS.has(saved.mapId) ? saved.mapId : undefined;
+      const saved = this.registry.takeSavedEntity(pet.id, 'pet');
+      const savedMap = saved && MAP_IDS.includes(saved.mapId) ? saved.mapId : undefined;
       const nav = savedMap && this.navigation(savedMap, input.placements);
       const canRestore = saved && nav && !nav.isTileBlocked(Math.floor(saved.x / TILE_SIZE), Math.floor(saved.y / TILE_SIZE));
       const mapId = canRestore && savedMap ? savedMap : pet.mapId;
@@ -353,18 +369,27 @@ export class DevLanLivingWorld {
       this.registry.register({ entity: this.cat, step() {} }, 'world-pet');
       this.catDriver = new PetLivingMainGameDriver(x, y);
       this.catDriver.resetMapPosition(mapId, x, y);
-      this.catGoalMap = null;
       this.petVersion = null;
       this.petReactionAtMs = 0;
+      const savedCompanion = this.savedCheckpoint?.companion;
+      if (savedCompanion?.petId === pet.id) {
+        this.followTargetPlayerId = savedCompanion.followTargetPlayerId;
+        this.recallReadyAtMs = savedCompanion.recallReadyAtMs;
+        this.handledTravelSequence = 0;
+      } else {
+        // New adoptions still greet and follow the nearest player in the same area.
+        this.followTargetPlayerId = saved ? null : nearest(players.filter(p => p.mapId === mapId), this.cat)?.userId ?? null;
+        this.recallReadyAtMs = 0;
+        this.handledTravelSequence = players.find(p => p.userId === this.followTargetPlayerId)?.transition?.sequence ?? 0;
+      }
+      this.recalledPlayerId = null;
     }
     const cat = this.cat;
     const driver = this.catDriver;
     const care = this.care;
     const caregiver = care && (care.ready || nowMs - care.requestedAtMs < CARE_APPROACH_TIMEOUT_MS) && players.find(p => p.userId === care.userId && p.sessionId === care.sessionId && p.mapId === cat.mapId);
     if (!caregiver) this.care = null;
-    const follower = caregiver || players.find(p => p.userId === this.followerId && FOLLOW_CAT_MAPS.has(p.mapId))
-      || nearest(players.filter(p => p.mapId === cat.mapId), cat);
-    this.followerId = follower?.userId ?? null;
+    const follower = players.find(p => p.userId === this.followTargetPlayerId);
     if (this.petVersion !== pet.version) {
       this.petVersion = pet.version;
       driver.seedFromSnapshot(pet);
@@ -384,36 +409,15 @@ export class DevLanLivingWorld {
     const clock = this.clock!;
     const nav = this.navigation(cat.mapId, input.placements);
     const target = follower?.mapId === cat.mapId ? follower : undefined;
-    let portalGoal: LivingPoint | undefined;
-    // Follow through a real portal. A reconnect into a different area does not move Quýt there.
-    if (!caregiver && follower && follower.mapId !== cat.mapId) {
-      const transition = follower.transition;
-      const portal = nav.def.portals.find(p => {
-        if (p.targetMapId !== follower.mapId) return false;
-        if (this.catGoalMap === p.targetMapId) return true;
-        return transition?.from === cat.mapId && transition.to === p.targetMapId && nowMs - transition.atMs < 15_000 &&
-          Math.hypot(transition.x / TILE_SIZE - p.tileX - 0.5, transition.y / TILE_SIZE - p.tileY - 0.85) <= p.radiusTiles + 2;
-      });
-      if (portal) {
-        const door = { x: (portal.tileX + 0.5) * TILE_SIZE, y: (portal.tileY + 0.85) * TILE_SIZE };
-        if (distance(cat, door) <= Math.max(24, portal.radiusTiles * TILE_SIZE)) {
-          cat.mapId = portal.targetMapId;
-          const nextNav = this.navigation(cat.mapId, input.placements);
-          const spawn = this.safePortalArrival(portal.targetSpawnX, portal.targetSpawnY, nextNav.isTileBlocked);
-          driver.resetMapPosition(cat.mapId, spawn.x, spawn.y);
-          Object.assign(cat, spawn);
-          this.catGoalMap = null;
-          return;
-        }
-        // Stand inside the doorway; the actual portal tile may border an exterior wall.
-        portalGoal = this.safePortalArrival(portal.tileX, portal.tileY - 1, nav.isTileBlocked);
-      }
+    const transition = follower?.transition;
+    if (follower && transition && transition.sequence > this.handledTravelSequence) {
+      this.handledTravelSequence = transition.sequence;
+      if (!care && transition.to === follower.mapId && cat.mapId !== follower.mapId &&
+          this.moveCatTo(follower, input.placements, true)) return;
     }
-    if (target) this.catGoalMap = nav.def.portals.find(p =>
-      FOLLOW_CAT_MAPS.has(p.targetMapId) &&
-      Math.hypot(target!.x / TILE_SIZE - p.tileX - 0.5, target!.y / TILE_SIZE - p.tileY - 0.85) <= p.radiusTiles + 2,
-    )?.targetMapId ?? null;
-    const anchor = caregiver || portalGoal || target;
+    const anchor = caregiver || target;
+    const recalled = this.recalledPlayerId === target?.userId && target && nowMs < this.recallReadyAtMs;
+    if (recalled && distance(target, cat) <= CARE_READY_RANGE) this.recalledPlayerId = null;
     const output = driver.update({
       mapId: cat.mapId, placements: input.placements, nowMs, dtMs: STEP_MS,
       tilePx: getMapTilePixelSize(cat.mapId), isTileBlocked: nav.isTileBlocked, canStepTile: nav.def.canStepElevation,
@@ -427,8 +431,9 @@ export class DevLanLivingWorld {
         Boolean(target && (target.heldItemSku === 'tool_hoe' || isSeed(target) || (this.toolSwings.get(target.sessionId) ?? 0) > nowMs)),
       nearestChickenDistPx: this.getActors(cat.mapId).reduce((min, a) =>
         a.entity.kind === 'chicken' ? Math.min(min, distance(cat, a.entity)) : min, Infinity),
-      approachPoint: portalGoal,
       careActive: Boolean(caregiver),
+      sharedTravel: true,
+      approachPoint: recalled && this.recalledPlayerId ? this.catArrival(target, input.placements) : undefined,
       reaction: cat.reaction?.kind === 'pet' ? 'pet_purr' : cat.reaction?.kind === 'feed' ? 'eat'
         : cat.reaction?.kind === 'water' ? 'drink' : undefined,
     });
@@ -439,25 +444,42 @@ export class DevLanLivingWorld {
     cat.phase = driver.getBrainPhase();
     cat.activity = care?.ready && caregiver ? 'care' : output.loco.committedIntent;
     cat.destination = output.destination ? point(output.destination.x, output.destination.y) : undefined;
-    cat.targetId = follower && (caregiver || portalGoal || target) ? follower.userId : output.targetId;
+    cat.targetId = anchor?.userId ?? output.targetId;
     if (output.ambientBubble && !cat.reaction) {
       cat.reaction = { id: String(nowMs), kind: 'ambient', untilMs: nowMs + 1800, text: output.ambientBubble };
     }
   }
 
-  private safePortalArrival(x: number, y: number, blocked: (x: number, y: number) => boolean) {
-    for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-      if (!blocked(x + dx, y + dy)) return point((x + dx + 0.5) * TILE_SIZE, (y + dy + 0.65) * TILE_SIZE);
+  private catArrival(player: Player, placements: readonly FurniturePlacement[]) {
+    const { def, isTileBlocked } = this.navigation(player.mapId, placements);
+    const tile = getMapTilePixelSize(player.mapId);
+    return pickWalkableFollowTarget(player.x, player.y, def.widthTiles * tile, def.heightTiles * tile, tile, isTileBlocked) ?? undefined;
+  }
+
+  private moveCatTo(player: Player, placements: readonly FurniturePlacement[], allowMapSpawn = false): boolean {
+    if (!this.cat || !this.catDriver) return false;
+    let spawn = this.catArrival(player, placements);
+    if (!spawn && allowMapSpawn) {
+      const { defaultSpawn } = getMapDefinition(player.mapId);
+      const tile = getMapTilePixelSize(player.mapId);
+      spawn = this.catArrival({
+        ...player, x: (defaultSpawn.tileX + 0.5) * tile, y: (defaultSpawn.tileY + 0.65) * tile,
+      }, placements);
     }
-    return point((x + 0.5) * TILE_SIZE, (y + 0.65) * TILE_SIZE);
+    if (!spawn) return false;
+    this.catDriver.resetMapPosition(player.mapId, spawn.x, spawn.y);
+    Object.assign(this.cat, point(spawn.x, spawn.y), {
+      mapId: player.mapId, activity: 'idle', animation: 'idle_south',
+      targetId: player.userId, destination: undefined, reaction: undefined,
+    });
+    return true;
   }
 
   tick(presences: Player[], input: WorldInput, nowMs: number) {
     if (presences.length === 0) {
       this.lastTickMs = 0;
       this.care = null;
-      this.followerId = null;
-      this.catGoalMap = null;
+      this.recalledPlayerId = null;
       this.dialogue.clear();
       this.toolSwings.clear();
       return;
@@ -473,12 +495,13 @@ export class DevLanLivingWorld {
       this.blocked.clear();
       this.placements = input.placements;
     }
-    if (!this.clock || this.calendarEpochMs !== input.calendarEpochMs || nowMs - this.clock.nowMs >= 1000 ||
+    if (!this.clock || this.clockLightMode !== this.lightMode || this.calendarEpochMs !== input.calendarEpochMs || nowMs - this.clock.nowMs >= 1000 ||
         this.clock.calendarDay !== resolveWorldCalendar(nowMs, input.calendarEpochMs).totalDay) {
       this.calendarEpochMs = input.calendarEpochMs;
       const previous = this.clock;
+      this.clockLightMode = this.lightMode;
       this.clock = resolveWorldClockPresentation({
-        nowMs, worldId: this.worldId, worldCreatedAtMs: this.calendarEpochMs, mode: 'auto', sharedTime: true,
+        nowMs, worldId: this.worldId, worldCreatedAtMs: this.calendarEpochMs, mode: this.lightMode, sharedTime: true,
       });
       const night = this.clock.lighting.night >= 0.45;
       if (previous && (previous.calendarDay !== this.clock.calendarDay || previous.weather.weatherId !== this.clock.weather.weatherId ||
@@ -559,6 +582,19 @@ export class DevLanLivingWorld {
   }
 
   interact(player: Player, input: LivingInteraction, nowMs: number): boolean {
+    if (input.kind === 'world_light') {
+      this.lightMode = input.mode;
+      return true;
+    }
+    if (input.kind === 'call_pet') {
+      if (!this.catDriver || !this.cat || this.care || nowMs < this.recallReadyAtMs) return false;
+      if (this.cat.mapId !== player.mapId && !this.moveCatTo(player, this.placements ?? [])) return false;
+      this.followTargetPlayerId = player.userId;
+      this.handledTravelSequence = player.transition?.sequence ?? 0;
+      this.recallReadyAtMs = nowMs + RECALL_COOLDOWN_MS;
+      this.recalledPlayerId = player.userId;
+      return true;
+    }
     if (input.kind === 'dev_food_preview') {
       if (!this.catDriver || !this.cat || this.cat.mapId !== player.mapId ||
           (this.care && this.care.userId !== player.userId) || distance(this.cat, player) > 120) return false;
@@ -613,12 +649,13 @@ export class DevLanLivingWorld {
     return {
       worldId: this.worldId, epoch: this.epoch, sequence: this.sequence, mapId,
       environment: {
-        serverNowMs: this.nowMs, worldEpochMs: this.calendarEpochMs, hour: clock.hour,
+        lightMode: this.clockLightMode ?? 'auto', serverNowMs: this.nowMs, worldEpochMs: this.calendarEpochMs, hour: clock.hour,
         night: clock.lighting.night >= 0.45, calendarDay: clock.calendarDay, dayOfSeason: clock.calendar.dayOfSeason,
         year: clock.calendar.year, season: clock.calendar.season, weatherId: clock.weather.weatherId ?? 'sunny',
         weatherKind: clock.weather.kind, weatherIntensity: clock.weather.intensity, wet: clock.weather.wet ?? false,
       },
-      catMapId: this.cat?.mapId ?? null, caregiverId: this.care?.userId ?? null,
+      catMapId: this.cat?.mapId ?? null, followTargetPlayerId: this.followTargetPlayerId,
+      recallReadyAtMs: this.recallReadyAtMs, caregiverId: this.care?.userId ?? null,
       caregiverSessionId: this.care?.sessionId ?? null, careReady: this.care?.ready ?? false, entities, events,
     };
   }

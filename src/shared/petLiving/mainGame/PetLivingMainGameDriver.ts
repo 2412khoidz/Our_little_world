@@ -76,6 +76,7 @@ export interface PetLivingWorldFrame {
   nearestChickenDistPx?: number;
   approachPoint?: { x: number; y: number };
   careActive?: boolean;
+  sharedTravel?: boolean;
   reaction?: PetBehaviorIntent;
   bowlFoodPortions?: number;
   waterBowlVolume?: number;
@@ -211,7 +212,7 @@ function validateCandidateMovement(
   return { kind: 'blocked', x: px, y: py };
 }
 
-function pickWalkableFollowTarget(
+export function pickWalkableFollowTarget(
   ownerX: number,
   ownerY: number,
   worldW: number,
@@ -613,7 +614,7 @@ export class PetLivingMainGameDriver {
   }
 
   update(frame: PetLivingWorldFrame): PetLivingDriverOutput {
-    if (!FOLLOW_CAT_MAPS.has(frame.mapId)) {
+    if (!frame.sharedTravel && !FOLLOW_CAT_MAPS.has(frame.mapId)) {
       this.lastMapId = frame.mapId;
       this.cachedPath = [];
       return { loco: this.movement.loco, ambientBubble: null, authority: this.authority };

@@ -9,6 +9,7 @@ export const MOBILE_HUD_CONTROLS = {
   trade: 'Trao đổi',
   hotbar: 'Thanh vật phẩm',
   backpack: 'Ba lô',
+  recall: 'Gọi Quýt',
 } as const;
 
 export type MobileHudControlId = keyof typeof MOBILE_HUD_CONTROLS;
@@ -36,6 +37,7 @@ export function defaultMobileHud(orientation: HudOrientation, leftHanded = false
     trade: [0.98, portrait ? 0.15 : 0.26],
     hotbar: [0.50, 0.99],
     backpack: [0.98, portrait ? 0.70 : 0.66],
+    recall: [0.81, portrait ? 0.15 : 0.25],
   };
   return {
     mode: 'fixed',

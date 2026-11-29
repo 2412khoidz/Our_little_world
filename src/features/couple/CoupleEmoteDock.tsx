@@ -15,6 +15,7 @@ const DOCK_OPEN_KEY = 'olw-couple-emote-dock-open';
 
 interface CoupleEmoteDockProps {
   tradeAction?: ReactNode;
+  recall?: { unavailable?: string; onCall: () => void };
   partnerOnlineSameRoom: boolean;
   localPosture: CouplePostureKind;
   incomingInvite: CoupleInvitePayload | null;
@@ -76,6 +77,23 @@ export function CoupleEmoteDock(props: CoupleEmoteDockProps) {
             >
               {quickExitLabel}
             </button></MobileHudControl>
+          )}
+          {props.recall && (
+            <MobileHudControl id="recall">
+              <button
+                type="button"
+                className={isMobileHud ? 'olw-m-couple-fab couple-recall' : 'couple-emote-dock__fab couple-recall'}
+                data-testid="call-quyt"
+                aria-label={props.recall.unavailable ? 'Gọi Quýt. ' + props.recall.unavailable : 'Gọi Quýt'}
+                aria-disabled={Boolean(props.recall.unavailable)}
+                title={!isMobileHud ? props.recall.unavailable ?? 'Gọi Quýt' : undefined}
+                onClick={() => {
+                  if (!props.recall?.unavailable) props.recall?.onCall();
+                }}
+              >
+                <img src="/assets/ui/hybrid/emotes/cat_happy.png" alt="" width={22} height={22} draggable={false} />
+              </button>
+            </MobileHudControl>
           )}
           <MobileHudControl id="social"><button
             type="button"

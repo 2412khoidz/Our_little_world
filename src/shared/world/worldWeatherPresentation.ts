@@ -1,4 +1,4 @@
-import { weatherForWorldDay, type WeatherDef, type WeatherId } from '../donor/webfarmville-c420bc2/weatherRules.ts';
+import { WEATHER_DEFS, weatherForWorldDay, type WeatherDef, type WeatherId } from '../donor/webfarmville-c420bc2/weatherRules.ts';
 import { resolveWorldCalendar } from './worldCalendar.ts';
 
 /** Presentation-only weather bucket preserved alongside exact deep weather metadata. */
@@ -44,7 +44,11 @@ export function weatherPresentationForDay(
 ): WorldWeatherPresentation {
   const cal = resolveWorldCalendar(nowMs, worldEpochMs);
   const effectiveDay = dayIndex > 0 ? dayIndex : cal.totalDay;
-  const def = weatherForWorldDay(worldId, effectiveDay, cal.season);
+  return weatherPresentationForId(weatherForWorldDay(worldId, effectiveDay, cal.season).id);
+}
+
+export function weatherPresentationForId(id: WeatherId): WorldWeatherPresentation {
+  const def = WEATHER_DEFS[id];
   return {
     kind: toPresentationKind(def.id),
     labelVi: def.nameVi,

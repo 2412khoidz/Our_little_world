@@ -6,7 +6,8 @@ import {
   type TimeOfDayMode,
 } from '../donor/ai-farm-xay-nha/dayCyclePresentation';
 import { resolveWorldCalendar, type WorldCalendarState } from './worldCalendar';
-import { weatherPresentationForDay, type WorldWeatherPresentation } from './worldWeatherPresentation';
+import type { LivingWorldEnvironment } from './livingWorldState';
+import { weatherPresentationForId, weatherPresentationForDay, type WorldWeatherPresentation } from './worldWeatherPresentation';
 
 export type { TimeOfDayMode };
 export { loadTimeOfDayMode, saveTimeOfDayMode } from '../donor/ai-farm-xay-nha/dayCyclePresentation';
@@ -35,7 +36,26 @@ export function resolveWorldClockPresentation(input: {
   worldCreatedAtMs: number;
   mode: TimeOfDayMode;
   sharedTime?: boolean;
+  environment?: LivingWorldEnvironment;
 }): WorldClockPresentation {
+  const shared = input.environment;
+  if (shared) {
+    const { serverNowMs, worldEpochMs, hour, calendarDay, season, dayOfSeason, year } = shared;
+    const lightingState = lighting(hour, shared.lightMode ?? 'auto');
+    return {
+      nowMs: serverNowMs,
+      hour,
+      timeLabelVi: formatTimeVi(serverNowMs, true),
+      calendarDay,
+      calendar: { ...resolveWorldCalendar(serverNowMs, worldEpochMs), totalDay: calendarDay, season, dayOfSeason, year },
+      lighting: lightingState,
+      weather: {
+        ...weatherPresentationForId(shared.weatherId),
+        kind: shared.weatherKind, intensity: shared.weatherIntensity, wet: shared.wet,
+      },
+      clockIcon: shared.night ? 'moon' : 'sun',
+    };
+  }
   const vietnamDayMs = (input.nowMs + 7 * 3_600_000) % 86_400_000;
   const hour = input.sharedTime ? vietnamDayMs / 3_600_000 : hourFromTimestamp(input.nowMs);
   const lightingState = lighting(hour, input.mode);
