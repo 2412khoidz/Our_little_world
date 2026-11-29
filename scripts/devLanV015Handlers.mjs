@@ -374,6 +374,7 @@ export async function handleV015Route({
   getCalendarCutover,
   tryHandleDonorDevLan = null,
   physicalGameplay = null,
+  fishingGearShop = false,
 }) {
   const v015 = ensureV015Db(db);
 
@@ -414,6 +415,7 @@ export async function handleV015Route({
   }
   if (tryHandleFarmDevLan && (route.startsWith('/farm') || route === '/farm')) {
     const handled = await tryHandleFarmDevLan({
+      fishingGearShop,
       getFarmPlayerPosition,
       getFarmNowMs,
       getWorldConditions,

@@ -5,7 +5,7 @@ import lineArt from './line-slot.png';
 import './fishingEquipmentPicker.css';
 
 function gearArt(kind: GearKind, item?: EquipmentItem) {
-  return item && (kind === 'line' || kind === 'hook')
+  return item && (item.sku === 'line_basic' || item.sku === 'hook_standard')
     ? <img className="fishing-gear__icon" src={kind === 'hook' ? hookArt : lineArt} width={28} height={28} alt="" />
     : undefined;
 }

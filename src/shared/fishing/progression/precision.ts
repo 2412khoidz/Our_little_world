@@ -8,6 +8,7 @@ import { clamp, FISHING_DT, type FishingEncounter } from './encounter';
 export interface PrecisionState {
   readonly bar: TidefallFishingState;
   readonly cooldown: number;
+  readonly misses?: number;
   readonly result: 'hit' | 'miss' | 'perfect' | null;
 }
 
@@ -46,17 +47,22 @@ export function createPrecision(encounter: FishingEncounter, accuracy: number): 
   return { bar: tidefallHookStrike({ ...bar, phase: 'bite' }), cooldown: 0, result: null };
 }
 
-export function stepPrecision(old: PrecisionState, pressed: boolean): PrecisionState {
+export function stepPrecision(old: PrecisionState, pressed: boolean, forgiving = false): PrecisionState {
+  let misses = old.misses ?? 0;
   let { bar, cooldown, result } = old;
   if (pressed && cooldown <= 0) {
     const aligned = isPointerInTidefallZone(bar);
     const perfect = aligned && Math.abs(bar.pointerNorm - bar.targetCenter) <= bar.targetWidth * .15;
     if (perfect) bar = { ...bar, hitGain: bar.hitGain + .075 };
+    const firstSlip = forgiving && !aligned && misses === 0;
+    if (firstSlip) bar = { ...bar, missPenalty: Math.min(bar.missPenalty * .45, bar.progress * .50) };
     bar = tidefallMinigameTap(bar);
+    if (!aligned) misses += 1;
     if (perfect) bar = { ...bar, hitGain: old.bar.hitGain };
+    if (firstSlip) bar = { ...bar, missPenalty: old.bar.missPenalty };
     result = perfect ? 'perfect' : aligned ? 'hit' : 'miss';
     cooldown = 25;
   }
   if (cooldown <= 0) result = null;
-  return { bar: tickTidefallFishing(bar, FISHING_DT), cooldown: Math.max(0, cooldown - 1), result };
+  return { bar: tickTidefallFishing(bar, FISHING_DT), cooldown: Math.max(0, cooldown - 1), result, ...(forgiving ? { misses } : {}) };
 }

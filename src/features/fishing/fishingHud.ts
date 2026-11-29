@@ -2,6 +2,7 @@ import { RODS, type FishingMode } from '../../shared/fishing/progression/catalog
 import { clamp, type FishingEncounter } from '../../shared/fishing/progression/encounter';
 import type { FishingState } from '../../shared/fishing/progression/engine';
 import { castMeter } from '../../shared/fishing/progression/precision';
+import { FISHING_V9 } from '../../shared/fishing/progression/balanceV9';
 import type { GameSfxName } from '../../game/audio/gameAudioManager';
 
 export const modeName: Record<FishingMode, string> = {
@@ -14,7 +15,7 @@ const fightLabels = {
 const failures = {
   slack: 'Dây chùng, cá đã tuột.', line_snap: 'Dây câu đã đứt.', hook_failure: 'Lưỡi câu bị hỏng.',
   rod_break: 'Cần câu đã gãy.', early_hook: 'Cá mới rỉa mồi.', missed_bite: 'Bạn lỡ nhịp cá cắn.',
-  lost_tracking: 'Cá thoát khỏi vùng bắt.', missed_timing: 'Bạn lỡ nhịp kéo.', timeout: 'Lượt câu đã hết giờ.',
+  spooked: 'Cá hoảng và bơi đi.', lost_tracking: 'Cá giũ được lưỡi câu.', missed_timing: 'Bạn lỡ nhịp kéo.', timeout: 'Lượt câu đã hết giờ.',
 };
 
 export interface FishingHud {
@@ -25,6 +26,7 @@ export interface FishingHud {
   progress?: number;
   stamina?: number;
   overload?: number;
+  overloadLabel?: string;
 }
 
 export function fishingHud(encounter: FishingEncounter, state: FishingState): FishingHud {
@@ -36,9 +38,11 @@ export function fishingHud(encounter: FishingEncounter, state: FishingState): Fi
       return { cue: 'Canh tầm ném', action: 'Chốt tầm ném', disabled: false,
         meter: { label: 'Tầm ném', value: castMeter(state.phaseTicks), low: clamp(target - .09), high: clamp(target + .09) } };
     }
-    case 'waiting': return { cue: 'Chờ cá cắn', action: 'Giật cần', disabled: false, meter: null };
+    case 'waiting': return { cue: state.missedBites ? 'Cá vẫn quanh mồi · Chờ thêm một nhịp' : 'Chờ cá cắn', action: 'Giật cần', disabled: false, meter: null };
     case 'nibble': return { cue: 'Cá rỉa mồi', action: 'Giật cần', disabled: false, meter: null };
-    case 'bite': return { cue: 'Cá cắn câu!', action: 'Giật cần', disabled: false,
+    case 'bite': return {
+      cue: (state.relaxedReadyAt ?? 0) > state.tick ? 'Cá cắn · Thả tay một nhịp' : 'Cá cắn câu!',
+      action: 'Giật cần', disabled: false,
       meter: { label: 'Thời gian giật cần', value: clamp(1 - state.phaseTicks / encounter.biteTicks) } };
     case 'hook': return { cue: state.stageIndex ? 'Đổi nhịp kéo' : 'Cá mắc câu', action: 'Kéo cá', disabled: false, meter: null };
     case 'landed': return { cue: 'Đã đưa cá lên bờ', action: 'Xong', disabled: false, meter: null };
@@ -57,17 +61,21 @@ export function fishingHud(encounter: FishingEncounter, state: FishingState): Fi
             progress: bar.progress };
         }
         case 'tracking': {
-          const { fish, center, width, fight, progress } = activity.state;
-          return { cue: fightLabels[fight.phase], action: 'Giữ để dịch vùng bắt', disabled: false,
-            meter: { label: 'Vị trí cá', value: fish, low: center - width / 2, high: center + width / 2 }, progress };
+          const { fish, center, width, fight, progress, escapeRisk } = activity.state;
+          const warning = escapeRisk !== undefined && escapeRisk >= FISHING_V9.warningRisk;
+          return { cue: warning ? 'Cá sắp tuột · Bám sát cá' : fightLabels[fight.phase], action: 'Giữ để dịch vùng bắt', disabled: false,
+            meter: { label: 'Vị trí cá', value: fish, low: center - width / 2, high: center + width / 2 }, progress,
+            ...(warning ? { overload: escapeRisk, overloadLabel: 'Nguy cơ tuột cá' } : {}) };
         }
         case 'tension': {
-          const { tension, low, high, fight, zone, progress, stamina, lineLoad } = activity.state;
-          return { cue: zone === 'overload' ? 'Quá căng · Thả dây' : zone === 'slack' ? 'Dây chùng · Cuốn dây' : fightLabels[fight.phase],
+          const { tension, low, high, fight, zone, progress, stamina, lineLoad, slackRisk } = activity.state;
+          const hookWarning = encounter.version >= 9 && slackRisk >= FISHING_V9.warningRisk && zone === 'slack';
+          return { cue: zone === 'overload' ? 'Quá căng · Thả dây' : zone === 'slack' ? (hookWarning ? 'Cá sắp tuột · Cuốn dây' : 'Dây chùng · Cuốn dây') : fightLabels[fight.phase],
             action: 'Giữ để cuốn dây', disabled: false, meter: { label: 'Độ căng dây', value: tension, low, high },
-            progress, stamina, overload: lineLoad };
+            progress, stamina, overload: hookWarning ? slackRisk : lineLoad, ...(hookWarning ? { overloadLabel: 'Nguy cơ tuột cá' } : {}) };
         }
-        case 'underwater': return { cue: activity.state.latched ? 'Đưa cá lên mặt nước' : 'Dẫn lưỡi đến cá',
+        case 'underwater': return { cue: activity.state.latched ? 'Đưa cá lên mặt nước'
+          : (activity.state.wariness ?? 0) >= FISHING_V9.warningRisk ? 'Cá cảnh giác · Lia lưỡi chậm lại' : 'Dẫn lưỡi đến cá',
           action: 'Kéo trên mặt nước hoặc dùng phím mũi tên', disabled: true, meter: null, progress: activity.state.capture };
       }
     }

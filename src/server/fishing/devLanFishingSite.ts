@@ -24,7 +24,7 @@ const DEPTH_IN_TILES = 8;
 
 export function resolveFishingSite(
   position: FishingPosition | null, nowMs: number, location: FishingLocation, range: number,
-  placements: readonly FurniturePlacement[], intended?: CastTile,
+  placements: readonly FurniturePlacement[], intended?: CastTile, preferredDepth = 0,
 ) {
   if (!position || position.atMs === undefined || nowMs - position.atMs > MAX_POSITION_AGE_MS ||
       position.x === undefined || position.y === undefined || !Number.isFinite(position.x) || !Number.isFinite(position.y)) {
@@ -82,11 +82,12 @@ export function resolveFishingSite(
     if (result) return result;
   } else {
     let nearest: ReturnType<typeof candidate> = null;
+    const requestedDepth = Math.min(range, preferredDepth);
     const radius = Math.ceil(rangePx / size);
     for (let ty = originY - radius; ty <= originY + radius; ty++) {
       for (let tx = originX - radius; tx <= originX + radius; tx++) {
         const result = candidate({ x: tx, y: ty });
-        if (result && (!nearest || result.depth < nearest.depth)) nearest = result;
+        if (result && (!nearest || Math.abs(result.depth - requestedDepth) < Math.abs(nearest.depth - requestedDepth))) nearest = result;
       }
     }
     if (nearest) return nearest;

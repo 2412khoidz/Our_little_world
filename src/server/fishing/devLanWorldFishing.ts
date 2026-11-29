@@ -118,7 +118,7 @@ export async function runDevLanWorldFishing(input: {
         findSession: (id) => angler.sessions[id] ?? null,
         reserveCast(cast) {
           const { loadout, reservation } = resolvePhysicalFishingLoadout(inventory, userId, cast.gear);
-          const site = resolveFishingSite(input.position, nowMs, cast.location, RODS[loadout.rod].range, input.placements, cast.target);
+          const site = resolveFishingSite(input.position, nowMs, cast.location, RODS[loadout.rod].range, input.placements, cast.target, cast.depth);
           staged = { gear: reservation, mapId: site.mapId, point: site.point };
           return { location: cast.location, depth: site.depth, environment: fishingEnvironmentAt(input.conditions()), equipment: loadout };
         },

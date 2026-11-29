@@ -4,6 +4,7 @@ import { castMeter, createPrecision, stepPrecision, type PrecisionState } from '
 import { createTension, stepTension, type TensionFailure, type TensionState } from './tension';
 import { createTracking, stepTracking, type TrackingState } from './tracking';
 import { createUnderwater, stepUnderwater, type UnderwaterState } from './underwater';
+import { FISHING_V9 } from './balanceV9';
 
 export const STEER_SCALE = 255;
 export interface FishingControls {
@@ -14,7 +15,7 @@ export interface FishingControls {
 
 export const NEUTRAL_CONTROLS: FishingControls = { action: false, x: 128, y: 23 };
 export type FishingPhase = 'prepare' | 'cast' | 'waiting' | 'nibble' | 'bite' | 'hook' | 'fight' | 'landed' | 'escaped' | 'equipment_failure';
-type FishingFailure = TensionFailure | 'early_hook' | 'missed_bite' | 'lost_tracking' | 'missed_timing' | 'timeout';
+type FishingFailure = TensionFailure | 'early_hook' | 'missed_bite' | 'lost_tracking' | 'missed_timing' | 'spooked' | 'timeout';
 
 export type FishingActivity =
   | { readonly mode: 'relaxed'; readonly progress: number }
@@ -31,6 +32,8 @@ export interface FishingState {
   readonly castAccuracy: number;
   readonly castDistance: number;
   readonly waitElapsed: number;
+  readonly missedBites?: number;
+  readonly relaxedReadyAt?: number;
   readonly stageIndex: number;
   readonly activity: FishingActivity | null;
   readonly wear: number;
@@ -78,6 +81,10 @@ function tickActivity(
 ): FishingState {
   const activity = state.activity;
   if (!activity) throw new Error('Fishing fight has no activity');
+  const v9 = encounter.version >= 9;
+  if (v9 && state.phaseTicks > FISHING_V9.stageSeconds[activity.mode] * FISHING_HZ) {
+    return transition(state, 'escaped', 'timeout');
+  }
   const normalWear = Math.min(encounter.equipment.durability, state.wear + (.028 + .050 * encounter.strength) / FISHING_HZ);
   switch (activity.mode) {
     case 'relaxed': {
@@ -87,7 +94,7 @@ function tickActivity(
       return progress >= 1 ? advanceFishingStage(next, encounter) : next;
     }
     case 'precision': {
-      const timed = stepPrecision(activity.state, pressed);
+      const timed = stepPrecision(activity.state, pressed, v9);
       const next = { ...state, activity: { ...activity, state: timed }, wear: normalWear };
       if (normalWear >= encounter.equipment.durability) return transition(next, 'equipment_failure', 'rod_break');
       if (timed.bar.phase === 'landed') return advanceFishingStage(next, encounter);
@@ -98,7 +105,7 @@ function tickActivity(
       const next = { ...state, activity: { ...activity, state: tracked }, wear: normalWear };
       if (normalWear >= encounter.equipment.durability) return transition(next, 'equipment_failure', 'rod_break');
       if (tracked.progress >= 1) return advanceFishingStage(next, encounter);
-      return tracked.zeroTicks >= 108 ? transition(next, 'escaped', 'lost_tracking') : next;
+      return (v9 ? (tracked.escapeRisk ?? 0) >= 1 : tracked.zeroTicks >= 108) ? transition(next, 'escaped', 'lost_tracking') : next;
     }
     case 'tension': {
       const reeled = stepTension(activity.state, encounter, controls.action);
@@ -111,6 +118,7 @@ function tickActivity(
       const next = { ...state, activity: { ...activity, state: steered }, wear: steered.wear };
       if (steered.wear >= encounter.equipment.durability) return transition(next, 'equipment_failure', 'rod_break');
       if (steered.contacts >= 3) return transition(next, 'equipment_failure', 'hook_failure');
+      if (v9 && (steered.wariness ?? 0) >= 1) return transition(next, 'escaped', 'spooked');
       return steered.latched && steered.hook.y <= .095 ? advanceFishingStage(next, encounter) : next;
     }
   }
@@ -119,11 +127,13 @@ function tickActivity(
 export function stepFishing(old: FishingState, encounter: FishingEncounter, controls: FishingControls): FishingState {
   if (isFishingTerminal(old)) return old;
   const pressed = controls.action && !old.controls.action;
+  const relaxedRetry = encounter.version >= 9 && encounter.mode === 'relaxed';
   let next: FishingState = { ...old, tick: old.tick + 1, phaseTicks: old.phaseTicks + 1, controls };
   if (next.tick >= MAX_FISHING_TICKS) return transition(next, 'escaped', 'timeout');
 
   switch (old.phase) {
     case 'prepare':
+      if (encounter.version >= 9 && next.phaseTicks >= 8 * FISHING_HZ) return transition(next, 'escaped', 'timeout');
       return pressed ? transition(next, 'cast') : next;
     case 'cast': {
       if (encounter.mode === 'precision' && old.phaseTicks < 220 && !pressed) return next;
@@ -135,16 +145,24 @@ export function stepFishing(old: FishingState, encounter: FishingEncounter, cont
       return encounter.mode === 'underwater' ? beginActivity(next, encounter) : transition(next, 'waiting');
     }
     case 'waiting':
-    case 'nibble':
+    case 'nibble': {
       next = { ...next, waitElapsed: old.waitElapsed + 1 };
-      if (old.phase === 'nibble' && pressed) return transition(next, 'escaped', 'early_hook');
-      if (next.waitElapsed >= encounter.waitTicks) return transition(next, 'bite');
+      if (relaxedRetry && pressed) next = { ...next, relaxedReadyAt: next.tick + FISHING_V9.relaxedResetTicks };
+      if (old.phase === 'nibble' && pressed && !relaxedRetry) return transition(next, 'escaped', 'early_hook');
+      const biteAt = encounter.waitTicks + (old.missedBites ? FISHING_V9.relaxedBiteRetryTicks : 0);
+      if (next.waitElapsed >= biteAt) return transition(next, 'bite');
       if (encounter.nibbles.includes(next.waitElapsed)) return transition(next, 'nibble');
       if (old.phase === 'nibble' && next.phaseTicks >= 19) return transition(next, 'waiting');
       return next;
+    }
     case 'bite':
-      if (pressed) return transition(next, 'hook');
-      return next.phaseTicks >= encounter.biteTicks ? transition(next, 'escaped', 'missed_bite') : next;
+      if (pressed && (!relaxedRetry || next.tick >= (old.relaxedReadyAt ?? 0))) return transition(next, 'hook');
+      if (pressed && relaxedRetry) next = { ...next, relaxedReadyAt: next.tick + FISHING_V9.relaxedResetTicks };
+      if (next.phaseTicks < encounter.biteTicks) return next;
+      if (relaxedRetry && !old.missedBites) {
+        return transition({ ...next, missedBites: 1 }, 'waiting');
+      }
+      return transition(next, 'escaped', 'missed_bite');
     case 'hook':
       return next.phaseTicks >= 17 ? beginActivity(next, encounter) : next;
     case 'fight':

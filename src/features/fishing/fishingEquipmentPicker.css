@@ -7,3 +7,7 @@
 .fishing-gear__picker { display: grid; gap: .35rem; max-block-size: min(14rem, 36dvh); overflow: auto; overscroll-behavior: contain; padding: .45rem; background: #bd946f; border: 1px solid #865b3d; }
 .fishing-gear__choice { display: flex; align-items: center; gap: .65rem; min-width: 0; }
 .fishing-gear__choice .nuvora-sl { flex: 0 0 45px; }
+
+.fishing-journal { padding-inline-start: 0; list-style: none; }
+.fishing-journal li { display: flex; align-items: center; gap: .45rem; min-height: 24px; }
+.fishing-journal__icon { display: inline-block; flex-shrink: 0; }

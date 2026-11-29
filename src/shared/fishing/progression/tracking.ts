@@ -1,8 +1,9 @@
-import { FISH_BEHAVIORS, RODS } from './catalog';
+import { FISH_BEHAVIORS, HOOKS, RODS } from './catalog';
 import { clamp, FISHING_DT, V8_WINDOW_SCALE, type FishingEncounter } from './encounter';
 import { createChillReelReady, type ChillReelBehavior } from '../../donor/chill-fishing/reelMinigame';
 import { initialFight, tickFight, type FightState } from './fight';
 import { moveAxis } from './motion';
+import { FISHING_V9 } from './balanceV9';
 
 export interface TrackingState {
   readonly fight: FightState;
@@ -14,17 +15,20 @@ export interface TrackingState {
   readonly progress: number;
   readonly zeroTicks: number;
   readonly perfectTicks: number;
+  readonly escapeRisk?: number;
 }
 
 export function createTracking(encounter: FishingEncounter): TrackingState {
   const rod = RODS[encounter.equipment.rod];
-  const width = clamp(encounter.safeWidth * .88 + .035 * rod.control, .055, .48) / 4
+  const legacyWidth = clamp(encounter.safeWidth * .88 + .035 * rod.control, .055, .48) / 4
     * (encounter.version === 7 ? 1 : V8_WINDOW_SCALE);
+  const width = encounter.version >= 9
+    ? Math.max(FISHING_V9.trackingWidthFloor, legacyWidth * FISHING_V9.trackingWidthScale) : legacyWidth;
   const behavior = encounter.fish.behavior;
   const legacy: ChillReelBehavior = behavior === 'calm' ? 'normal' : behavior === 'tank' || behavior === 'zigzag' ? behavior : 'burst';
   const ready = createChillReelReady({ reelBehavior: legacy, speed: FISH_BEHAVIORS[behavior].speed }, width);
   return { fight: initialFight(), fish: ready.fishPos, fishVelocity: 0, center: ready.indPos, velocity: ready.indVel,
-    width: ready.zoneW, progress: .18, zeroTicks: 0, perfectTicks: 0 };
+    width: ready.zoneW, progress: .18, zeroTicks: 0, perfectTicks: 0, ...(encounter.version >= 9 ? { escapeRisk: 0 } : {}) };
 }
 
 /** Chill Fishing's MIT capture-zone thrust, drag, bounce and overlap loop, with OLW fish motion. */
@@ -50,7 +54,15 @@ export function stepTracking(old: TrackingState, encounter: FishingEncounter, ho
   const [fish, fishVelocity] = moveAxis(old.fish, old.fishVelocity, acceleration, speed, .028, .972);
   const aligned = Math.abs(fish - center) <= half;
   const gain = (.205 + .055 * rod.reelSpeed) / (1 + .55 * encounter.fish.stamina);
-  const progress = clamp(old.progress + (aligned ? gain : -.175 - .145 * encounter.strength) * FISHING_DT);
+  const limit = encounter.version >= 9 && (fight.final === 'warning' || fight.final === 'active') ? .98 : 1;
+  const progress = clamp(old.progress + (aligned ? gain : -.175 - .145 * encounter.strength) * FISHING_DT, 0, limit);
+  let escapeRisk = old.escapeRisk;
+  if (encounter.version >= 9) {
+    const retention = HOOKS[encounter.equipment.hook].grip * encounter.hookFit;
+    const gap = clamp((Math.abs(fish - center) - half) * 4);
+    const loss = (.22 + .23 * gap + .13 * traits.hook + .11 * fight.load) * (1 - .30 * retention);
+    escapeRisk = clamp((escapeRisk ?? 0) + (aligned ? -.54 - .24 * retention : loss) * FISHING_DT);
+  }
   return { ...old, fight, fish, fishVelocity, center, velocity, progress,
-    zeroTicks: progress <= 0 ? old.zeroTicks + 1 : 0, perfectTicks: old.perfectTicks + Number(aligned) };
+    zeroTicks: progress <= 0 ? old.zeroTicks + 1 : 0, perfectTicks: old.perfectTicks + Number(aligned), ...(escapeRisk === undefined ? {} : { escapeRisk }) };
 }

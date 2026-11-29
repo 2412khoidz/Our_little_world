@@ -1,6 +1,7 @@
 import { FISH_BEHAVIORS, FISHING_LOCATIONS, HOOKS, LINES, RODS } from './catalog';
 import { clamp, FISHING_DT, V8_WINDOW_SCALE, type FishingEncounter } from './encounter';
 import { initialFight, tickFight, type FightState } from './fight';
+import { FISHING_V9 } from './balanceV9';
 
 export type TensionFailure = 'slack' | 'line_snap' | 'hook_failure' | 'rod_break';
 export type TensionZone = 'slack' | 'safe' | 'overload';
@@ -30,7 +31,8 @@ export interface TensionState {
 }
 
 function tensionSafeBounds(encounter: FishingEncounter) {
-  const width = clamp(encounter.safeWidth / 4, V7_WIDTH_MIN, V7_WIDTH_MAX) * (encounter.version === 7 ? 1 : V8_WINDOW_SCALE);
+  const base = clamp(encounter.safeWidth / 4, V7_WIDTH_MIN, V7_WIDTH_MAX) * (encounter.version === 7 ? 1 : V8_WINDOW_SCALE);
+  const width = encounter.version >= 9 ? Math.max(FISHING_V9.tensionWidthFloor, base * FISHING_V9.tensionWidthScale) : base;
   return { low: .5 - width / 2, high: .5 + width / 2 };
 }
 
@@ -86,17 +88,21 @@ export function stepTension(old: TensionState, encounter: FishingEncounter, hold
     ? .20 * rod.reelSpeed * phaseReelFactor * (1 + .28 * rod.power) / (1 + .72 * encounter.strength * vigor)
     : slackRun > GRACE_SECONDS ? -(.11 + .09 * encounter.strength) : 0;
   // Leave time to read the final warning even when a fast rod reaches the end early.
-  const limit = fight.final === 'warning' ? .96 : 1;
+  const limit = fight.final === 'warning' || (encounter.version >= 9 && fight.final === 'active') ? .96 : 1;
   const progress = clamp(old.progress + net * FISHING_DT, 0, limit);
   const stressLimit = .59 + .52 * line.wear;
   const slackLimit = Math.max(.65, 1.15 - .32 * traits.hook + .24 * hook.grip * encounter.hookFit);
   const lineLoad = clamp(stress / stressLimit);
-  const slackRisk = clamp(slackRun / slackLimit);
+  const deficit = Math.max(0, (low - tension) / low);
+  const slackRisk = encounter.version >= 9
+    ? clamp(old.slackRisk + (zone === 'slack' && slackRun > GRACE_SECONDS
+      ? (.36 + 1.06 * deficit + .21 * fight.load) / slackLimit : -.90) * FISHING_DT)
+    : clamp(slackRun / slackLimit);
   let failure: TensionFailure | null = null;
   if (wear >= encounter.equipment.durability) failure = 'rod_break';
   else if (stress > stressLimit && highRun > GRACE_SECONDS) failure = 'line_snap';
   else if (hookStress > .85) failure = 'hook_failure';
-  else if (slackRun > slackLimit &&
-    tension < Math.max(.08, low * .55)) failure = 'slack';
+  else if (encounter.version >= 9 ? slackRisk >= 1
+    : slackRun > slackLimit && tension < Math.max(.08, low * .55)) failure = 'slack';
   return { fight, tension, low, high, progress, stamina, wear, stress, highRun, slackRun, hookStress, dangerTicks, zone, lineLoad, slackRisk, failure };
 }

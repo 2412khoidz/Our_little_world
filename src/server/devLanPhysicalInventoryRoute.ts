@@ -1,3 +1,4 @@
+import { FISHING_SHOP_LIST } from '../shared/fishing/fishingShop';
 import { claimStarterTools, pendingStarterTools } from './devLanStarterTools';
 import type { OrchardState } from '../shared/farming/orchard';
 import { DEFAULT_ORCHARD_SLOT_TILES } from '../shared/farming/farmEntityTiles';
@@ -21,6 +22,15 @@ import type {
   PhysicalStorageQuery, PhysicalInventoryView, PhysicalSlotView,
 } from '../shared/inventory/physicalInventoryApi';
 import type { InventoryCatalogItem, InventoryEntry, InventorySnapshot } from '../shared/inventory/inventoryTypes';
+
+const fishingCatalogCache = new WeakMap<readonly InventoryCatalogItem[], readonly InventoryCatalogItem[]>();
+export function withFishingShopInventory(entries: readonly InventoryCatalogItem[]): readonly InventoryCatalogItem[] {
+  const cached = fishingCatalogCache.get(entries);
+  if (cached) return cached;
+  const result = [...new Map([...entries, ...FISHING_SHOP_LIST].map((entry) => [entry.sku, entry])).values()];
+  fishingCatalogCache.set(entries, result);
+  return result;
+}
 
 const kind = z.enum(['backpack', 'home', 'overflow']);
 const shelf = z.enum(['home', 'overflow']);

@@ -174,6 +174,13 @@ export function FishingProductionView(props: FishingProductionProps) {
             const row = progress.parentElement!;
             row.hidden = value === undefined;
             if (value !== undefined) progress.value = value;
+            if (index === 2) {
+              const caption = hud.overloadLabel ?? 'Quá tải';
+              if (progress.getAttribute('aria-label') !== caption) {
+                progress.setAttribute('aria-label', caption);
+                if (row.firstChild) row.firstChild.textContent = caption + ' ';
+              }
+            }
           }
         }
       }

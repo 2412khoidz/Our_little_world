@@ -1,3 +1,5 @@
+import { findFishingShopItem } from '../shared/fishing/fishingShop';
+import { buildTiledWorldInteractableTargets } from '../shared/world/tiledWorldInteractables';
 import type { WorldConditionSource } from '../shared/world/worldRules';
 import { vietnamDayIndex } from '../shared/economy/shippingBin';
 import {
@@ -62,6 +64,7 @@ export async function tryHandleFarmDevLan(ctx: {
   getInventoryList: (worldId: string) => InventorySnapshot['items'];
   setInventoryList: (worldId: string, items: InventorySnapshot['items']) => void;
   saveDb: () => void;
+  fishingGearShop?: boolean;
   getFarmNowMs?: () => number;
   getCalendarCutover?: (worldId: string) => number | undefined;
   getWorldConditions?: (worldId: string) => WorldConditionSource | undefined;
@@ -363,7 +366,21 @@ export async function tryHandleFarmDevLan(ctx: {
     }
     const items = getInventoryList(worldId);
     const coins = v015.wallets[worldId]?.coins ?? 0;
-    const bought = buySeed(worldId, coins, items, itemSku, qty, nowMs);
+    const tackle = ctx.fishingGearShop ? findFishingShopItem(itemSku) : undefined;
+    if (tackle) {
+      const position = ctx.getFarmPlayerPosition?.(worldId, userId);
+      const counter = buildTiledWorldInteractableTargets('shop_tool', true).find(({ id }) => id === 'cabacos_interior_tool_shop_counter');
+      if (!counter || position?.mapId !== 'shop_tool' || position.x === undefined || position.y === undefined
+          || Math.hypot(position.x - counter.x, position.y - counter.y) > counter.maxRadiusPx) {
+        sendJson(res, 409, { ok: false, code: 'SHOP_DISTANCE', message: 'Hãy đến gần Quầy dụng cụ để mua đồ câu.' });
+        return true;
+      }
+      if (!idempotencyKey || qty > (tackle.purpose === 'tool' ? 1 : 99)) {
+        sendJson(res, 409, { ok: false, code: 'INVALID_QTY', message: 'Số lượng mua đồ câu không hợp lệ.' });
+        return true;
+      }
+    }
+    const bought = buySeed(worldId, coins, items, itemSku, qty, nowMs, tackle?.buyPrice);
     if (!bought.ok) {
       sendJson(res, 409, { ok: false, code: bought.code, message: bought.messageVi });
       return true;

@@ -603,10 +603,10 @@ export function createDevLanHandler({
     const previous = activeDb.v015;
     const record = previous.m3gFishing?.[worldId];
     const oldInventory = previous.physicalInventory?.[worldId];
-    const inventory = module.loadPhysicalGameplayState(activeDb, worldId, V015_CATALOG);
+    const inventory = module.loadPhysicalGameplayState(activeDb, worldId, ctx.catalog);
     const nowMs = serverNow();
     const result = await module.runDevLanWorldFishing({ worldId, userId, nowMs, body: request,
-      record, inventory, entries: V015_CATALOG, position: ctx.position, placements: ctx.placements,
+      record, inventory, entries: ctx.catalog, position: ctx.position, placements: ctx.placements,
       conditions: () => {
         const conditions = getWorldConditions(worldId)?.(nowMs);
         if (!conditions) throw new RangeError('Đang tải giờ và thời tiết của ngôi nhà. Thử lại nhé.');
@@ -651,8 +651,9 @@ export function createDevLanHandler({
   function runPhysicalRequest(module, context, worldId) {
     const queued = physicalQueue.then(async () => {
       const { req, res, reqUrl, route, userId, body } = context;
+      const catalog = worldFishingEnabled ? module.withFishingShopInventory(V015_CATALOG) : V015_CATALOG;
       const physicalContext = {
-        ...context, db, worldId, catalog: V015_CATALOG,
+        ...context, db, worldId, catalog,
         broadcastInventory: (id) => broadcastWorldMutated(id, 'inventory'),
         position: wsHub.getActivePlayerPosition(worldId, userId),
         placements: db.placements[worldId] ?? [],
@@ -699,9 +700,9 @@ export function createDevLanHandler({
       }
 
       try {
-        const state = module.loadPhysicalGameplayState(db, worldId, V015_CATALOG);
+        const state = module.loadPhysicalGameplayState(db, worldId, catalog);
         const transaction = module.preparePhysicalGameplay({
-          worldId, route, body, userId, state, catalog: V015_CATALOG,
+          worldId, route, body, userId, state, catalog,
           receiverIsMember: (actor) => isWorldMember(worldId, actor),
         });
         // This route publishes the current animation state. It has no save or inventory effects.
@@ -728,7 +729,7 @@ export function createDevLanHandler({
         let saved = false;
         let reply;
         const handled = await handleV015Route({
-          ...context, db: stage, physicalGameplay: transaction,
+          ...context, db: stage, physicalGameplay: transaction, fishingGearShop: worldFishingEnabled,
           sendJson: (_res, status, payload) => { reply = { status, payload }; },
           saveDb: () => { saved = true; },
           broadcastEvent: (...args) => events.push(args),

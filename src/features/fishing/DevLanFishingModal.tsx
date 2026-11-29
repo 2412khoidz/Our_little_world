@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { devLanRequestHeaders } from '../../lib/backend/devLanSessionHeaders';
 import { gameEventBus } from '../../game/eventBus';
 import { createFishingCastId } from '../../shared/fishing/fishingCastId';
-import { FISHING_LOCATIONS, PROGRESSION_FISH, type FishingLocation } from '../../shared/fishing/progression/catalog';
+import { FISHING_LOCATIONS, type FishingLocation } from '../../shared/fishing/progression/catalog';
 import { FISHING_DT } from '../../shared/fishing/progression/encounter';
 import { isFishingTerminal, stepFishing } from '../../shared/fishing/progression/engine';
 import { fishingInputChange, type FishingInputChange } from '../../shared/fishing/progression/replay';
@@ -11,11 +11,12 @@ import type { Facing8 } from '../../shared/movement/facing8';
 import type { WorldFishingSnapshot } from '../../server/fishing/worldFishingService';
 import { FishingModalFrame } from '../donor/FishingModalFrame';
 import { FishingProductionView } from './FishingProductionView';
+import { FishingJournal, type FishingJournalEntries } from './FishingJournal';
 
 import { FishingEquipmentPicker } from './FishingEquipmentPicker';
 import { gearOptions, gearUnavailable, FREE_WORM,
   type EquipmentItem, type FishingSlot as Slot, type GearKind } from './fishingEquipment';
-type Setup = { session: WorldFishingSnapshot | null; equipment: EquipmentItem[]; journal: Record<string, { count: number; firstAtMs: number }> };
+type Setup = { session: WorldFishingSnapshot | null; equipment: EquipmentItem[]; journal: FishingJournalEntries };
 type Props = {
   worldId: string; spot: FishingLocation; rod?: Slot; avatar: AvatarConfig; facing: Facing8;
   onClose: () => void; onInventoryRefresh: (worldId: string) => Promise<void>;
@@ -52,11 +53,21 @@ function ActiveFishing({ initial, props }: { initial: WorldFishingSnapshot; prop
     let frame = 0;
     let previous = performance.now();
     let elapsed = 0;
+    let wasConnected = true;
     let live = true;
     const tick = (now: number) => {
       const dt = now - previous;
       previous = now;
-      if (!document.hidden && !paused.current && !receipt.current && !isFishingTerminal(state.current) && unacked.current.length < 96) {
+      const connected = navigator.onLine;
+      if (connected !== wasConnected) {
+        wasConnected = connected;
+        if (!connected) {
+          pressed.current = false;
+          controls.current = { ...state.current.controls, action: false };
+        }
+        if (live && !receipt.current) setNotice(connected ? '' : 'Mất kết nối · Lượt câu đang tạm dừng.');
+      }
+      if (connected && !document.hidden && !paused.current && !receipt.current && !isFishingTerminal(state.current) && unacked.current.length < 96) {
         elapsed += Math.min(dt / 1000, .10);
         while (elapsed >= FISHING_DT && !isFishingTerminal(state.current) && unacked.current.length < 96) {
           const next = { ...controls.current, action: controls.current.action || (pressed.current && !state.current.controls.action) };
@@ -68,7 +79,7 @@ function ActiveFishing({ initial, props }: { initial: WorldFishingSnapshot; prop
           elapsed -= FISHING_DT;
         }
       } else elapsed = 0;
-      if (!document.hidden && !paused.current && !receipt.current && !activeRequest.current && state.current.tick > ack.current && now >= sendAt.current) {
+      if (connected && !document.hidden && !paused.current && !receipt.current && !activeRequest.current && state.current.tick > ack.current && now >= sendAt.current) {
         sendAt.current = now + 350;
         activeRequest.current = fishingRequest<WorldFishingSnapshot>(worldId, {
           kind: 'checkpoint', sessionId: encounter.sessionId, throughTick: state.current.tick, changes: [...unacked.current],
@@ -85,8 +96,8 @@ function ActiveFishing({ initial, props }: { initial: WorldFishingSnapshot; prop
             if (reply.receipt.reason === 'finished') displayed.current = reply.state;
             else if (live) setNotice('Lượt câu đã hết hạn.');
             void onInventoryRefresh(worldId);
-          } else if (live) setNotice('');
-        }).catch(() => { if (live) setNotice('Đang thử gửi lại lượt câu…'); })
+          } else if (live && navigator.onLine) setNotice('');
+        }).catch(() => { if (live && navigator.onLine) setNotice('Đang thử gửi lại lượt câu…'); })
           .finally(() => { activeRequest.current = null; });
       }
       frame = requestAnimationFrame(tick);
@@ -137,6 +148,7 @@ export default function DevLanFishingModal(props: Props) {
   const [session, setSession] = useState<WorldFishingSnapshot | null>(null);
   const [message, setMessage] = useState('Đang lấy đồ câu…');
   const [busy, setBusy] = useState(false);
+  const [castFar, setCastFar] = useState(false);
   const [selected, setSelected] = useState<Partial<Record<GearKind, string>>>({});
   const [open, setOpen] = useState<GearKind | null>(null);
   const castAttempt = useRef<{ signature: string; id: string } | null>(null);
@@ -176,9 +188,9 @@ export default function DevLanFishingModal(props: Props) {
     gameEventBus.emit('cmd:fishing-position');
     try {
       const gear = { rod: slot(rod), line: slot(line), hook: slot(hook), ...(bait && bait.index >= 0 ? { bait: slot(bait) } : {}) };
-      const signature = JSON.stringify(gear);
+      const signature = JSON.stringify({ gear, castFar });
       if (castAttempt.current?.signature !== signature) castAttempt.current = { signature, id: createFishingCastId() };
-      const result = await fishingRequest<WorldFishingSnapshot>(worldId, { kind: 'cast', castId: castAttempt.current.id, location: spot, depth: 0, gear });
+      const result = await fishingRequest<WorldFishingSnapshot>(worldId, { kind: 'cast', castId: castAttempt.current.id, location: spot, depth: castFar ? 1 : 0, gear });
       if (result.receipt) {
         castAttempt.current = null;
         setMessage('Lượt trước đã kết thúc. Chờ một chút rồi quăng lại nhé.');
@@ -196,8 +208,9 @@ export default function DevLanFishingModal(props: Props) {
     {setup && <FishingEquipmentPicker options={options} selected={{ rod, line, hook, bait }}
       open={open} onOpen={setOpen} busy={busy}
       onSelect={(kind, item) => { setSelected((current) => ({ ...current, [kind]: item.stackId })); setOpen(null); }} />}
+    {setup && <button className="btn btn--secondary btn--sm" type="button" aria-pressed={castFar}
+      disabled={busy} onClick={() => setCastFar(!castFar)}>{castFar ? 'Tầm ném: xa bờ' : 'Tầm ném: gần bờ'}</button>}
     <button className="btn btn--primary" type="button" disabled={!setup || !rod || !line || !hook || busy} onClick={() => void cast()}>Quăng cần</button>
-    {setup && <details><summary>Sổ cá</summary><ul>{PROGRESSION_FISH.filter(({ sku }) => setup.journal[sku]).map(({ sku, labelVi }) =>
-      <li key={sku}>{labelVi} × {setup.journal[sku]?.count}</li>)}</ul></details>}
+    {setup && <FishingJournal entries={setup.journal} />}
   </FishingModalFrame>;
 }

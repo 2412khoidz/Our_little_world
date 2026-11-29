@@ -398,15 +398,17 @@ export function buyStoreItem(
   itemSku: string,
   qty: number,
   nowMs: number,
+  trustedPrice?: number,
 ): { ok: true; walletCoins: number; items: InventoryEntry[] } | { ok: false; code: string; messageVi: string } {
   if (!Number.isSafeInteger(qty) || qty < 1) return { ok: false, code: 'INVALID_QTY', messageVi: 'Số lượng không hợp lệ.' };
-  let def;
-  try {
-    def = requireItem(itemSku);
-  } catch {
-    return { ok: false, code: 'UNKNOWN_SKU', messageVi: 'Không tìm thấy vật phẩm trong cửa hàng.' };
+  let unit = trustedPrice;
+  if (unit === undefined) {
+    try {
+      unit = requireItem(itemSku).storeBuy ?? 0;
+    } catch {
+      return { ok: false, code: 'UNKNOWN_SKU', messageVi: 'Không tìm thấy vật phẩm trong cửa hàng.' };
+    }
   }
-  const unit = def.storeBuy ?? 0;
   if (unit <= 0) return { ok: false, code: 'NOT_FOR_SALE', messageVi: 'Vật phẩm này chưa mở bán.' };
   const total = unit * qty;
   if (walletCoins < total) return { ok: false, code: 'INSUFFICIENT_FUNDS', messageVi: 'Không đủ xu.' };

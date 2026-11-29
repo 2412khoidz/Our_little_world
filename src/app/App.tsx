@@ -4073,6 +4073,7 @@ function MainCoupleApp({
             <FarmEconomyPanel
               mode={activeModal === 'farm_market' ? 'shop' : 'shipping'}
               shopKind={farmShopKind}
+              showFishingGear={donorLanPlayable && Boolean(backend.inventory?.physical)}
               walletCoins={farmWalletCoins}
               inventory={inventorySnapshot}
               busy={farmBusy}

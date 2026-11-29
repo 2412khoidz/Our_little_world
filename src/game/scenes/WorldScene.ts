@@ -2401,7 +2401,7 @@ export class WorldScene extends Phaser.Scene {
         if (session.mapId && session.mapId !== this.currentMapId) return;
         if (session.anglerUserId === this.localUserId) {
           if (session.waterTarget && this.ranchFishing?.sync(this.localUserId, session, this.localSprite) && session.phase === 'casting') {
-            playDonorToolUseAnim(this, this.localSprite, this.localTextureKey, this.localFacing, 'fish');
+            playDonorToolUseAnim(this, this.localSprite, this.avatarScale(), this.localFacing, 'fish');
           }
           return;
         }

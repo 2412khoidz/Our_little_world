@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PackageCheck, Plus, Trash2 } from 'lucide-react';
+import { FISHING_SHOP_LIST, findFishingShopItem } from '../../shared/fishing/fishingShop';
 import { computeSellPriceBp, getItem, requireItem } from '../../shared/economy/catalogConfig';
 import { resolveCanonicalFishBySku } from '../../shared/donor/fishing/canonicalFishRegistry';
 import { getCropDefinition } from '../../shared/farming/crops';
@@ -30,6 +31,7 @@ export interface FarmEconomyPanelProps {
   farmClockContext?: FarmWorldClockFarmContext | null;
   mode: 'shop' | 'shipping';
   shopKind?: FarmShopKind;
+  showFishingGear?: boolean;
   onBuyStoreItem: (itemSku: string, qty: number) => Promise<void>;
   onShip: (sku: string, qty: number, quality: 'normal' | 'silver' | 'gold') => Promise<void>;
   onClose: () => void;
@@ -102,11 +104,13 @@ export function FarmEconomyPanel({
   farmClockContext,
   mode,
   shopKind = 'seed',
+  showFishingGear = false,
   onBuyStoreItem,
   onShip,
   onClose,
 }: FarmEconomyPanelProps) {
   const shopMeta = farmShopMetaForKind(shopKind);
+  const tackle = showFishingGear && shopKind === 'tool' ? FISHING_SHOP_LIST : [];
   const title = mode === 'shop' ? shopMeta.titleVi : 'Thùng giao hàng';
 
   const [shopCategory, setShopCategory] = useState<'default' | FarmShopCategoryId>('default');
@@ -339,8 +343,11 @@ export function FarmEconomyPanel({
           <NuvoraShopGrid
             busy={busy}
             quantity={buyQty}
-            cells={farmShopSkusForKind(shopKind)
+            cells={[...new Set([...farmShopSkusForKind(shopKind), ...tackle.map(({ sku }) => sku)])]
               .map((itemSku) => {
+                const gear = tackle.length ? findFishingShopItem(itemSku) : undefined;
+                if (gear) return { sku: itemSku, nameVi: gear.nameVi, price: gear.buyPrice,
+                  disabled: walletCoins < gear.buyPrice * buyQty || (gear.purpose === 'tool' && buyQty !== 1) };
                 try {
                   const def = requireItem(itemSku);
                   const price = def.storeBuy ?? 0;

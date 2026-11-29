@@ -108,6 +108,27 @@ test('J tills, sows and starts fishing from the real equipped slots', async ({ p
   expect(final.backpack[2]?.stack?.id).toBe(initial.backpack[2]?.stack?.id);
   expect(final.backpack[2]?.stack?.metadata?.durability).toBeLessThan(80);
   expect(final.backpack[2]?.stack?.metadata?.reserved).toBeUndefined();
+
+  const tooFar = await request.post(api + '/farm/buy-seed', { headers, params: { worldId },
+    data: { worldId, seedSku: 'line_flexible', qty: 1, idempotencyKey: 'c12-too-far' } });
+  expect(tooFar.status()).toBe(409);
+  await vqgJumpMap(page, canvas, 'shop_tool', 8, 9);
+  const counter = page.getByTestId('btn-context-primary');
+  await expect(counter).toContainText(/dụng cụ/i);
+  await page.keyboard.press('j');
+  const flexLine = page.getByTestId('nuvora-shop-cell-line_flexible');
+  await expect(flexLine).toBeEnabled();
+  const purchase = page.waitForRequest((sent) => sent.url().includes('/farm/buy-seed') && sent.method() === 'POST');
+  await flexLine.click();
+  const purchased = await purchase;
+  await expect.poll(async () => (await readBag()).backpack.find(({ stack }) => stack?.itemSku === 'line_flexible')?.stack?.metadata?.instanceId)
+    .toBeTruthy();
+  const account = await readBag();
+  expect(account.coins).toBe(final.coins - 9);
+  const retry = await request.post(api + '/farm/buy-seed', { headers, data: purchased.postDataJSON() });
+  expect(retry.ok(), await retry.text()).toBe(true);
+  expect((await readBag()).backpack).toEqual(account.backpack);
+  expect((await readBag()).coins).toBe(account.coins);
 });
 
 test('two Dev LAN players keep independent encounters across reload and cancellation', async ({ browser, page, request, baseURL }, info) => {
@@ -174,6 +195,8 @@ test('two Dev LAN players keep independent encounters across reload and cancella
     const baseline = profile ? await sampleWorldPerformance(page) : null;
     await startFishing(page);
     const first = await session(headers);
+    expect(first.encounter.version).toBe(9);
+    expect(['common', 'uncommon']).toContain(first.encounter.fish.rarity);
     await startFishing(other);
     const second = await session(secondHeaders);
     expect(first.encounter.sessionId).not.toBe(second.encounter.sessionId);
@@ -259,6 +282,12 @@ test('mobile world casts over HTTP and releases touch input on cancellation', as
   const fishing = page.getByTestId('m3g-fishing-production');
   const input = fishing.locator('.m3g-fishing__action');
   await expect(input).toBeEnabled();
+  await page.context().setOffline(true);
+  try {
+    await expect(fishing.getByText('Mất kết nối · Lượt câu đang tạm dừng.')).toBeVisible();
+  } finally {
+    await page.context().setOffline(false);
+  }
   const cdp = await page.context().newCDPSession(page);
   const rect = await input.boundingBox();
   expect(rect).toBeTruthy();

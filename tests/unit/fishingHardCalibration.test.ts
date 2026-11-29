@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROGRESSION_FISH, RODS, STARTER_LOADOUT, type FishingLoadout, type FishingLocation, type FishingMode } from '../../src/shared/fishing/progression/catalog';
-import { effectiveSafeWidth, FISHING_SIM_VERSION, type FishingCastContext, type FishingEncounter } from '../../src/shared/fishing/progression/encounter';
+import { effectiveSafeWidth, type FishingCastContext, type FishingEncounter } from '../../src/shared/fishing/progression/encounter';
 import { createFishingState, fishingOutcome, isFishingTerminal, NEUTRAL_CONTROLS, stepFishing, type FishingControls, type FishingState } from '../../src/shared/fishing/progression/engine';
 import { createPrecision } from '../../src/shared/fishing/progression/precision';
 import { createTension, TENSION_SAFE_WIDTH_MIN } from '../../src/shared/fishing/progression/tension';
@@ -33,7 +33,7 @@ function makeEncounter(
     equipment,
     environment,
   };
-  return createFishingScenarioForDev(context, sku);
+  return createFishingScenarioForDev(context, sku, [], 8);
 }
 
 /**
@@ -152,7 +152,7 @@ describe('M3g Phase A.1b.1 — Harder fishing calibration', () => {
     const starter = RODS.rod_basic;
     const previousPrecisionWidth = .145 + .34 * (.30 - .04 * koiPrecision.strength) + .11 * starter.control + .048 * .8;
     expect(prec.bar.targetWidth).toBeCloseTo(previousPrecisionWidth, 10);
-    expect(FISHING_SIM_VERSION).toBe(8);
+    expect(makeEncounter('tension', 'fish_catfish', 'east_stream').version).toBe(8);
   });
 
   it('challenges human-delay play on rare/legendary starter setups while rewarding upgrades', () => {

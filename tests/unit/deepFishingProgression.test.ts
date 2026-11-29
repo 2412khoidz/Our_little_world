@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PROGRESSION_FISH, RODS, STARTER_LOADOUT, type FishingMode } from '../../src/shared/fishing/progression/catalog';
 import {
-  FISHING_SIM_VERSION, MAX_FISHING_TICKS, effectiveSafeWidth, generateFishingEncounter, type FishingCastContext, type FishingEncounter,
+  MAX_FISHING_TICKS, effectiveSafeWidth, generateFishingEncounter, type FishingCastContext, type FishingEncounter,
 } from '../../src/shared/fishing/progression/encounter';
 import { createFishingState, fishingOutcome, isFishingTerminal, NEUTRAL_CONTROLS, stepFishing, type FishingControls, type FishingState } from '../../src/shared/fishing/progression/engine';
 import { fishingInputChange, replayFishing, type FishingInputChange } from '../../src/shared/fishing/progression/replay';
@@ -33,7 +33,7 @@ export function play(encounter: FishingEncounter, policy: (state: FishingState) 
     if (change) changes.push(change);
     state = stepFishing(state, encounter, next);
   }
-  return { state, replay: { version: FISHING_SIM_VERSION, sessionId: encounter.sessionId, changes, endTick: state.tick } };
+  return { state, replay: { version: encounter.version, sessionId: encounter.sessionId, changes, endTick: state.tick } };
 }
 
 describe('M3g isolated fishing simulation', () => {
@@ -77,7 +77,7 @@ describe('M3g isolated fishing simulation', () => {
   });
 
   it('returns zero fish on an early hook and charges bait only after a committed cast', () => {
-    const encounter = createFishingScenarioForDev({ ...base, equipment: { ...STARTER_LOADOUT, bait: 'bait_shrimp' } }, 'fish_minnow');
+    const encounter = createFishingScenarioForDev({ ...base, equipment: { ...STARTER_LOADOUT, bait: 'bait_shrimp' } }, 'fish_minnow', [], 8);
     expect(fishingOutcome(createFishingState(), encounter)).toBeNull();
     const idle = play(encounter, () => NEUTRAL_CONTROLS).state;
     expect(fishingOutcome(idle, encounter)).toMatchObject({ quantity: 0, baitUnits: 0, wear: 0 });
@@ -156,7 +156,10 @@ describe('normal encounter generation', () => {
     expect(common.every((entry) => entry.initialStamina >= .84 && entry.initialStamina <= 1)).toBe(true);
     expect(common.every((entry) => entry.stages.length === 1)).toBe(true);
     expect(common.filter((entry) => entry.mode === 'relaxed').length / common.length).toBeGreaterThan(.65);
-    expect(generated.some((entry) => entry.fish.rarity === 'rare' && entry.stages.length === 2)).toBe(true);
+    expect(generated.every(({ fish }) => fish.rarity === 'common' || fish.rarity === 'uncommon')).toBe(true);
+    const equipment = { ...STARTER_LOADOUT, rod: 'rod_sturdy', bait: 'bait_shrimp', durability: 135 } as const;
+    expect(Array.from({ length: 768 }, (_, seed) => generateFishingEncounter({ ...base, seed, equipment }, cast))
+      .some((entry) => entry.fish.rarity === 'rare' && entry.stages.length === 2)).toBe(true);
   });
 
   it('awards only after all stages and preserves wear during phase transitions', () => {

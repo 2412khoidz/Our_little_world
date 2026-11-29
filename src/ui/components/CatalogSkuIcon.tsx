@@ -7,6 +7,7 @@ import '../../shared/catalog/deepFarmingContent';
 import { renderProceduralItemIconDataUrl } from '../art/proceduralItemIconRenderer';
 import { CatalogPropsIcon } from './CatalogPropsIcon';
 import { ItemArtSvg } from '../designSystem/GameIcons';
+import { fishingTackleIcon } from '../art/fishingTackleIcon';
 
 /** Resolve catalog / packed farming atlas / Kiln / props / pet-food / procedural art for a SKU. */
 function skuBaseKey(sku: string): string {
@@ -21,6 +22,8 @@ export interface CatalogSkuIconProps {
 
 export function CatalogSkuIcon({ sku, size = 28 }: CatalogSkuIconProps) {
   const base = skuBaseKey(sku);
+  const tackle = fishingTackleIcon(base, size);
+  if (tackle) return <span aria-hidden data-fishing-icon={base} style={tackle} />;
   const packed = getFarmingItemSprite(base);
   if (packed) {
     return (

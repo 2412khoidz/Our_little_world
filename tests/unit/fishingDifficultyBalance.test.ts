@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROGRESSION_FISH, RODS, STARTER_LOADOUT, type FishingLoadout, type FishingLocation, type FishingMode } from '../../src/shared/fishing/progression/catalog';
-import { effectiveSafeWidth, FISHING_SIM_VERSION, type FishingCastContext, type FishingEncounter } from '../../src/shared/fishing/progression/encounter';
+import { effectiveSafeWidth, type FishingCastContext, type FishingEncounter } from '../../src/shared/fishing/progression/encounter';
 import { createFishingState, fishingOutcome, isFishingTerminal, NEUTRAL_CONTROLS, stepFishing, type FishingControls, type FishingState } from '../../src/shared/fishing/progression/engine';
 import { TENSION_SAFE_WIDTH_MAX, TENSION_SAFE_WIDTH_MIN } from '../../src/shared/fishing/progression/tension';
 import { createFishingScenarioForDev } from '../../prototypes/fishing/scenario';
@@ -31,7 +31,7 @@ function makeEncounter(
     equipment,
     environment,
   };
-  return createFishingScenarioForDev(context, sku);
+  return createFishingScenarioForDev(context, sku, [], 8);
 }
 
 function runPolicy(encounter: FishingEncounter, policy: (state: FishingState) => FishingControls) {
@@ -166,7 +166,7 @@ describe('M3g Phase A.1b — Fish difficulty & equipment balance', () => {
     // Mid-tier gear catches rare pike reliably under skilled play.
     const pikeMid = makeEncounter('tension', 'fish_pike', 'east_stream', midGear, 23);
     expect(runPolicy(pikeMid, anglerPolicy('expert', pikeMid)).outcome.quantity).toBe(1);
-    expect(FISHING_SIM_VERSION).toBe(8);
+    expect(makeEncounter('tension', 'fish_catfish', 'east_stream').version).toBe(8);
   });
 
   it('keeps the Tension-only panel hidden via explicit scoped CSS rule and synchronous reset', () => {
