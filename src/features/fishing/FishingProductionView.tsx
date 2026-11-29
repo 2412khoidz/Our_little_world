@@ -1,0 +1,278 @@
+import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { FishingModalFrame } from '../donor/FishingModalFrame';
+import { gameAudio } from '../../game/audio/gameAudioManager';
+import { FISHING_LOCATIONS, RODS } from '../../shared/fishing/progression/catalog';
+import { clamp, type FishingEncounter } from '../../shared/fishing/progression/encounter';
+import { isFishingTerminal, STEER_SCALE, type FishingState } from '../../shared/fishing/progression/engine';
+import type { Facing8 } from '../../shared/movement/facing8';
+import type { AvatarConfig } from '../../shared/types';
+import { fishingHud, fishingSound, modeName } from './fishingHud';
+import { createFishingScene, loadFishingSceneArt, SCENE_HEIGHT, SCENE_WIDTH, type FishingSceneArt } from './fishingScene';
+import './fishingProduction.css';
+
+/** Host owns authority, clock and input. Remount with the encounter ID when starting a new cast. */
+export interface FishingProductionProps {
+  encounter: FishingEncounter;
+  avatar: AvatarConfig;
+  avatarSheet?: CanvasImageSource;
+  facing: Facing8;
+  readState: () => FishingState;
+  /** Increment after applying an authoritative reconnect snapshot for this encounter. */
+  syncEpoch?: number;
+  onAction: (held: boolean) => void;
+  onAim: (x: number, y: number) => void;
+  onRelease: () => void;
+  onCancel: () => void;
+  onClose: () => void;
+}
+
+export function FishingProductionView(props: FishingProductionProps) {
+  const { encounter, avatar, avatarSheet, facing } = props;
+  const handlers = useRef(props);
+  useLayoutEffect(() => { handlers.current = props; });
+  const panel = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const actionPointer = useRef<number | null>(null);
+  const dragPointer = useRef<number | null>(null);
+  const ended = useRef(false);
+  const cancelAt = useRef<number | null>(null);
+
+  const close = () => {
+    if (ended.current || cancelAt.current !== null) return;
+    const host = handlers.current;
+    host.onRelease();
+    if (isFishingTerminal(host.readState())) {
+      ended.current = true;
+      host.onClose();
+    } else {
+      cancelAt.current = performance.now();
+      host.onCancel();
+    }
+  };
+
+  useEffect(() => {
+    const element = panel.current;
+    const surface = canvas.current;
+    const action = button.current;
+    if (!element || !surface || !action) return;
+    const ctx = surface.getContext('2d');
+    const render = ctx && createFishingScene(ctx, encounter, avatar, facing);
+    const cue = element.querySelector<HTMLElement>('[data-cue]')!;
+    const stage = element.querySelector<HTMLElement>('[data-stage]')!;
+    const condition = element.querySelector<HTMLElement>('[data-condition]')!;
+    const catchReveal = element.querySelector<HTMLElement>('[data-catch]')!;
+    const error = element.querySelector<HTMLElement>('[data-art-error]')!;
+    const meter = element.querySelector<HTMLElement>('[data-meter]')!;
+    const marker = meter.querySelector<HTMLElement>('i')!;
+    const zone = meter.querySelector<HTMLElement>('b')!;
+    const meterCaption = element.querySelector<HTMLElement>('[data-meter-caption]')!;
+    const readouts = [...element.querySelectorAll<HTMLProgressElement>('progress')];
+    const arrows = new Set<string>();
+    const abort = new AbortController();
+    let keyboardHeld = false;
+    const release = () => {
+      arrows.clear();
+      keyboardHeld = false;
+      if (actionPointer.current !== null && action.hasPointerCapture(actionPointer.current)) action.releasePointerCapture(actionPointer.current);
+      if (dragPointer.current !== null && surface.hasPointerCapture(dragPointer.current)) surface.releasePointerCapture(dragPointer.current);
+      actionPointer.current = null;
+      dragPointer.current = null;
+      handlers.current.onRelease();
+    };
+    let art: FishingSceneArt | null = null;
+    void loadFishingSceneArt(avatar, avatarSheet).then((result) => {
+      if (abort.signal.aborted) return;
+      art = result;
+      error.hidden = Boolean(render && result.body && result.ranch && result.fish?.manifest.frames[encounter.fish.sku]);
+      surface.dataset.assets = error.hidden ? 'ready' : 'partial';
+    }).catch(() => { if (!abort.signal.aborted) error.hidden = false; });
+
+    let previous = handlers.current.readState();
+    let syncEpoch = handlers.current.syncEpoch;
+    let terminalStart = performance.now();
+    let lastSound = -1000;
+    let lastHud = -1000;
+    let lastKeyAim = -1000;
+    let x = previous.controls.x;
+    let y = previous.controls.y;
+    let frame = 0;
+    const update = (now: number) => {
+      if (ended.current) return;
+      const state = handlers.current.readState();
+      const resynced = syncEpoch !== handlers.current.syncEpoch || state.tick < previous.tick;
+      syncEpoch = handlers.current.syncEpoch;
+      const terminal = isFishingTerminal(state);
+      const cancelled = cancelAt.current !== null;
+      if (terminal && !isFishingTerminal(previous)) {
+        terminalStart = now;
+        release();
+      } else if (resynced) {
+        release();
+        x = state.controls.x;
+        y = state.controls.y;
+      }
+      if (cancelled && now - cancelAt.current! >= 280) {
+        ended.current = true;
+        handlers.current.onClose();
+        return;
+      }
+      const elapsed = cancelled ? now - cancelAt.current! : terminal ? now - terminalStart : 0;
+      if (!document.hidden) {
+        const pose = render?.(state, art, now, elapsed, cancelled);
+        if (pose && surface.dataset.pose !== pose) surface.dataset.pose = pose;
+        if (!cancelled && !resynced) {
+          const sound = fishingSound(previous, state);
+          if (sound && (now - lastSound > 125 || terminal || state.phase === 'bite')) {
+            lastSound = now;
+            if (sound === 'catch') gameAudio.playStinger(['rare', 'epic', 'legendary'].includes(encounter.fish.rarity) ? 'rare' : 'fish');
+            else gameAudio.playSfx(sound, { volumeScale: .52 });
+          }
+        }
+        if (!cancelled && !terminal && state.activity?.mode === 'underwater' && arrows.size && now - lastKeyAim >= 1000 / 60) {
+          lastKeyAim = now;
+          x = clamp(x + 3 * (Number(arrows.has('ArrowRight')) - Number(arrows.has('ArrowLeft'))), 0, STEER_SCALE);
+          y = clamp(y + 3 * (Number(arrows.has('ArrowDown')) - Number(arrows.has('ArrowUp'))), 0, STEER_SCALE);
+          handlers.current.onAim(x, y);
+        }
+        if (now - lastHud >= 1000 / 30 || state.phase !== previous.phase) {
+          lastHud = now;
+          const hud = fishingHud(encounter, state);
+          const setText = (node: HTMLElement, value: string) => { if (node.textContent !== value) node.textContent = value; };
+          setText(cue, cancelled ? 'Đã hủy lượt' : hud.cue);
+          setText(action, hud.action);
+          action.disabled = cancelled || hud.disabled;
+          element.dataset.phase = state.phase;
+          element.dataset.holding = String(state.controls.action);
+          action.classList.toggle('is-reeling', state.controls.action && state.phase === 'fight');
+          setText(stage, modeName[encounter.stages[state.stageIndex] ?? encounter.mode] +
+            (encounter.stages.length > 1 ? ' · ' + (state.stageIndex + 1) + '/' + encounter.stages.length : ''));
+          setText(condition, Math.max(0, encounter.equipment.durability - state.wear).toFixed(1) + ' / ' + RODS[encounter.equipment.rod].maximum);
+          surface.dataset.steer = String(state.phase === 'fight' && state.activity?.mode === 'underwater');
+          catchReveal.hidden = state.phase !== 'landed' || elapsed < 400;
+          if (!catchReveal.hidden) setText(catchReveal, encounter.fish.labelVi + ' · ' + encounter.sizeCm + ' cm');
+          meter.hidden = !hud.meter;
+          meterCaption.hidden = !hud.meter;
+          if (hud.meter) {
+            const { label, value, low = 0, high = value } = hud.meter;
+            setText(meterCaption, label + ' · ' + Math.round(value * 100) + '%');
+            marker.style.left = value * 100 + '%';
+            zone.style.left = low * 100 + '%';
+            zone.style.width = (high - low) * 100 + '%';
+            meter.dataset.range = String(hud.meter.low !== undefined);
+          }
+          for (const [index, value] of [hud.progress, hud.stamina, hud.overload].entries()) {
+            const progress = readouts[index];
+            if (!progress) continue;
+            const row = progress.parentElement!;
+            row.hidden = value === undefined;
+            if (value !== undefined) progress.value = value;
+          }
+        }
+      }
+      previous = state;
+      frame = requestAnimationFrame(update);
+    };
+    const options = { signal: abort.signal };
+    element.closest('[role=dialog]')?.querySelector<HTMLButtonElement>('[aria-label="Đóng"]')?.addEventListener('click', () => {
+      if (!isFishingTerminal(handlers.current.readState())) gameAudio.playSfx('ui_select');
+    }, options);
+    window.addEventListener('keydown', (event) => {
+      if (!element.closest('[role=dialog]')?.contains(document.activeElement) || cancelAt.current !== null) return;
+      if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+      const state = handlers.current.readState();
+      if (event.code === 'Space' && event.target === action && !isFishingTerminal(state)) {
+        event.preventDefault();
+        if (!event.repeat && !action.disabled) {
+          keyboardHeld = true;
+          void gameAudio.unlock();
+          handlers.current.onAction(true);
+        }
+      }
+      if (state.activity?.mode === 'underwater' && state.phase === 'fight' && event.key.startsWith('Arrow')) {
+        event.preventDefault();
+        if (!arrows.size) { x = state.controls.x; y = state.controls.y; }
+        arrows.add(event.key);
+      }
+    }, options);
+    window.addEventListener('keyup', (event) => {
+      if (event.code === 'Space' && keyboardHeld) {
+        keyboardHeld = false;
+        handlers.current.onAction(false);
+      }
+      arrows.delete(event.key);
+    }, options);
+    window.addEventListener('blur', release, options);
+    window.addEventListener('orientationchange', release, options);
+    document.addEventListener('visibilitychange', release, options);
+    frame = requestAnimationFrame(update);
+    action.focus({ preventScroll: true });
+
+    return () => {
+      abort.abort();
+      cancelAnimationFrame(frame);
+      release();
+    };
+  // The host updates callbacks through handlers and mounts a new view for each encounter.
+  }, [encounter, avatar, avatarSheet, facing]);
+
+  const aim = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    props.onAim(Math.round(clamp((event.clientX - box.left) / box.width) * STEER_SCALE),
+      Math.round(clamp((event.clientY - box.top) / box.height) * STEER_SCALE));
+  };
+  const finishAction = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (actionPointer.current !== event.pointerId) return;
+    actionPointer.current = null;
+    if (event.type === 'pointerup') props.onAction(false);
+    else props.onRelease();
+  };
+  const finishAim = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (dragPointer.current !== event.pointerId) return;
+    dragPointer.current = null;
+    if (event.type !== 'pointerup') props.onRelease();
+  };
+
+  return (
+    <FishingModalFrame title={FISHING_LOCATIONS[encounter.location].label} testId="m3g-fishing-production" onClose={close}>
+      <div ref={panel} className="m3g-fishing">
+        <div className="m3g-fishing__scene">
+          <canvas ref={canvas} width={SCENE_WIDTH} height={SCENE_HEIGHT} tabIndex={0} aria-label="Mặt nước câu cá"
+            onPointerDown={(event) => {
+              if (event.button !== 0 || dragPointer.current !== null || props.readState().activity?.mode !== 'underwater') return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              dragPointer.current = event.pointerId;
+              aim(event);
+            }}
+            onPointerMove={(event) => { if (dragPointer.current === event.pointerId) aim(event); }}
+            onPointerUp={finishAim} onPointerCancel={finishAim} onLostPointerCapture={finishAim}
+          />
+          <div className="m3g-fishing__cue"><span data-stage /><strong data-cue role="status" /></div>
+        </div>
+        <p data-art-error hidden>Chưa tải đủ hình ảnh. Bạn vẫn có thể tiếp tục câu.</p>
+        <div className="m3g-fishing__meters">
+          <span data-meter-caption />
+          <span>Độ bền <strong data-condition /></span>
+          <div data-meter className="m3g-fishing__meter" aria-hidden="true"><b /><i /></div>
+        </div>
+        <button ref={button} type="button" className="m3g-fishing__action" onPointerDown={(event) => {
+          if (event.button !== 0 || actionPointer.current !== null || isFishingTerminal(props.readState())) return;
+          void gameAudio.unlock();
+          actionPointer.current = event.pointerId;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          props.onAction(true);
+        }} onPointerUp={finishAction} onPointerCancel={finishAction} onLostPointerCapture={finishAction}
+        onClick={(event) => {
+          if (isFishingTerminal(props.readState())) close();
+          else if (event.detail === 0) { void gameAudio.unlock(); props.onAction(true); props.onAction(false); }
+        }}>Quăng câu</button>
+        <div className="m3g-fishing__progress">
+          <label hidden>Kéo cá <progress max={1} aria-label="Kéo cá" /></label>
+          <label hidden>Sức cá <progress max={1} aria-label="Sức cá" /></label>
+          <label hidden>Quá tải <progress max={1} aria-label="Quá tải" /></label>
+        </div>
+        <p className="m3g-fishing__catch" data-catch hidden />
+      </div>
+    </FishingModalFrame>
+  );
+}
