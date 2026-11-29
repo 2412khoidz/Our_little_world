@@ -51,9 +51,36 @@ for (const mode of modes) {
 
 test('missing art leaves the production controls usable across repeated mounts', async ({ page, hasTouch }) => {
   test.skip(hasTouch);
+  await page.addInitScript(() => {
+    const pendingFrames = new Set<number>();
+    const listenerSignals = new Set<AbortSignal>();
+    const request = window.requestAnimationFrame.bind(window);
+    const cancel = window.cancelAnimationFrame.bind(window);
+    const addListener = window.addEventListener.bind(window);
+    window.requestAnimationFrame = (callback) => {
+      const frame = request((now) => { pendingFrames.delete(frame); callback(now); });
+      pendingFrames.add(frame);
+      return frame;
+    };
+    window.cancelAnimationFrame = (frame) => { pendingFrames.delete(frame); cancel(frame); };
+    window.addEventListener = (event: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (typeof options === 'object' && options.signal && !listenerSignals.has(options.signal)) {
+        const signal = options.signal;
+        listenerSignals.add(signal);
+        signal.addEventListener('abort', () => listenerSignals.delete(signal), { once: true });
+      }
+      addListener(event, listener, options);
+    };
+    window.addEventListener('DOMContentLoaded', () => {
+      Object.defineProperty(document.body, 'm3gResources', { get: () => [pendingFrames.size, listenerSignals.size].join(',') });
+    }, { once: true });
+  });
   await page.route('**/assets/farming/m3g-fishing.png', (route) => route.abort());
   await page.route('**/assets/audio/**', (route) => route.abort());
   await page.goto(path);
+  const resources = () => page.locator('body').evaluate((body) => Reflect.get(body, 'm3gResources') as string);
+  const baseline = await resources();
+  expect(baseline).toBe('0,0');
   for (let attempt = 0; attempt < 3; attempt++) {
     await page.getByRole('button', { name: 'Thư giãn', exact: true }).click();
     const dialog = page.getByTestId('m3g-fishing-production');
@@ -62,7 +89,38 @@ test('missing art leaves the production controls usable across repeated mounts',
     await expect(dialog.locator('[data-phase]')).not.toHaveAttribute('data-phase', 'prepare');
     await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await expect.poll(resources).toBe(baseline);
   }
+});
+
+test('customized players have distinct rendered avatar palettes', async ({ page, hasTouch }) => {
+  test.skip(hasTouch);
+  await page.goto(path);
+  const palette = async (partner: boolean) => {
+    if (partner) await page.getByLabel('Dùng ngoại hình Nắng').check();
+    await page.getByRole('button', { name: 'Thư giãn', exact: true }).click();
+    const dialog = page.getByTestId('m3g-fishing-production');
+    const canvas = dialog.locator('canvas');
+    await expect(canvas).toHaveAttribute('data-assets', 'ready');
+    const colors = await canvas.evaluate(async (node, x) => {
+      await new Promise(requestAnimationFrame);
+      const pixels = (node as HTMLCanvasElement).getContext('2d')!.getImageData(x, 31, 22, 18).data;
+      const colors = new Set<string>();
+      for (let index = 0; index < pixels.length; index += 4) {
+        const color = pixels.slice(index, index + 3);
+        if (Math.max(...color) < 150) colors.add(color.join(','));
+      }
+      return [...colors].sort();
+    }, partner ? 263 : 35);
+    await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    return colors;
+  };
+  const first = await palette(false);
+  const second = await palette(true);
+  expect(first.length).toBeGreaterThan(3);
+  expect(second.length).toBeGreaterThan(3);
+  expect(first).not.toEqual(second);
 });
 
 test('follow-up stages and reconnect preserve the production canvas and release a held input', async ({ page, hasTouch }) => {

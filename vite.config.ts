@@ -104,6 +104,7 @@ export default defineConfig(({ command, mode }) => {
           'assets/private-audio/**',
           'assets/farm-{spring,fall,winter}-*.png',
           'assets/seasonal-decorations-*.png',
+          'assets/farming/m3g-fishing.*',
           // manifest.webmanifest + PWA icons được inject riêng; glob trùng gây conflicting-entries
           'manifest.webmanifest',
           'icons/pwa-192x192.png',
