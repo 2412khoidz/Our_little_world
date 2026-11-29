@@ -150,6 +150,8 @@ export interface GameEventMap {
     highlightAction?: 'till' | 'water' | 'plant' | 'harvest' | 'fertilize' | 'place_sprinkler' | 'remove_sprinkler';
   };
   'cmd:fishing-visual': import('../shared/art/ranchActionAtlas').FishingVisualCue;
+  'cmd:fishing-position': undefined;
+  'cmd:fishing-close': undefined;
   'cmd:sync-deep-farm': import('../shared/farming/deepFarmState').DeepFarmSnapshot;
   /** React shell → Phaser presentation-only day/night + weather overlay. */
   'cmd:sync-world-clock': import('../shared/world/worldClock').WorldClockPresentation;

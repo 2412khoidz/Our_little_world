@@ -1,9 +1,31 @@
 import { expect, test } from '@playwright/test';
-import { emitVqgJump, enterExtendedWorldGame } from './helpers/extendedWorldVqg';
-import { INITIAL_HOME_STORAGE_QUERY, type PhysicalInventoryView } from '../../src/shared/inventory/physicalInventoryApi';
+import { emitVqgJump, enterExtendedWorldGame, vqgJumpMap } from './helpers/extendedWorldVqg';
+import { INITIAL_HOME_STORAGE_QUERY, INITIAL_PHYSICAL_QUERY, type PhysicalInventoryView } from '../../src/shared/inventory/physicalInventoryApi';
 
 const api = '/api/dev-lan';
 const headers = { 'x-dev-user-id': '11111111-1111-4111-8111-111111111111' };
+
+async function sampleWorldPerformance(page: import('@playwright/test').Page) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Performance.enable');
+    const p95 = await page.evaluate(() => new Promise<number>((resolve) => {
+      const intervals: number[] = [];
+      let previous: number | undefined;
+      function frame(at: number) {
+        if (previous !== undefined) intervals.push(at - previous);
+        previous = at;
+        if (intervals.length < 90) requestAnimationFrame(frame);
+        else resolve(intervals.sort((left, right) => left - right)[85]!);
+      }
+      requestAnimationFrame(frame);
+    }));
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    return { p95Ms: p95, heapMiB: (metrics.find(({ name }) => name === 'JSHeapUsedSize')?.value ?? 0) / 2 ** 20 };
+  } finally {
+    await cdp.detach();
+  }
+}
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
@@ -44,6 +66,10 @@ test('J tills, sows and starts fishing from the real equipped slots', async ({ p
     });
     expect(moved.ok(), await moved.text()).toBe(true);
   }
+  const beforeClaim = await readBag();
+  expect((await request.post(api + '/inventory/physical', {
+    headers, data: { worldId, version: beforeClaim.version, idempotencyKey: 'm3g-starter-tools', query: INITIAL_PHYSICAL_QUERY, command: { kind: 'claim_starter' } },
+  })).ok()).toBe(true);
   const initial = await readBag();
   // The tile directly north of plot 0 in farmPlotContract.v1.json.
   await emitVqgJump(page, 'farm', 16, 9);
@@ -70,8 +96,181 @@ test('J tills, sows and starts fishing from the real equipped slots', async ({ p
   await expect(action).toContainText(/câu/i);
   await expect(action).toBeEnabled();
   await page.keyboard.press('j');
-  const fishing = page.getByTestId('donor-fishing-modal');
+  const fishing = page.getByTestId('m3g-world-fishing');
   await expect(fishing).toBeVisible();
   await fishing.getByRole('button', { name: 'Quăng cần' }).click();
-  await expect.poll(async () => (await readBag()).backpack[3]?.stack?.qty).toBe(initial.backpack[3]!.stack!.qty - 1);
+  const active = page.getByTestId('m3g-fishing-production');
+  await expect(active).toBeVisible();
+  await expect.poll(async () => (await readBag()).backpack[2]?.stack?.metadata?.reserved).toBe(true);
+  await active.getByRole('button', { name: 'Đóng' }).click();
+  await expect(active).toBeHidden();
+  const final = await readBag();
+  expect(final.backpack[2]?.stack?.id).toBe(initial.backpack[2]?.stack?.id);
+  expect(final.backpack[2]?.stack?.metadata?.durability).toBeLessThan(80);
+  expect(final.backpack[2]?.stack?.metadata?.reserved).toBeUndefined();
+});
+
+test('two Dev LAN players keep independent encounters across reload and cancellation', async ({ browser, page, request, baseURL }, info) => {
+  test.skip(info.project.name !== 'chromium-desktop' || process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY !== '1', 'Two-client INV.2 world');
+  expect((await request.post(api + '/reset', { data: {} })).ok()).toBe(true);
+  const seed = await request.post(api + '/seed-couple', { data: {} });
+  const worldId = (await seed.json()).data.world.id as string;
+  test.setTimeout(45_000);
+  const partner = await browser.newContext();
+  try {
+    const other = await partner.newPage();
+    const cues: { mapId?: string; anglerUserId: string; waterTarget?: { x: number; y: number } }[] = [];
+    page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => {
+      const frame = JSON.parse(String(payload));
+      if (frame.type === 'donor_fishing_sync') cues.push(frame.session);
+    }));
+    const entries = await Promise.all([
+      enterExtendedWorldGame(page, baseURL!),
+      (async () => {
+        await other.goto(baseURL + '/?extended-world=1&vqg-capture=1');
+        await other.getByTestId('preset-partner-b').click();
+        const canvas = other.getByTestId('game-canvas-host').locator('canvas');
+        await expect(canvas).toBeVisible();
+        return canvas;
+      })(),
+    ]);
+    const secondHeaders = { 'x-dev-user-id': '22222222-2222-4222-8222-222222222222' };
+    const bag = async (identity: typeof headers) => {
+      const response = await request.get(api + '/inventory/physical', { headers: identity, params: { worldId } });
+      expect(response.ok(), await response.text()).toBe(true);
+      return (await response.json()).data as PhysicalInventoryView;
+    };
+    const session = async (identity: typeof headers) => {
+      const response = await request.get(api + '/fishing', { headers: identity, params: { worldId } });
+      expect(response.ok(), await response.text()).toBe(true);
+      return (await response.json()).data.session;
+    };
+    const practice = async (client: typeof page, identity: typeof headers, player: string) => {
+      await emitVqgJump(client, 'home', 1, 10);
+      await expect.poll(async () => (await bag(identity)).atHome).toBe(true);
+      const response = await request.post(api + '/inventory/physical', { headers: identity, data: {
+        worldId, version: (await bag(identity)).version, idempotencyKey: 'm3g-starter-' + player,
+        query: INITIAL_PHYSICAL_QUERY, command: { kind: 'claim_starter' },
+      } });
+      expect(response.ok(), await response.text()).toBe(true);
+      const rod = (await bag(identity)).backpack.find(({ stack }) => stack?.itemSku === 'rod_basic')!;
+      await vqgJumpMap(client, client.getByTestId('game-canvas-host').locator('canvas'), 'farm', 51, 11);
+      const quick = client.getByTestId('physical-hotbar-' + (rod.index + 1));
+      await expect(quick).toHaveAttribute('data-qty', '1');
+      await quick.click();
+      await expect(quick).toHaveAttribute('aria-pressed', 'true');
+      return rod.index;
+    };
+    const startFishing = async (client: typeof page) => {
+      const active = client.getByTestId('btn-context-primary');
+      await expect(active).toContainText(/câu/i);
+      await client.keyboard.press('j');
+      await client.getByTestId('m3g-world-fishing').getByRole('button', { name: 'Quăng cần' }).click();
+      await expect(client.getByTestId('m3g-fishing-production')).toBeVisible();
+    };
+    const firstIndex = await practice(page, headers, 'first');
+    const secondIndex = await practice(other, secondHeaders, 'second');
+    const profile = process.env.OLW_M3G_C_PROFILE === '1';
+    const baseline = profile ? await sampleWorldPerformance(page) : null;
+    await startFishing(page);
+    const first = await session(headers);
+    await startFishing(other);
+    const second = await session(secondHeaders);
+    expect(first.encounter.sessionId).not.toBe(second.encounter.sessionId);
+    await expect.poll(() => cues.find((cue) => cue.anglerUserId === secondHeaders['x-dev-user-id'] && cue.waterTarget))
+      .toMatchObject({ mapId: 'farm', waterTarget: { x: 824, y: 168 } });
+    expect(await session(headers)).toMatchObject({ encounter: { sessionId: first.encounter.sessionId } });
+    expect(await session(secondHeaders)).toMatchObject({ encounter: { sessionId: second.encounter.sessionId } });
+    expect((await bag(headers)).backpack[firstIndex]?.stack?.metadata?.reserved).toBe(true);
+    if (profile) console.log('M3g-C sampled Chromium', JSON.stringify({ world: baseline, bothFishing: await sampleWorldPerformance(page) }));
+
+    const disabled = await request.post(api + '/donor/fishing/start', { headers, params: { worldId }, data: {} });
+    expect(disabled.status()).toBe(404);
+    const override = await request.post(api + '/fishing', { headers, params: { worldId },
+      data: { kind: 'resume', sessionId: first.encounter.sessionId, seed: 9 } });
+    expect(override.status()).toBe(422);
+
+    await other.reload();
+    await expect(other.getByTestId('game-canvas-host').locator('canvas')).toBeVisible();
+    await vqgJumpMap(other, entries[1], 'farm', 51, 11);
+    const restoredQuick = other.getByTestId('physical-hotbar-' + (secondIndex + 1));
+    await expect(restoredQuick).toHaveAttribute('data-qty', '1');
+    await restoredQuick.click();
+    await expect(restoredQuick).toHaveAttribute('aria-pressed', 'true');
+    await expect(other.getByTestId('btn-context-primary')).toContainText(/câu/i);
+    await other.keyboard.press('j');
+    const otherFishing = other.getByTestId('m3g-fishing-production');
+    await expect(otherFishing).toBeVisible();
+    expect(await session(secondHeaders)).toMatchObject({ encounter: { sessionId: second.encounter.sessionId } });
+    await otherFishing.getByRole('button', { name: 'Đóng' }).click();
+    await expect(otherFishing).toBeHidden();
+    expect((await bag(secondHeaders)).backpack[secondIndex]?.stack?.metadata?.durability).toBeLessThan(80);
+    const ownFishing = page.getByTestId('m3g-fishing-production');
+    await page.keyboard.press('Escape');
+    await expect(ownFishing).toBeHidden();
+    expect((await bag(headers)).backpack[firstIndex]?.stack?.metadata?.reserved).toBeUndefined();
+    await expect(entries[0]).toHaveAttribute('data-map-id', 'farm');
+  } finally {
+    await partner.close();
+  }
+});
+
+test('mobile world casts over HTTP and releases touch input on cancellation', async ({ page, request, baseURL }, info) => {
+  test.skip(info.project.name !== 'chromium-iphone-16-pro-max' || process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY !== '1', 'Touch INV.2 world');
+  test.setTimeout(45_000);
+  expect((await request.post(api + '/reset', { data: {} })).ok()).toBe(true);
+  const seed = await request.post(api + '/seed-couple', { data: {} });
+  const worldId = (await seed.json()).data.world.id as string;
+  const canvas = await enterExtendedWorldGame(page, baseURL!);
+  if (!['localhost', '127.0.0.1'].includes(new URL(baseURL!).hostname)) {
+    expect(await page.evaluate(() => ({ secure: isSecureContext, uuid: typeof crypto.randomUUID })))
+      .toEqual({ secure: false, uuid: 'undefined' });
+  }
+  const bag = async () => {
+    const response = await request.get(api + '/inventory/physical', { headers, params: { worldId } });
+    return (await response.json()).data as PhysicalInventoryView;
+  };
+  await emitVqgJump(page, 'home', 1, 10);
+  await expect.poll(async () => (await bag()).atHome).toBe(true);
+  const claim = await request.post(api + '/inventory/physical', { headers, data: {
+    worldId, version: (await bag()).version, idempotencyKey: 'touch-m3g-tools',
+    query: INITIAL_PHYSICAL_QUERY, command: { kind: 'claim_starter' },
+  } });
+  expect(claim.ok(), await claim.text()).toBe(true);
+  const rod = (await bag()).backpack.find(({ stack }) => stack?.itemSku === 'rod_basic')!;
+  await vqgJumpMap(page, canvas, 'farm', 51, 11);
+  const quick = page.getByTestId('physical-hotbar-' + (rod.index + 1));
+  await expect(quick).toHaveAttribute('data-qty', '1');
+  await quick.tap();
+  await expect(quick).toHaveAttribute('aria-pressed', 'true');
+  const context = page.getByTestId('main-game-touch-actions').getByTestId('btn-context-primary');
+  await expect(context).toContainText(/câu/i);
+  await context.tap();
+
+  const checkpoints: Array<[number, 0 | 1, number, number]> = [];
+  page.on('request', (sent) => {
+    if (!sent.url().includes(api + '/fishing?') || !sent.postData()) return;
+    const data = sent.postDataJSON();
+    if (data.kind === 'checkpoint') checkpoints.push(...data.changes);
+  });
+  await page.getByTestId('m3g-world-fishing').getByRole('button', { name: 'Quăng cần' }).tap();
+  const fishing = page.getByTestId('m3g-fishing-production');
+  const input = fishing.locator('.m3g-fishing__action');
+  await expect(input).toBeEnabled();
+  const cdp = await page.context().newCDPSession(page);
+  const rect = await input.boundingBox();
+  expect(rect).toBeTruthy();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart',
+    touchPoints: [{ x: rect!.x + rect!.width / 2, y: rect!.y + rect!.height / 2 }] });
+  await expect.poll(() => checkpoints.filter(([, pressed]) => pressed === 1).length).toBeGreaterThan(0);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await expect.poll(() => checkpoints.at(-1)?.[1]).toBe(0);
+  await page.setViewportSize({ width: 932, height: 430 });
+  await expect(input).toBeInViewport();
+  await expect(fishing.locator('[data-condition]')).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await expect(fishing.locator('.m3g-fishing')).toHaveAttribute('data-phase', /^(escaped|equipment_failure)$/, { timeout: 15_000 });
+  await fishing.getByRole('button', { name: 'Xong' }).tap();
+  await expect(fishing).toBeHidden();
+  expect((await bag()).backpack[rod.index]?.stack?.metadata?.reserved).toBeUndefined();
 });

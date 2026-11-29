@@ -289,6 +289,7 @@ export function createDevLanHandler({
   getTryHandleFarmDevLan = () => null,
   getTryHandleDonorDevLan = () => null,
   getTryHandlePhysicalInventory = () => null,
+  worldFishingEnabled = false,
   getCreateLivingWorld = () => null,
   getWorldAdminRules = () => null,
   adminEnvironment = process.env,
@@ -596,6 +597,57 @@ export function createDevLanHandler({
   const tradeInvites = new Map();
   const tradeConnections = new Map();
 
+  async function applyPhysicalFishing(module, ctx, request) {
+    const { worldId, userId } = ctx;
+    const activeDb = db;
+    const previous = activeDb.v015;
+    const record = previous.m3gFishing?.[worldId];
+    const oldInventory = previous.physicalInventory?.[worldId];
+    const inventory = module.loadPhysicalGameplayState(activeDb, worldId, V015_CATALOG);
+    const nowMs = serverNow();
+    const result = await module.runDevLanWorldFishing({ worldId, userId, nowMs, body: request,
+      record, inventory, entries: V015_CATALOG, position: ctx.position, placements: ctx.placements,
+      conditions: () => {
+        const conditions = getWorldConditions(worldId)?.(nowMs);
+        if (!conditions) throw new RangeError('Đang tải giờ và thời tiết của ngôi nhà. Thử lại nhé.');
+        return conditions;
+      },
+    });
+    if (result.inventory !== oldInventory || (record ? result.record !== record : Object.keys(result.record).length > 0)) {
+      if (db !== activeDb || db.v015 !== previous) throw new RangeError('Ngôi nhà vừa đổi. Hãy thử lại.');
+      const legacy = { ...previous.inventory };
+      delete legacy[worldId];
+      db.v015 = { ...previous, inventory: legacy,
+        physicalInventory: { ...previous.physicalInventory, [worldId]: result.inventory },
+        m3gFishing: { ...previous.m3gFishing, [worldId]: result.record } };
+      const previousVersions = db.worldStateVersions;
+      const previousDomains = db.domainVersions;
+      let inventoryVersion;
+      if (result.inventory !== oldInventory) {
+        const domain = previousDomains[worldId];
+        db.worldStateVersions = { ...previousVersions };
+        db.domainVersions = { ...previousDomains, [worldId]: domain ? { ...domain } : undefined };
+        inventoryVersion = bumpWorldStateVersion(worldId, 'inventory');
+      }
+      try { saveDb(); } catch (error) {
+        db.v015 = previous;
+        db.worldStateVersions = previousVersions;
+        db.domainVersions = previousDomains;
+        throw error;
+      }
+      if (inventoryVersion) broadcastEvent(worldId, 'world_mutated', { reason: 'inventory', ...inventoryVersion });
+      for (const { session, mapId, point } of result.committedPhases) {
+        const phase = { prepare: 'idle', cast: 'casting', waiting: 'waiting', nibble: 'waiting', bite: 'bite',
+          hook: 'minigame', fight: 'minigame', landed: 'landed', escaped: 'escaped', equipment_failure: 'escaped' }[session.state.phase];
+        broadcastEvent(worldId, 'donor_fishing_sync', { mapId, waterTarget: point, spotId: session.encounter.location,
+          ...(phase === 'landed' ? { spriteUrl: session.encounter.fish.spriteUrl } : {}),
+          phase: session.receipt && phase !== 'landed' ? 'escaped' : phase, previewName: '', progressPermille: 0,
+          pointerNorm: 0, anglerUserId: session.encounter.anglerId, updatedAtMs: nowMs });
+      }
+    }
+    return result.data;
+  }
+
   function runPhysicalRequest(module, context, worldId) {
     const queued = physicalQueue.then(async () => {
       const { req, res, reqUrl, route, userId, body } = context;
@@ -606,6 +658,32 @@ export function createDevLanHandler({
         placements: db.placements[worldId] ?? [],
         orchard: db.v015.deepFarms?.[worldId]?.orchard,
       };
+      if (worldFishingEnabled && route.startsWith('/donor/fishing/')) {
+        sendJson(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Hãy câu cá trực tiếp tại bờ nước.' });
+        return true;
+      }
+      if (route === '/fishing' && !worldFishingEnabled) return false;
+      if (route === '/fishing' && (!worldId || !isWorldMember(worldId, userId) || reqUrl.searchParams.get('worldId') !== worldId)) {
+        sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Bạn không thuộc ngôi nhà này.' });
+        return true;
+      }
+      if (route === '/fishing') {
+        if (req.method !== 'POST' && req.method !== 'GET') return false;
+        if (req.method === 'POST') await getWorldAdminRules();
+        try {
+          const data = await applyPhysicalFishing(module, physicalContext, req.method === 'GET' ? null : body);
+          sendJson(res, 200, { ok: true, data });
+        } catch (error) {
+          const invalid = error instanceof RangeError || error?.name === 'ZodError';
+          sendJson(res, invalid ? 422 : 503, { ok: false, code: invalid ? 'VALIDATION_ERROR' : 'UNAVAILABLE',
+            message: error instanceof RangeError ? error.message : invalid ? 'Yêu cầu câu cá không hợp lệ.' : 'Chưa lưu được lượt câu. Hãy thử lại.' });
+        }
+        return true;
+      }
+      if (worldFishingEnabled && db.v015.m3gFishing?.[worldId] && isWorldMember(worldId, userId)) {
+        await applyPhysicalFishing(module, physicalContext, null);
+        physicalContext.db = db;
+      }
       if (route === '/inventory/physical-trade') {
         const partnerId = db.memberships[worldId]?.find((entry) => entry.userId !== userId)?.userId;
         return module.handlePhysicalTrade({ ...physicalContext, partnerId, tradeSessions, tradeInvites, tradeConnections,
@@ -1497,7 +1575,7 @@ export function createDevLanHandler({
       if (handledBilliards) return;
 
       const physicalWorldId = String(body.worldId ?? reqUrl.searchParams.get('worldId') ?? '').trim();
-      const physicalRequest = /^\/(inventory|farm|donor|pet|mailbox|dev-console)(\/|$)/.test(route);
+      const physicalRequest = /^\/(inventory|farm|fishing|donor|pet|mailbox|dev-console)(\/|$)/.test(route);
       const physicalModule = physicalRequest ? await getTryHandlePhysicalInventory() : null;
       if (physicalRequest && db.v015?.physicalInventory?.[physicalWorldId] && !physicalModule) {
         sendJson(res, 409, { ok: false, code: 'VALIDATION_ERROR', message: 'Hãy mở save này bằng chế độ túi đồ INV.2.' });
@@ -1661,6 +1739,7 @@ export function devLanServerPlugin(options = {}) {
         adminEnvironment: options.adminEnvironment,
         getCreateLivingWorld: () => createLivingWorld,
         getTryHandlePhysicalInventory: () => physicalRoute,
+        worldFishingEnabled: physicalEnabled,
         getTryHandleFarmDevLan: () => tryHandleFarmDevLan ?? farmRoutePromise,
         getTryHandleDonorDevLan: () => tryHandleDonorDevLan ?? donorRoutePromise,
         getServerPort: () => {

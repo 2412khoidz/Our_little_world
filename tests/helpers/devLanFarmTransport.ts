@@ -39,17 +39,20 @@ export async function farmTransport(root: string, worldId: string, userId: strin
     throw error;
   }
   let seq = 0;
+  async function standOnTile(tileX: number, tileY: number) {
+    const pong = waitFor(socket, 'pong');
+    socket.send(JSON.stringify({ type: 'movement', packet: { worldId, userId, sessionId,
+      seq: ++seq, mapId: 'farm', facing: 'down', anim: 'idle',
+      x: (tileX + 0.5) * 16, y: (tileY + 0.5) * 16 } }));
+    socket.send(JSON.stringify({ type: 'ping', clientSentMonoMs: performance.now() }));
+    await pong;
+  }
   return {
     close() { socket.terminate(); },
+    standOnTile,
     async standAt(plotId: number) {
       const tile = plotAnchors[plotId];
-      if (!tile) return;
-      const pong = waitFor(socket, 'pong');
-      socket.send(JSON.stringify({ type: 'movement', packet: { worldId, userId, sessionId,
-        seq: ++seq, mapId: 'farm', facing: 'down', anim: 'idle',
-        x: (tile.tileX + 0.5) * 16, y: (tile.tileY + 0.5) * 16 } }));
-      socket.send(JSON.stringify({ type: 'ping', clientSentMonoMs: performance.now() }));
-      await pong;
+      if (tile) await standOnTile(tile.tileX, tile.tileY);
     },
   };
 }

@@ -256,6 +256,7 @@ export class PhysicalInventoryEdit {
     checkPhysicalIndex(container, address.index);
     const stack = container.slots[address.index];
     if (!stack || stack.id !== stackId) physicalError('VERSION_CONFLICT', 'Món đồ ở ô này vừa thay đổi.');
+    if (stack.metadata?.reserved) physicalError('PROTECTED', 'Món đồ đang được giữ cho một giao dịch.');
     if (!allowLocked && container.locked[address.index]) physicalError('PROTECTED', 'Ô này đang được khóa.');
     checkAmount(qty, stack.qty);
     return { container, stack };
@@ -481,6 +482,7 @@ export function editBasicPhysicalInventory(edit: PhysicalInventoryEdit, command:
   checkPhysicalIndex(dest, command.to.index);
   if (dest.locked[command.to.index]) physicalError('PROTECTED', 'Ô đích đang được khóa.');
   const target = dest.slots[command.to.index];
+  if (target?.metadata?.reserved) physicalError('PROTECTED', 'Món đồ đang được giữ cho một giao dịch.');
   if (target?.metadata?.starterOwner && command.from.container !== 'backpack')
     physicalError('PROTECTED', 'Dụng cụ cơ bản gắn với ba lô của bạn.');
   if (target && !canStackPhysical(stack, target, edit.catalog)) {

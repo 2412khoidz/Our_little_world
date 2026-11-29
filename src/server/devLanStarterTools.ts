@@ -8,6 +8,8 @@ const TOOL_FAMILIES = [
   ['tool_watering_can', 'tool_can_copper', 'tool_can_iron', 'tool_can_gold'],
   ['water_pitcher'],
   ['rod_basic', 'rod_sturdy', 'rod_bamboo'],
+  ['line_basic', 'line_flexible', 'line_reinforced', 'line_heavy'],
+  ['hook_standard', 'hook_small', 'hook_large', 'hook_deep'],
   ['tool_shovel'],
 ] as const;
 

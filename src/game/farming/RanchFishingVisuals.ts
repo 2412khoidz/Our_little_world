@@ -10,6 +10,7 @@ import { CANONICAL_FISH_CATALOG } from '../../shared/donor/fishing/canonicalFish
 const WATER_OFFSETS: Readonly<Record<string, readonly [number, number]>> = {
   farm_pond_fishing: [0.5, -2],
   forest_canvas_stream: [1, 1],
+  forest_stream_fishing: [1, 0],
   beach_pier_fishing: [4, -2],
   beach_cove_fishing: [2, 1],
   outdoor_fishing: [0, 1.5],
@@ -78,7 +79,7 @@ export class RanchFishingVisuals {
     const now = performance.now();
     if (entry?.cue.phase === cue.phase) {
       if (cue.phase !== 'landed' && cue.phase !== 'escaped') {
-        entry.expiresAt = now + 25_000;
+        entry.expiresAt = now + (cue.waterTarget ? 90_000 : 25_000);
         entry.cue = cue;
       }
       return false;
@@ -95,7 +96,7 @@ export class RanchFishingVisuals {
         spot: nearby.spot,
         cue,
         startedAt: now,
-        expiresAt: now + 25_000,
+        expiresAt: now + (cue.waterTarget ? 90_000 : 25_000),
         rod: this.scene.add.image(0, 0, ROD_KEY).setOrigin(0.25, 0.75),
         bobber: this.scene.add.sprite(0, 0, RANCH_FISHING_ATLAS, 'bobber_float_0'),
         line: this.scene.add.graphics(),
@@ -108,7 +109,7 @@ export class RanchFishingVisuals {
     entry.cue = cue;
     entry.startedAt = now;
     const terminal = cue.phase === 'landed' || cue.phase === 'escaped';
-    entry.expiresAt = now + (terminal ? RESULT_MS : 25_000);
+    entry.expiresAt = now + (terminal ? RESULT_MS : cue.waterTarget ? 90_000 : 25_000);
     const strip = fishingStripForPhase(cue.phase);
     if (strip) entry.bobber.play(strip, true);
     entry.bobber.setVisible(Boolean(strip));
@@ -152,7 +153,9 @@ export class RanchFishingVisuals {
       }
       const scale = this.tileSize / 16;
       const age = now - entry.startedAt;
-      const sign = spot.waterX >= avatar.x ? 1 : -1;
+      const waterX = cue.waterTarget?.x ?? spot.waterX;
+      const waterY = cue.waterTarget?.y ?? spot.waterY;
+      const sign = waterX >= avatar.x ? 1 : -1;
       const casting = cue.phase === 'casting';
       const reeling = cue.phase === 'minigame' || cue.phase === 'reeling';
       const cast = casting ? Math.min(1, age / 260) : 1;
@@ -166,8 +169,8 @@ export class RanchFishingVisuals {
         .setPosition(handX, handY).setRotation(-sign * tilt);
       const tipX = handX + Math.round(10 * scale * sign * Math.cos(tilt));
       const tipY = handY - Math.round((9 + 5 * Math.sin(tilt)) * scale);
-      const x = Math.round(tipX + (spot.waterX - tipX) * (cast - pull));
-      const y = Math.round(tipY + (spot.waterY - tipY) * (cast - pull) - (Math.sin(cast * Math.PI) * 16 + (reel?.liftPx ?? 0)) * scale);
+      const x = Math.round(tipX + (waterX - tipX) * (cast - pull));
+      const y = Math.round(tipY + (waterY - tipY) * (cast - pull) - (Math.sin(cast * Math.PI) * 16 + (reel?.liftPx ?? 0)) * scale);
       bobber.setPosition(x, y).setDepth(avatar.depth + 2);
       line.clear().setDepth(avatar.depth + 1);
       if (cue.phase !== 'landed') {

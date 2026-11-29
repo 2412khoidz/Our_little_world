@@ -8,7 +8,7 @@ import { MAX_FISHING_TICKS, type FishingCastContext, type FishingEncounter } fro
 import { STEER_SCALE, type FishingState } from '../../shared/fishing/progression/engine';
 
 type Actor = Pick<FishingCastContext, 'worldId' | 'anglerId'>;
-type CastContext = Omit<FishingCastContext, 'seed' | 'sessionId' | 'worldId' | 'anglerId'>;
+type CastContext = Omit<FishingCastContext, 'seed' | 'sessionId' | 'worldId' | 'anglerId'> & { depth?: number };
 type Receipt = NonNullable<FishingAuthoritySession['receipt']>;
 
 const slot = z.strictObject({ index: z.number().int().nonnegative(), stackId: z.string().min(1).max(128) });
@@ -18,6 +18,7 @@ const tick = z.number().int().min(1).max(MAX_FISHING_TICKS);
 const coordinate = z.number().int().min(0).max(STEER_SCALE);
 const requestSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cast'), castId: id, location, depth: z.number().min(0).max(1),
+    target: z.strictObject({ x: z.number().int().nonnegative(), y: z.number().int().nonnegative() }).optional(),
     gear: z.strictObject({ rod: slot, line: slot, hook: slot, bait: slot.optional() }) }),
   z.strictObject({ kind: z.literal('checkpoint'), sessionId: id, throughTick: tick,
     changes: z.array(z.tuple([tick, z.union([z.literal(0), z.literal(1)]), coordinate, coordinate])).max(96) }),
@@ -95,7 +96,8 @@ export async function applyWorldFishingRequest(repository: WorldFishingRepositor
         return snapshot(current);
       }
       const context = tx.reserveCast(request);
-      const next = startFishingSession({ ...context, ...actor }, { location: request.location, depth: request.depth }, current, nowMs);
+      const { depth, ...resolved } = context;
+      const next = startFishingSession({ ...resolved, ...actor }, { location: request.location, depth: depth ?? request.depth }, current, nowMs);
       tx.attachReservation(next.encounter.sessionId);
       tx.saveSession(next);
       tx.saveCast(request.castId, { fingerprint, sessionId: next.encounter.sessionId });

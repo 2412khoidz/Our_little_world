@@ -4,6 +4,8 @@ import type { TidefallFishingPhase } from './tidefall-phaser/tidefallFishingFsm'
 
 /** Couple-visible fishing session on Dev LAN (same world = same spot state). */
 export interface DonorFishSessionView {
+  readonly mapId?: string;
+  readonly waterTarget?: { x: number; y: number };
   readonly spotId: DonorFishingSpotId;
   readonly previewName: string;
   readonly phase: TidefallFishingPhase;

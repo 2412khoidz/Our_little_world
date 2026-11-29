@@ -146,6 +146,7 @@ import { IosInstallModal } from '../features/pwa/IosInstallModal';
 import { PwaStatusBanner } from '../features/pwa/PwaStatusBanner';
 import { getIslandZoneMeta } from '../shared/world/worldGraph';
 
+const DevLanFishing = import.meta.env.DEV ? lazy(() => import('../features/fishing/DevLanFishingModal')) : null;
 const PhysicalTrade = import.meta.env.DEV ? lazy(() => import('../features/inventory/PhysicalTrade')) : null;
 const PhysicalInventoryPilot = import.meta.env.DEV
   ? lazy(() => import('../features/inventory/PhysicalInventoryPilot'))
@@ -561,6 +562,7 @@ function MainCoupleApp({
     const id = window.setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [currentMapId, backend.farm, farmClockAnchor]);
+  const [donorFishingFacing, setDonorFishingFacing] = useState<Direction>('down');
   const [donorChillFishingSpot, setDonorChillFishingSpot] = useState<DonorFishingSpotId>('meadow_pond');
   const [initialWorkshopId, setInitialWorkshopId] = useState<WorkshopId>();
   const [donorWorkshopFocus, setDonorWorkshopFocus] = useState<DonorWorkshopFocus | undefined>(undefined);
@@ -2521,6 +2523,7 @@ function MainCoupleApp({
         });
       },
       openFishing(spotId = 'meadow_pond') {
+        setDonorFishingFacing(localTileRef.current.facing);
         setDonorChillFishingSpot(parseDonorFishingSpot(spotId));
         setActiveModal('donor_fishing');
       },
@@ -3210,6 +3213,7 @@ function MainCoupleApp({
         onOpenHomeStorage={backend.inventory?.physical ? () => setActiveModal('home_storage') : undefined}
         onCloseTopModal={() => {
           if (activeNpcDialogue) setActiveNpcDialogue(null);
+          else if (DevLanFishing && backend.inventory?.physical && activeModal === 'donor_fishing') gameEventBus.emit('cmd:fishing-close');
           else if (activeModal) setActiveModal(null);
           else if (previewNotice) setPreviewNotice(null);
         }}
@@ -3293,6 +3297,7 @@ function MainCoupleApp({
         onOpenDonorFishing={
           donorLanPlayable && worldId
             ? (spotId) => {
+                setDonorFishingFacing(localTileRef.current.facing);
                 setDonorChillFishingSpot(parseDonorFishingSpot(spotId));
                 setActiveModal('donor_fishing');
               }
@@ -3565,7 +3570,7 @@ function MainCoupleApp({
             import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('v03_proto') : undefined
           }
           onOpenDonorFishing={
-            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId
+            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId && !backend.inventory?.physical
               ? () => setActiveModal('donor_fishing')
               : undefined
           }
@@ -3702,7 +3707,7 @@ function MainCoupleApp({
           }
           onOpenBilliards={handleOpenBilliards}
           onOpenDonorFishing={
-            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId
+            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId && !backend.inventory?.physical
               ? () => setActiveModal('donor_fishing')
               : undefined
           }
@@ -4038,7 +4043,18 @@ function MainCoupleApp({
         </>
       )}
 
-      {donorLanPlayable && activeModal === 'donor_fishing' && worldId && (
+      {DevLanFishing && donorLanPlayable && backend.inventory?.physical && activeModal === 'donor_fishing' && worldId && (
+        <Suspense fallback={null}><DevLanFishing worldId={worldId} spot={donorChillFishingSpot}
+          rod={physicalHeldItem?.itemSku?.startsWith('rod_') ? physicalHeldItem.physicalSource : undefined}
+          avatar={localMember?.avatarConfig ?? DEFAULT_AVATAR_PARTNER_A} facing={donorFishingFacing}
+          onClose={() => {
+            gameEventBus.emit('cmd:fishing-visual', { spotId: donorChillFishingSpot, phase: 'idle' });
+            setActiveModal(null);
+          }}
+          onInventoryRefresh={refreshInventorySnapshot} /></Suspense>
+      )}
+
+      {donorLanPlayable && !backend.inventory?.physical && activeModal === 'donor_fishing' && worldId && (
         <ChillFishingModal
           worldId={worldId}
           spotId={donorChillFishingSpot}

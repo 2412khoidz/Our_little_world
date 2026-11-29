@@ -7,6 +7,7 @@ import type { FurniturePlacement, MapId } from '../shared/types';
 import { z } from 'zod';
 import { physicalHasKibble } from './devLanPhysicalGameplay';
 export { isPhysicalGameplayRoute, preparePhysicalGameplay } from './devLanPhysicalGameplay';
+export { runDevLanWorldFishing } from './fishing/devLanWorldFishing';
 import { canReachHomeStorage } from '../shared/interaction/mainGameWorldAnchors';
 import type { FarmShippingMeta } from '../shared/farming/farmShipping';
 import { editPhysicalEconomy, physicalSaleChannel } from '../shared/inventory/physicalInventoryEconomy';

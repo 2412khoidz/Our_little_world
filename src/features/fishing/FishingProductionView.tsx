@@ -19,6 +19,7 @@ export interface FishingProductionProps {
   readState: () => FishingState;
   /** Increment after applying an authoritative reconnect snapshot for this encounter. */
   syncEpoch?: number;
+  statusMessage?: string;
   onAction: (held: boolean) => void;
   onAim: (x: number, y: number) => void;
   onRelease: () => void;
@@ -254,6 +255,7 @@ export function FishingProductionView(props: FishingProductionProps) {
   return (
     <FishingModalFrame title={FISHING_LOCATIONS[encounter.location].label} testId="m3g-fishing-production" onClose={close}>
       <div ref={panel} className="m3g-fishing" onContextMenu={(event) => event.preventDefault()}>
+        {props.statusMessage && <p role="status">{props.statusMessage}</p>}
         <div className="m3g-fishing__scene">
           <canvas ref={canvas} width={SCENE_WIDTH} height={SCENE_HEIGHT} tabIndex={0} aria-label="Mặt nước câu cá"
             onPointerDown={beginAim} onPointerMove={moveAim}
