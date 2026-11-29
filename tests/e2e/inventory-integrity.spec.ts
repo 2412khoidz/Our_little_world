@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import type { InventorySnapshot } from '../../src/shared/inventory/inventoryTypes';
-import { vqgJumpMap } from './helpers/extendedWorldVqg';
+import { emitVqgJump } from './helpers/extendedWorldVqg';
 
 const api = '/api/dev-lan';
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -44,6 +44,15 @@ async function enter(page: Page, identity = 'partner-a') {
   await openInventory(page);
 }
 
+async function standNorthOfMainPlot(page: Page, plotIndex: number) {
+  const canvas = page.getByTestId('game-canvas-host').locator('canvas');
+  const x = 16 + plotIndex;
+  await emitVqgJump(page, 'farm', x, 9);
+  await expect(canvas).toHaveAttribute('data-map-id', 'farm');
+  await expect(canvas).toHaveAttribute('data-player-tile-x', String(x));
+  await expect(canvas).toHaveAttribute('data-player-tile-y', '9');
+}
+
 function slot(page: Page, index: number, kind = 'bag') {
   return page.getByTestId('nuvora-inventory-grid').locator(`[data-slot-kind="${kind}"][data-slot-index="${index}"]`);
 }
@@ -79,12 +88,10 @@ test.describe('Inventory authority', () => {
     await expect(wheat).toHaveAttribute('data-item-qty', '5');
     let { version } = await get<{ version: number; walletCoins: number }>(request, '/farm?worldId=' + worldId);
     for (let plotIndex = 0; plotIndex < 5; plotIndex += 1) {
+      await standNorthOfMainPlot(page, plotIndex);
       for (const action of ['till', 'plant'] as const) {
         if (!isMobile && plotIndex === 4 && action === 'plant') {
           await page.getByRole('button', { name: 'Đóng' }).click();
-          const canvas = page.getByTestId('game-canvas-host').locator('canvas');
-          // Stand just north of farm_main_4. The game still resolves and sends the planting action.
-          await vqgJumpMap(page, canvas, 'farm', 20, 9);
           await page.getByTestId('game-hotbar').getByRole('button', { name: /hạt giống lúa mì/i }).click();
           const plant = page.getByRole('button', { name: /Gieo Hạt giống lúa mì/i });
           await expect(plant).toBeVisible();
@@ -282,6 +289,7 @@ test.describe('Inventory authority', () => {
     await post(request, '/farm/buy-seed', { worldId, seedSku: newItem.sku, qty: 1, idempotencyKey: 'overflow-buy' });
     await expect(modal.getByTestId('nuvora-cell-' + newItem.sku)).toHaveAttribute('data-item-qty', '1');
     const farm = () => get<{ version: number; plots: { ready: boolean }[] }>(request, '/farm?worldId=' + worldId);
+    await standNorthOfMainPlot(page, 0);
     for (const action of ['till', 'plant'] as const) {
       await post(request, '/farm/apply', {
         worldId, action, farmVersion: (await farm()).version, plotIndex: 0,
@@ -332,6 +340,7 @@ test.describe('Inventory authority', () => {
       const apply = (client: Page, userId: string, action: string, farmVersion: number) =>
         mutate(client, userId, '/farm/apply', { action, plotIndex: 0, farmVersion,
           ...(action === 'plant' ? { seedSku: 'seed_wheat' } : {}), idempotencyKey: action + userId });
+      await Promise.all([standNorthOfMainPlot(page, 0), standNorthOfMainPlot(other, 0)]);
       expect((await apply(page, owner, 'till', (await farm()).version)).ok()).toBe(true);
       expect((await apply(page, owner, 'plant', (await farm()).version)).ok()).toBe(true);
       await expect.poll(async () => (await farm()).plots[0]?.ready, { timeout: 12_000 }).toBe(true);

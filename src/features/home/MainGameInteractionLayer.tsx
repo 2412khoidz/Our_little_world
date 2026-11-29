@@ -6,6 +6,7 @@ import type { InteractableTarget } from '../../shared/interaction/interactionTyp
 import { farmPlotAnchorIdForIndex, farmPlotTileForIndex } from '../../shared/farming/farmPlotIndex';
 import { isFarmPlotPixelAdjacent } from '../../shared/farming/farmAdjacency';
 import { MobileHudControl } from './mobile/MobileHudControl';
+import { CropGrowthTimer } from './CropGrowthTimer';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DoorOpen, Hand, MessageCircle, PackageMinus, Sparkles, Store } from 'lucide-react';
 import '../../ui/designSystem/gameUiTokens.css';
@@ -187,6 +188,7 @@ export interface MainGameInteractionLayerProps {
   donorLanPlayable?: boolean;
   farmPlotByIndex?: ReadonlyMap<number, FarmPlotView>;
   farmServerNowMs?: number;
+  farmPlotSampledAtMs?: number;
   onNotice: (message: string, isError?: boolean) => void;
   /** Keeps hotbar + touch J above pet-care vignette. */
   petCareOverlayActive?: boolean;
@@ -226,6 +228,7 @@ export function MainGameInteractionLayer({
   donorLanPlayable = false,
   farmPlotByIndex,
   farmServerNowMs,
+  farmPlotSampledAtMs,
   onNotice,
   petCareOverlayActive = false,
   hotbarBindings,
@@ -564,6 +567,9 @@ export function MainGameInteractionLayer({
 
   return (
     <>
+      {!petCareHud && currentMapId === 'farm' && farmPlotByIndex && (
+        <CropGrowthTimer plots={farmPlotByIndex} nowMs={farmServerNowMs ?? 0} sampledAtMs={farmPlotSampledAtMs ?? 0} />
+      )}
       {touchActions && (resolution.primary || resolution.secondary) && (
         <div
           className={`main-game-touch-actions ${petCareHud ? 'main-game-touch-actions--pet-care' : ''}`}

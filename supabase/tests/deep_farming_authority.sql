@@ -15,6 +15,11 @@ DECLARE
   farm_snap jsonb;
   ord_id text;
   job_id text;
+  v_crop jsonb;
+  v_now bigint;
+  v_version integer;
+  v_previous integer;
+  v_next integer;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', current_setting('olw.test.owner'), true);
   w := public.create_couple_world('Deep Farm SQL', 'Owner', '{}');
@@ -42,6 +47,54 @@ BEGIN
   ASSERT res->'snapshot'->'farm'->'plots'->0->>'fertilizer' = 'fert_quality';
   res := public.farm_apply(w, 1, 'place_sprinkler', NULL, (res->'snapshot'->>'version')::integer, 'sql-spr-1', NULL, 'sprinkler_basic', NULL, true);
   ASSERT res->'snapshot'->'farm'->'plots'->1->>'sprinkler' = 'sprinkler_basic';
+
+  -- Hold the first half of a crop in its previous season. A later build must
+  -- use the same accumulated value, and harvesting must use that projection.
+  v_now := 28 * 900000;
+  v_crop := jsonb_build_object('cropSku', 'carrot', 'plantedAtMs', v_now - 10000, 'waterCount', 0);
+  v_previous := public._farm_growth_duration('00000000-0000-4000-8000-000000000001', 0, v_crop, v_now - 1, 0, false);
+  v_next := public._farm_growth_duration('00000000-0000-4000-8000-000000000001', 0, v_crop, v_now, 0, false);
+  ASSERT v_next > v_previous;
+  v_crop := v_crop || jsonb_build_object('growth', jsonb_build_object('version', 1, 'atMs', v_now, 'progress', 1));
+  ASSERT (public._farm_growth_checkpoint('00000000-0000-4000-8000-000000000001', '{"plots":[]}', jsonb_build_object('plotId',0,'crop',v_crop),
+    v_now + 1)->>'progress')::numeric = 1;
+  ASSERT (public._farm_growth_checkpoint('00000000-0000-4000-8000-000000000001', '{"plots":[]}', jsonb_build_object('plotId',0,'crop',v_crop),
+    v_now - 1)->>'progress')::numeric = 1;
+  ASSERT public._farm_growth_ready_at(w, '{"plots":[]}', jsonb_build_object('plotId',0,'crop',v_crop),
+    v_crop->'growth', v_now + 1) = v_now;
+  ASSERT public._farm_growth_ready_at(w, '{"plots":[]}', '{"plotId":120,"crop":{"cropSku":"wheat","waterCount":0}}',
+    '{"version":1,"atMs":800000,"progress":0.5}', 800000) = 950000;
+  v_crop := jsonb_set(v_crop, '{growth,progress}', '0.5'::jsonb);
+  ASSERT abs((public._farm_growth_checkpoint('00000000-0000-4000-8000-000000000001', '{"plots":[]}', jsonb_build_object('plotId',0,'crop',v_crop),
+    v_now + v_next / 4)->>'progress')::numeric - 0.75) < 0.00001;
+
+  PERFORM public._inventory_adjust_quality(w, 'shared', 'seed_tomato', 1, 'normal');
+  res := public.farm_apply(w, 0, 'plant', 'seed_tomato', NULL, 'sql-tomato');
+  ASSERT res->'snapshot'->'farm'->'plots'->0->'crop'->>'regrowRemaining' = '3';
+  ASSERT (res->'snapshot'->'plots'->0->>'harvestReadyAtMs')::bigint > (res->'snapshot'->>'serverNowMs')::bigint;
+  UPDATE public.world_farm_worlds
+    SET farm_json = jsonb_set(farm_json, '{plots,0,crop,growth,progress}', '1'::jsonb)
+    WHERE world_id = w;
+  v_version := (res->'snapshot'->>'version')::integer;
+  res := public.farm_apply(w, 0, 'harvest', NULL, v_version, 'sql-harvest-tomato');
+  ASSERT res->'snapshot'->'farm'->'plots'->0->'crop'->>'regrowRemaining' = '2';
+  ASSERT res->'snapshot'->'plots'->0->>'ready' = 'false';
+  ASSERT res = public.farm_apply(w, 0, 'harvest', NULL, v_version, 'sql-harvest-tomato');
+  BEGIN
+    PERFORM public.farm_apply(w, 0, 'harvest', NULL, v_version, 'sql-harvest-tomato', NULL, NULL, 'tool_sickle_wide');
+    RAISE EXCEPTION 'changed payload accepted';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    ASSERT SQLERRM = 'IDEMPOTENCY_CONFLICT', SQLERRM;
+  END;
+  PERFORM set_config('request.jwt.claim.sub', current_setting('olw.test.partner'), true);
+  BEGIN
+    PERFORM public.farm_apply(w, 0, 'harvest', NULL, v_version, 'sql-harvest-tomato');
+    RAISE EXCEPTION 'changed actor accepted';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    ASSERT SQLERRM = 'IDEMPOTENCY_CONFLICT', SQLERRM;
+  END;
+  ASSERT public._farm_shared_any_qty(w, 'tomato') = (res->'harvested'->0->>'qty')::integer;
+  PERFORM set_config('request.jwt.claim.sub', current_setting('olw.test.owner'), true);
 
   -- Owner plants flower bed
   res := public.farm_apply_deep_action(

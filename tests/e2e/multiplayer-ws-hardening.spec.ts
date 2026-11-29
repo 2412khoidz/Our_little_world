@@ -90,21 +90,11 @@ test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics &
         headers: { 'x-dev-user-id': MAY_ID },
       });
       const worldId = ((await worldSnap.json()) as { data: { world: { id: string } } }).data.world.id;
-      const farmSnapRes = await request.get(`${DEV_LAN}/farm?worldId=${worldId}`, {
+      const buy = await request.post(`${DEV_LAN}/farm/buy-seed`, {
         headers: { 'x-dev-user-id': MAY_ID },
+        data: { worldId, seedSku: 'seed_wheat', qty: 1, idempotencyKey: 'e2e-net1-buy-seed' },
       });
-      const farmVer = ((await farmSnapRes.json()) as { data: { version: number } }).data.version;
-      const tillRes = await request.post(`${DEV_LAN}/farm/apply`, {
-        headers: { 'x-dev-user-id': MAY_ID },
-        data: {
-          worldId,
-          plotIndex: 0,
-          action: 'till',
-          farmVersion: farmVer,
-          idempotencyKey: 'e2e-net1-till-0',
-        },
-      });
-      expect(tillRes.ok()).toBe(true);
+      expect(buy.ok()).toBe(true);
 
       await expect
         .poll(async () => Number(await pageB.getByTestId('diag-state-version').textContent()))

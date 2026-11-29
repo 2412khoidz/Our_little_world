@@ -410,6 +410,9 @@ export class WorldScene extends Phaser.Scene {
   private touchFarmListeners: AbortController | null = null;
   private hoveredFarmPlotId: number | null = null;
   private hoveredFarmTile: GridPoint | null = null;
+  private farmTimerTile: GridPoint | null = null;
+  private farmTimerVisible = false;
+  private lastFarmTimerFrame = -Infinity;
   private farmVisualRevision: { worldId: string; version: number; nowMs: number } | null = null;
   private farmPlotsCache: readonly import('../../shared/farming/farmSnapshotTypes').FarmPlotView[] = [];
   private deepFarmCache: DeepFarmSnapshot | null = null;
@@ -756,6 +759,7 @@ export class WorldScene extends Phaser.Scene {
     this.pathQueue = [];
     this.hoveredFarmPlotId = null;
     this.hoveredFarmTile = null;
+    this.setFarmTimerTile(null);
     this.farmHoverGraphics?.clear();
     this.tapMarker?.clear();
     this.mailboxBadge?.destroy();
@@ -1578,6 +1582,7 @@ export class WorldScene extends Phaser.Scene {
 
     canvas.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'touch' || !this.touchFarmAvailable() || this.farmTouch?.pointerId != null) return;
+      this.setFarmTimerTile(null);
       this.cancelFarmTouch();
       void gameAudio.unlock();
       const tile = tileAt(event);
@@ -1617,6 +1622,7 @@ export class WorldScene extends Phaser.Scene {
       }
       if (!gesture.dragged) {
         const tile = gesture.tile;
+        this.setFarmTimerTile(tile);
         if (!tile || !gesture.visited.has(farmPlotIndexForTile(tile.tileX, tile.tileY)!)) {
           if (tile && this.isTouchFarmAction(tile)) this.approachTouchPlot(tile);
           else this.handleWorldTap(worldPoint(event));
@@ -1635,6 +1641,9 @@ export class WorldScene extends Phaser.Scene {
     };
     canvas.addEventListener('pointercancel', cancelPointer, options);
     canvas.addEventListener('lostpointercapture', cancelPointer, options);
+    canvas.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'touch') this.setFarmTimerTile(null);
+    }, options);
     window.addEventListener('orientationchange', () => this.cancelFarmTouch(), options);
     window.addEventListener('resize', () => this.cancelFarmTouch(), options);
     window.addEventListener('blur', () => this.cancelFarmTouch(), options);
@@ -1789,6 +1798,7 @@ export class WorldScene extends Phaser.Scene {
       if (!this.decorateState.active) {
         if (this.currentMapId === 'farm') {
           this.hoveredFarmTile = { tileX, tileY };
+          this.setFarmTimerTile(this.hoveredFarmTile);
           this.redrawFarmHoverHighlight(tileX, tileY);
         } else {
           this.hoveredFarmTile = null;
@@ -3115,6 +3125,7 @@ export class WorldScene extends Phaser.Scene {
     this.environmentPreview?.update(deltaMs);
     if (this.worldClockPresentation) this.worldLighting?.apply(this.worldClockPresentation, deltaMs);
     this.syncCameraDataset();
+    this.emitFarmTimerAnchor(time);
     this.emitLocalMovement(this.localMoving ? 'walk' : 'idle');
 
     if (now - this.lastDiagnosticsAtMs >= 500) {
@@ -4819,6 +4830,50 @@ export class WorldScene extends Phaser.Scene {
       facing: this.localFacing,
       interactables,
       economyPlayable: isDonorEconomyUiEnabled(),
+    });
+  }
+
+  private setFarmTimerTile(tile: GridPoint | null): void {
+    this.farmTimerTile = tile;
+    if (!tile && this.farmTimerVisible) {
+      this.farmTimerVisible = false;
+      gameEventBus.emit('evt:farm-timer-anchor', null);
+    }
+  }
+
+  private emitFarmTimerAnchor(time: number): void {
+    const tile = this.farmTimerTile;
+    if (!tile || time - this.lastFarmTimerFrame < 48) return;
+    this.lastFarmTimerFrame = time;
+    const plotId = farmPlotIndexForTile(tile.tileX, tile.tileY);
+    const size = this.tilePx();
+    const x = (tile.tileX + 0.5) * size;
+    const y = (tile.tileY + 0.5) * size;
+    if (plotId === null || this.currentMapId !== 'farm' || this.decorateState.active || this.petCareMode ||
+        !this.localSprite || Math.hypot(this.localSprite.x - x, this.localSprite.y - y) > 5 * size ||
+        !this.farmPlotsCache.some((plot) => plot.plotId === plotId && plot.soil === 'planted')) {
+      if (this.farmTimerVisible) {
+        this.farmTimerVisible = false;
+        gameEventBus.emit('evt:farm-timer-anchor', null);
+      }
+      return;
+    }
+    const camera = this.cameras.main;
+    if (!camera.width || !camera.height) return;
+    const screenX = (px: number) => (px - camera.worldView.x) * camera.zoom / camera.width;
+    const screenY = (py: number) => (py - camera.worldView.y) * camera.zoom / camera.height;
+    const avatars = [this.localSprite];
+    for (const remote of this.remoteEntities.values()) {
+      if (remote.mapId === 'farm' && remote.sprite.visible) avatars.push(remote.sprite);
+    }
+    this.farmTimerVisible = true;
+    gameEventBus.emit('evt:farm-timer-anchor', {
+      plotId, canvas: this.game.canvas, x: screenX(x), top: screenY(y - size / 2), bottom: screenY(y + size / 2),
+      avatars: avatars.map((sprite) => {
+        const bounds = sprite.getBounds();
+        return { left: screenX(bounds.left), top: screenY(bounds.top) - 14 / camera.height,
+          right: screenX(bounds.right), bottom: screenY(bounds.bottom) };
+      }),
     });
   }
 

@@ -207,8 +207,9 @@ export function getCycleBaseMs(crop: PlantedCrop): number {
   if (!definition) {
     return 0;
   }
-  if (crop.isRegrowCycle && definition.regrowMs !== undefined) {
-    return definition.regrowMs;
+  const regrowMs = getDeepCropDefinition(crop.cropSku)?.regrowMs ?? definition.regrowMs;
+  if (crop.isRegrowCycle && regrowMs !== undefined) {
+    return regrowMs;
   }
   return definition.growMs;
 }
@@ -303,6 +304,7 @@ function replacePlot(farm: Farm, plotIndex: number, plot: PlotState): Farm {
 }
 
 export interface PlantInput {
+  readonly checkpoint?: boolean;
   readonly plotIndex: number;
   readonly cropSku: string;
   readonly nowMs: number;
@@ -342,8 +344,9 @@ export function plant(farm: Farm, input: PlantInput): PlantResult {
   const crop: PlantedCrop = {
     cropSku: definition.cropSku,
     plantedAtMs: nowMs,
+    ...(input.checkpoint ? { growth: { version: 1 as const, atMs: nowMs, progress: 0 } } : {}),
     waterCount: 0,
-    regrowRemaining: definition.regrowHarvests ?? 0,
+    regrowRemaining: getDeepCropDefinition(cropSku)?.regrowHarvests ?? definition.regrowHarvests ?? 0,
     isRegrowCycle: false,
     ...(current.fertilizer ? { fertilizer: current.fertilizer } : {}),
   };
@@ -359,6 +362,7 @@ export function plant(farm: Farm, input: PlantInput): PlantResult {
 }
 
 export interface WaterInput {
+  readonly ready?: boolean;
   readonly plotIndex: number;
   readonly nowMs: number;
 }
@@ -392,20 +396,22 @@ export function water(farm: Farm, input: WaterInput): WaterResult {
   if (!definition.waterable) {
     return farmingError('NOT_WATERABLE');
   }
-  if (isReady(crop, nowMs)) {
+  if (input.ready ?? isReady(crop, nowMs)) {
     return farmingError('ALREADY_READY');
   }
   if (crop.waterCount >= MAX_WATERINGS_PER_CYCLE) {
     return farmingError('ALREADY_WATERED');
   }
-  const wateredCrop: PlantedCrop = { ...crop, waterCount: crop.waterCount + 1 };
+  const wateredCrop: PlantedCrop = { ...crop, waterCount: crop.waterCount + 1, lastWateredAtMs: nowMs };
   return {
     ok: true,
-    farm: replacePlot(farm, plotIndex, { plotId: plotIndex, soil: 'planted', crop: wateredCrop }),
+    farm: replacePlot(farm, plotIndex, { ...current, crop: wateredCrop }),
   };
 }
 
 export interface HarvestInput {
+  readonly checkpoint?: boolean;
+  readonly ready?: boolean;
   readonly plotIndex: number;
   readonly nowMs: number;
   readonly rng: Rng;
@@ -456,9 +462,16 @@ export function rollQuality(rng: Rng, cropSku: string, waterCount: number): Qual
   return lastOption.quality;
 }
 
+export function remainingCropRegrowth(crop: PlantedCrop): number {
+  if (crop.cropSku === 'tomato' && !crop.growth && !crop.isRegrowCycle && crop.regrowRemaining === 0) {
+    return getDeepCropDefinition(crop.cropSku)?.regrowHarvests ?? 0;
+  }
+  return crop.regrowRemaining;
+}
+
 /**
  * Harvests a ready crop. Before readiness the action is rejected and `farm` is
- * left untouched. Regrowing crops (peach) restart a `regrowMs` cycle and lose
+ * left untouched. Regrowing crops restart a `regrowMs` cycle and lose
  * one `regrowRemaining` charge; when exhausted the plot becomes empty.
  */
 export function harvest(farm: Farm, input: HarvestInput): HarvestResult {
@@ -481,7 +494,7 @@ export function harvest(farm: Farm, input: HarvestInput): HarvestResult {
   if (!definition) {
     return farmingError('UNKNOWN_CROP');
   }
-  if (!isReady(crop, nowMs)) {
+  if (!(input.ready ?? isReady(crop, nowMs))) {
     return farmingError('NOT_READY');
   }
 
@@ -492,17 +505,17 @@ export function harvest(farm: Farm, input: HarvestInput): HarvestResult {
 
   let nextFarm: Farm;
   let regrew = false;
-  const canRegrow =
-    definition.regrowMs !== undefined &&
-    definition.regrowMs > 0 &&
-    crop.regrowRemaining > 0;
+  const deep = getDeepCropDefinition(crop.cropSku);
+  const remaining = remainingCropRegrowth(crop);
+  const canRegrow = (deep?.regrowMs ?? definition.regrowMs ?? 0) > 0 && remaining > 0;
 
   if (canRegrow) {
     const nextCrop: PlantedCrop = {
       cropSku: crop.cropSku,
       plantedAtMs: nowMs,
       waterCount: 0,
-      regrowRemaining: crop.regrowRemaining - 1,
+      regrowRemaining: remaining - 1,
+      ...(input.checkpoint ? { growth: { version: 1 as const, atMs: nowMs, progress: 0 } } : {}),
       isRegrowCycle: true,
       ...(crop.fertilizer ? { fertilizer: crop.fertilizer } : {}),
     };

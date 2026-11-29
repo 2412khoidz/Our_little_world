@@ -468,6 +468,7 @@ function MainCoupleApp({
   const [farmWalletCoins, setFarmWalletCoins] = useState(0);
   const farmVersionRef = useRef(0);
   const [farmPlotByIndex, setFarmPlotByIndex] = useState<ReadonlyMap<number, FarmPlotView>>(new Map());
+  const [farmPlotSampledAtMs, setFarmPlotSampledAtMs] = useState(0);
   const [farmClockAnchor, setFarmClockAnchor] = useState({ serverNowMs: 0, fetchedAtMs: 0 });
   const [farmServerNowMs, setFarmServerNowMs] = useState(0);
   const [farmBusy, setFarmBusy] = useState(false);
@@ -536,6 +537,7 @@ function MainCoupleApp({
       const fetchedAtMs = Date.now();
       setFarmClockAnchor({ serverNowMs: snap.serverNowMs, fetchedAtMs });
       setFarmServerNowMs(snap.serverNowMs);
+      setFarmPlotSampledAtMs(snap.serverNowMs);
       setFarmPlotByIndex(new Map(snap.plots.map((p) => [p.plotId, p])));
       gameEventBus.emit('cmd:sync-farm', {
         worldId: snap.worldId,
@@ -2837,3 +2839,1484 @@ function MainCoupleApp({
     saveTimeOfDayMode(mode);
     gameEventBus.emit('cmd:set-lighting-mode', mode);
   }, [sharedLivingWorld]);
+
+  async function handleSaveAvatar(nickname: string, config: AvatarConfig): Promise<boolean> {
+    const res = await backend.updateProfile(nickname, config);
+    if (!res.ok) {
+      showToast(res.message, true);
+      return false;
+    }
+    await refreshWorldSnapshot();
+    realtimeRef.current?.notifyWorldMutated('profile');
+    showToast('Đã cập nhật ngoại hình');
+    return true;
+  }
+
+  const handleQuickSwitchDev = useCallback(
+    async (preset: LocalPresetAccountId) => {
+      if (!import.meta.env.DEV) return;
+      await backend.signInLocalPreset?.(preset);
+    },
+    [backend],
+  );
+
+  const handleResetDevWorld = useCallback(async () => {
+    if (!import.meta.env.DEV || !backend.resetDevWorld) return;
+    await backend.resetDevWorld();
+    await backend.signOut();
+  }, [backend]);
+
+  const activeNpcPartnerPresence =
+    activeNpcDialogue && currentUser
+      ? presences.find((p) => p.userId !== currentUser.userId && p.mapId === activeNpcDialogue.mapId)
+      : undefined;
+  const activeNpcPartnerMember =
+    activeNpcDialogue && currentUser && worldSnapshot
+      ? worldSnapshot.members.find((m) => m.userId !== currentUser.userId)
+      : undefined;
+  const activeNpcMapId = activeNpcDialogue?.mapId ?? currentMapId;
+  const activeNpcIsNight = (worldClockPresentation?.lighting.night ?? 0) >= 0.45;
+  const activeNpcWeatherKind = worldClockPresentation?.weather.kind ?? 'sunny';
+  const activeNpcHasPet = Boolean(petSnapshot);
+  const activeNpcPetName = petSnapshot?.name;
+  const activeNpcPlayerNickname = localMember?.nickname ?? 'Bạn';
+  const activeNpcPartnerInSameRoom = Boolean(activeNpcPartnerPresence);
+  const activeNpcPartnerNickname =
+    activeNpcPartnerPresence?.nickname ?? activeNpcPartnerMember?.nickname;
+
+  const activeNpcContext = useMemo(
+    () => ({
+      mapId: activeNpcMapId,
+      isNight: activeNpcIsNight,
+      weatherKind: activeNpcWeatherKind,
+      walletCoins: farmWalletCoins,
+      hasPet: activeNpcHasPet,
+      petName: activeNpcPetName,
+      playerNickname: activeNpcPlayerNickname,
+      partnerInSameRoom: activeNpcPartnerInSameRoom,
+      partnerNickname: activeNpcPartnerNickname,
+      heldItemSku,
+    }),
+    [
+      activeNpcMapId,
+      activeNpcIsNight,
+      activeNpcWeatherKind,
+      farmWalletCoins,
+      activeNpcHasPet,
+      activeNpcPetName,
+      activeNpcPlayerNickname,
+      activeNpcPartnerInSameRoom,
+      activeNpcPartnerNickname,
+      heldItemSku,
+    ],
+  );
+
+  const handleCloseNpcDialogue = useCallback(() => {
+    setActiveNpcDialogue(null);
+  }, []);
+
+  const handleNpcDialogueAction = useCallback(
+    (action: NpcDialogueActionKind) => {
+      setActiveNpcDialogue(null);
+      if (action === 'open_seed_shop') {
+        if (!backend.farm) {
+          showToast('Tiệm hạt giống chỉ mở khi kết nối dữ liệu nông trại.');
+          return;
+        }
+        void refreshFarmWallet();
+        setFarmShopKind('seed');
+        setActiveModal('farm_market');
+      } else if (action === 'open_tool_shop') {
+        if (!backend.farm) {
+          showToast('Tiệm dụng cụ chỉ mở khi kết nối dữ liệu nông trại.');
+          return;
+        }
+        void refreshFarmWallet();
+        setFarmShopKind('tool');
+        setActiveModal('farm_market');
+      } else if (action === 'open_shipping') {
+        if (!backend.farm) {
+          showToast('Thùng gom nông sản chỉ mở khi có dữ liệu nông trại.');
+          return;
+        }
+        void refreshFarmWallet();
+        setActiveModal('farm_shipping');
+      } else if (action === 'open_workshop') {
+        if (!donorLanPlayable) {
+          showToast('Xưởng bánh Hollow sẽ mở trên bản preview nông trại.');
+          return;
+        }
+        setInitialWorkshopId(undefined);
+        setDonorWorkshopFocus('bakery');
+        setActiveModal('donor_workshop');
+      } else if (action === 'open_fishing_sea') {
+        if (!donorLanPlayable) {
+          showToast('Cầu câu Vịnh Hải Âu chỉ mở khi máy chủ nông trại/cá sẵn sàng.');
+          return;
+        }
+        setDonorChillFishingSpot('gull_bay');
+        setActiveModal('donor_fishing');
+      } else if (action === 'open_pet_care') {
+        if (backend.pet) {
+          setActiveModal('pet');
+          void refreshPetSnapshot();
+          void refreshInventorySnapshot();
+        }
+      }
+    },
+    [
+      backend.farm,
+      backend.pet,
+      donorLanPlayable,
+      refreshFarmWallet,
+      refreshInventorySnapshot,
+      refreshPetSnapshot,
+      showToast,
+    ],
+  );
+
+  function handleSelectMap(target: MapId) {
+    const mapId =
+      isExtendedWorldDevEnabled() && target === 'outdoor' ? 'village' : target;
+    homeReturnTargetRef.current = null;
+    setDecorateActive(false);
+    setActiveSku(null);
+    setSelectedPlacementId(null);
+    const fromMapId = currentMapIdRef.current;
+    const hook = resolveEnvHookForMapChange(fromMapId, mapId);
+    if (hook) {
+      gameEventBus.emit('cmd:env-transition', hook);
+    }
+    setCurrentMapId(mapId);
+    announceZoneEntry(mapId);
+    const def = getMapDefinition(mapId);
+    gameEventBus.emit('cmd:set-map', {
+      mapId,
+      spawnTile: def.defaultSpawn,
+    });
+  }
+
+  if (!authReady) {
+    return (
+      <main className="onboarding-page">
+        <div className="cozy-card" style={{ textAlign: 'center' }}>
+          <strong>Đang mở Our Little World...</strong>
+        </div>
+      </main>
+    );
+  }
+
+  if (!currentUser || !worldSnapshot) {
+    return (
+      <>
+        <PwaStatusBanner />
+        <OnboardingScreen
+          backend={backend}
+          currentUser={currentUser}
+          isRemoteClient={isRemoteClient}
+          onEnterWorld={(snap) => setWorldSnapshot(snap)}
+        />
+      </>
+    );
+  }
+
+  const hasBaseModal = activeModal !== null || previewNotice !== null || activeNpcDialogue !== null;
+  const isAnyModalOpen = hasBaseModal || tradeOpen || outdoorNavOpen;
+  const kibbleCount = getSharedKibbleQty(inventorySnapshot?.items ?? []);
+  const petFeedCooldownMs = petSnapshot
+    ? getPetActionCooldownRemainingMs('feed', petSnapshot.lastFedAtMs, coupleClockNowMs)
+    : 0;
+  const petCanFeed = Boolean(petSnapshot) && kibbleCount > 0 && petFeedCooldownMs <= 0;
+
+  const partnerMember =
+    worldSnapshot.members.find((m) => m.userId !== currentUser.userId) ?? null;
+
+  const isMobileHud = layoutMode !== 'desktop';
+  const hudOrientation = layoutMode === 'mobile-landscape' ? 'landscape' : 'portrait';
+  const touchLayout = isMobileHud && !petCareMode && !decorateActive ? mobileHud[hudOrientation] : null;
+
+  return (
+    <div
+      ref={appShellRef}
+      className="app-shell olw-game-ui"
+      data-ui-variant="warm-pixel-cottage"
+      data-hud-mode={layoutMode}
+      data-focus-expanded={isFocusExpanded ? '1' : '0'}
+    >
+      <MobileHudFrame layout={touchLayout} orientation={hudOrientation}>
+      <div id="olw-gameplay-modal-root" />
+      <PwaStatusBanner />
+
+      {!isMobileHud ? (
+        <>
+          <TopStatusBar
+            worldName={worldSnapshot.world.name}
+            currentMapId={currentMapId}
+            backendMode={backend.mode}
+            connectionStatus={connectionStatus}
+            members={worldSnapshot.members}
+            localUserId={currentUser.userId}
+            presences={presences}
+            onOpenInvite={() => setActiveModal('invite')}
+            isRemoteClient={isRemoteClient}
+            onOpenRemoteShare={
+              import.meta.env.DEV && backend.mode === 'dev-lan' && !isRemoteClient
+                ? () => setActiveModal('remote_share')
+                : undefined
+            }
+            onToggleDiagnostics={
+              import.meta.env.DEV ? () => setDiagnosticsOpen((cur) => !cur) : undefined
+            }
+          />
+
+          {worldClockPresentation ? (
+            <WorldClockHud
+              presentation={worldClockPresentation}
+              mode={timeOfDayMode}
+              hidden={petCareMode || isAnyModalOpen || decorateActive}
+              walletCoins={backend.farm ? farmWalletCoins : null}
+              onModeChange={handleTimeOfDayModeChange}
+            />
+          ) : null}
+        </>
+      ) : (
+        <MobileTopHud
+          worldName={worldSnapshot.world.name}
+          currentMapId={currentMapId}
+          backendMode={backend.mode}
+          connectionStatus={connectionStatus}
+          members={worldSnapshot.members}
+          localUserId={currentUser.userId}
+          presences={presences}
+          clockPresentation={worldClockPresentation}
+          timeOfDayMode={timeOfDayMode}
+          walletCoins={backend.farm ? farmWalletCoins : null}
+          hidden={petCareMode || isAnyModalOpen || decorateActive}
+          isRemoteClient={isRemoteClient}
+          onTimeOfDayModeChange={handleTimeOfDayModeChange}
+          onOpenMenu={() => setActiveModal('menu')}
+          onOpenInvite={() => setActiveModal('invite')}
+          onOpenOutdoorNav={() => setOutdoorNavOpen(true)}
+          onOpenRemoteShare={
+            import.meta.env.DEV && backend.mode === 'dev-lan' && !isRemoteClient
+              ? () => setActiveModal('remote_share')
+              : undefined
+          }
+          onToggleDiagnostics={
+            import.meta.env.DEV ? () => setDiagnosticsOpen((cur) => !cur) : undefined
+          }
+        />
+      )}
+
+      {import.meta.env.DEV && DevNetworkDiagnosticsOverlay && diagnosticsOpen && (
+        <Suspense fallback={null}>
+          <DevNetworkDiagnosticsOverlay
+            diagnostics={networkDiagnostics}
+            onClose={() => setDiagnosticsOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {activeFloatingStudy && derivedFloatingStudy && derivedFloatingStudy.status !== 'completed' && (
+        <button
+          type="button"
+          className="pill"
+          data-testid="study-floating-pill"
+          onClick={() => setActiveModal('study')}
+          style={{
+            position: 'fixed',
+            top: isMobileHud ? 'calc(54px + var(--safe-top))' : 52,
+            right: isMobileHud ? 'calc(8px + var(--safe-right))' : 12,
+            zIndex: 25,
+            background: 'rgba(40, 30, 36, 0.88)',
+            borderColor: '#f4c158',
+            color: '#fff8ef',
+            cursor: 'pointer',
+          }}
+        >
+          <span>
+            {derivedFloatingStudy.phase === 'focus' ? 'Tập trung' : 'Nghỉ mắt'}{' '}
+            {formatDurationMmSs(derivedFloatingStudy.remainingMs)}
+          </span>
+        </button>
+      )}
+
+      {zoneBanner && !petCareMode && !isAnyModalOpen ? (
+        <div className="zone-arrival-banner" data-testid="zone-arrival-banner" role="status">
+          <strong>{zoneBanner.nameVi}</strong>
+          <span>{zoneBanner.subtitleVi}</span>
+        </div>
+      ) : null}
+
+      {!petCareMode && <LivingPetDevBanner />}
+      {!petCareMode && <ExtendedWorldDevBanner />}
+
+      <PetCareTouchOverlay
+        active={petCareMode}
+        petSnapshot={petSnapshot}
+        localUserId={currentUser.userId}
+        kibbleCount={kibbleCount}
+        onExit={() => gameEventBus.emit('cmd:pet-care-mode', { active: false })}
+      />
+
+      <GameViewport
+        worldId={worldSnapshot.world.id}
+        localUserId={currentUser.userId}
+        sessionId={sessionId}
+        currentMapId={currentMapId}
+        members={worldSnapshot.members}
+        placements={worldSnapshot.placements}
+        presences={presences}
+        decorateActive={decorateActive}
+        activeSku={activeSku}
+        selectedPlacementId={selectedPlacementId}
+        decoratePreviewRotated={decoratePreviewRotated}
+        decorateDevSandbox={Boolean(import.meta.env.DEV && decorateSandboxUnlocked)}
+        showJoystick={showJoystick}
+        joystickMode={touchLayout?.mode ?? joystickMode}
+        joystickDeadzone={touchLayout?.deadzone}
+        hudLayoutMode={layoutMode}
+        petCareActive={petCareMode}
+        movementConnection={connectionStatus === 'connected' ? movementConnectionVersion : null}
+        isModalOpen={isAnyModalOpen}
+        animateUnderModal={
+          activeModal === 'donor_fishing' || activeModal === 'donor_workshop' ||
+          activeModal === 'deep_flowers' || activeModal === 'deep_livestock'
+        }
+        contextualInteractionHud
+        physicalHomeStorage={Boolean(backend.inventory?.physical)}
+        toast={toast}
+      />
+
+      <MainGameInteractionLayer
+        physicalMode={Boolean(backend.inventory?.physical)}
+        physicalHeldItem={physicalHeldItem}
+        localUserId={currentUser.userId}
+        key={currentMapId}
+        petCareOverlayActive={petCareMode}
+        enabled={Boolean(backend.inventory)}
+        currentMapId={currentMapId}
+        inventorySnapshot={inventorySnapshot}
+        hotbarBindings={inventoryLayout.hotbarBindings}
+        petSnapshot={petSnapshot}
+        decorateActive={decorateActive}
+        modalOpen={isAnyModalOpen}
+        showJoystick={showJoystick}
+        hudLayoutMode={layoutMode}
+        hotbarSlotsPerPage={hotbarStrategy.slotsPerPage}
+        petCanFeed={petCanFeed}
+        interactionMutationBusy={petBusy || farmBusy || deepFarmBusy}
+        deepFarmSnapshot={deepFarmSnapshot}
+        onApplyDeepFarm={backend.farm && worldId ? async (intent) => {
+          await runDeepFarmAction({
+            ...intent,
+            worldId,
+            expectedVersion: deepFarmVersionRef.current,
+            idempotencyKey: makeIdempotencyKey(intent.kind),
+          });
+        } : undefined}
+        onOpenInventory={() => {
+          setActiveModal('inventory');
+          if (!backend.inventory?.physical) void refreshInventorySnapshot();
+        }}
+        onOpenHomeStorage={backend.inventory?.physical ? () => setActiveModal('home_storage') : undefined}
+        onCloseTopModal={() => {
+          if (activeNpcDialogue) setActiveNpcDialogue(null);
+          else if (activeModal) setActiveModal(null);
+          else if (previewNotice) setPreviewNotice(null);
+        }}
+        onFeedPetAuthoritative={async () => {
+          await handleInteractPet('feed');
+        }}
+        onPetPetAuthoritative={async () => {
+          await handleInteractPet('pet');
+        }}
+        onWaterPetAuthoritative={async () => (await handleInteractPet('water')) === true}
+        onFarmApply={backend.farm ? async (plotIndex, action, seedSku, opts) => {
+          const targetWorldId = snapshotRef.current?.world.id;
+          if (!targetWorldId) return;
+          setFarmBusy(true);
+          try {
+            const res = await backend.farm!.applyFarm({
+              worldId: targetWorldId,
+              plotIndex,
+              action,
+              seedSku,
+              fertilizerSku: opts?.fertilizerSku,
+              sprinklerSku: opts?.sprinklerSku,
+              toolSku: opts?.toolSku ?? (physicalHeldItem?.itemSku?.startsWith('tool_') ? physicalHeldItem.itemSku : undefined),
+              physicalSource: physicalHeldItem?.physicalSource,
+              useEnvironment: true,
+              farmVersion: farmVersionRef.current,
+              idempotencyKey: makeIdempotencyKey(`farm-${action}-${plotIndex}`),
+            });
+            if (!res.ok) {
+              gameAudio.playSfx('fail', { volumeScale: 0.6 });
+              showToast(res.message ?? 'Không thực hiện được.', true);
+              if (res.code === 'VERSION_CONFLICT') await refreshFarmWallet();
+              return;
+            }
+            setFarmWalletCoins(res.data.snapshot.walletCoins);
+            farmVersionRef.current = res.data.snapshot.version;
+            applyFarmSnapshotToUi(res.data.snapshot, { plotId: plotIndex, action });
+            void refreshDeepFarmSnapshot(targetWorldId);
+            await refreshInventorySnapshot();
+            if (res.data.harvested?.length) {
+              gameAudio.playStinger('item');
+              showToast(
+                `Thu hoạch: ${res.data.harvested
+                  .map((h) => getCropDefinition(h.sku)?.nameVi ?? h.sku)
+                  .join(', ')}`,
+              );
+            } else {
+              showToast(
+                action === 'till'
+                  ? 'Đã cuốc xong.'
+                  : action === 'plant'
+                    ? 'Đã gieo hạt.'
+                    : action === 'water'
+                      ? 'Đã tưới.'
+                      : action === 'fertilize'
+                        ? 'Đã bón phân cho ô đất.'
+                        : action === 'place_sprinkler'
+                          ? 'Đã đặt vòi phun tự động.'
+                          : action === 'remove_sprinkler'
+                            ? 'Đã thu hồi vòi phun.'
+                            : 'Xong.',
+              );
+            }
+            realtimeRef.current?.notifyWorldMutated('farm');
+            realtimeRef.current?.notifyWorldMutated('inventory');
+          } finally {
+            setFarmBusy(false);
+          }
+        } : undefined}
+        onOpenFarmMarket={backend.farm
+          ? (shopKind) => {
+              void refreshFarmWallet();
+              setFarmShopKind(shopKind ?? 'seed');
+              setActiveModal('farm_market');
+            }
+          : undefined}
+        onOpenFarmShipping={backend.farm ? () => {
+          void refreshFarmWallet();
+          setActiveModal('farm_shipping');
+        } : undefined}
+        onOpenDonorFishing={
+          donorLanPlayable && worldId
+            ? (spotId) => {
+                setDonorChillFishingSpot(parseDonorFishingSpot(spotId));
+                setActiveModal('donor_fishing');
+              }
+            : undefined
+        }
+        onOpenDonorStreamFishing={
+          donorLanPlayable && worldId
+            ? () => {
+                setDonorChillFishingSpot('east_stream');
+                setActiveModal('donor_fishing');
+              }
+            : undefined
+        }
+        onOpenDonorWorkshop={
+          (donorLanPlayable || deepFarmSnapshot) && worldId
+            ? (focus, workshopId) => {
+                setInitialWorkshopId(workshopId);
+                setDonorWorkshopFocus(focus);
+                setActiveModal('donor_workshop');
+              }
+            : undefined
+        }
+        donorLanPlayable={donorLanPlayable}
+        farmPlotByIndex={farmPlotByIndex}
+        farmServerNowMs={farmServerNowMs}
+        farmPlotSampledAtMs={farmPlotSampledAtMs}
+        onNotice={(message, isError) => showToast(message, isError)}
+      />
+
+            {!decorateActive && !hasBaseModal && !petCareMode && (
+        <CoupleEmoteDock
+          tradeAction={import.meta.env.DEV && PhysicalTrade && worldId && backend.inventory?.physical
+            ? <Suspense fallback={null}><PhysicalTrade worldId={worldId} userId={currentUser.userId}
+              backend={backend.inventory.physical} onOpenChange={setTradeOpen} /></Suspense> : undefined}
+          partnerOnlineSameRoom={presences.some(
+            (p) => p.userId !== currentUser.userId && p.mapId === currentMapId,
+          )}
+          localPosture={localPosture}
+          incomingInvite={incomingHugInvite}
+          inviteRemainingSec={
+            incomingHugInvite
+              ? Math.max(0, Math.ceil((incomingHugInvite.expiresAtMs - coupleClockNowMs) / 1000))
+              : 0
+          }
+          outgoingInviteActive={outgoingInviteExpiresAtMs !== null}
+          hudLayoutMode={layoutMode}
+          onSendEmote={handleSendEmote}
+          onRequestHug={handleRequestHug}
+          onRequestHoldHands={handleRequestHoldHands}
+          onRequestInteraction={handleRequestInteraction}
+          onAcceptHug={handleAcceptHug}
+          onDeclineHug={handleDeclineHug}
+          onStandUp={handleStandUp}
+        />
+      )}
+
+      {decorateActive ? (
+        <DecorateDrawer
+          currentMapId={currentMapId}
+          placements={worldSnapshot.placements}
+          activeSku={activeSku}
+          selectedPlacementId={selectedPlacementId}
+          previewRotated={decoratePreviewRotated}
+          busy={mutationBusy}
+          devSandboxUnlocked={Boolean(import.meta.env.DEV && decorateSandboxUnlocked)}
+          onToggleDevSandbox={
+            import.meta.env.DEV
+              ? () => {
+                  setDecorateSandboxUnlocked((prev) => {
+                    const next = !prev;
+                    if (!next && activeSku && getCatalogItem(activeSku)?.devSandboxOnly) {
+                      setActiveSku(null);
+                    }
+                    return next;
+                  });
+                }
+              : undefined
+          }
+          onSelectDecorateMap={(mapId: DecorateMapId) => {
+            if (currentMapId !== mapId) handleSelectMap(mapId);
+          }}
+          onSelectSku={(sku) => {
+            setSelectedPlacementId(null);
+            setActiveSku(sku);
+            setDecoratePreviewRotated(false);
+          }}
+          onRemovePlacement={(id) => void handleRemovePlacement(id)}
+          onClearSelection={() => setSelectedPlacementId(null)}
+          onRotatePreview={() => {
+            setDecoratePreviewRotated((prev) => {
+              const next = !prev;
+              gameEventBus.emit('evt:decorate-rotate-preview', { rotated: next });
+              return next;
+            });
+          }}
+          onRotatePlacement={(id) => void handleRotatePlacement(id)}
+          onExit={() => {
+            setDecorateActive(false);
+            setActiveSku(null);
+            setSelectedPlacementId(null);
+            setDecoratePreviewRotated(false);
+          }}
+        />
+      ) : !isMobileHud ? (
+        <QuickNavBar
+          hidden={petCareMode || isAnyModalOpen}
+          currentMapId={currentMapId}
+          decorateActive={decorateActive}
+          onSelectMap={handleSelectMap}
+          onOpenOutdoorNav={() => setOutdoorNavOpen(true)}
+          onToggleDecorate={() => {
+            const target = defaultDecorateMapId(currentMapId);
+            setDecorateActive(true);
+            setActiveSku(null);
+            setSelectedPlacementId(null);
+            setDecoratePreviewRotated(false);
+            if (currentMapId !== target) {
+              setCurrentMapId(target);
+              announceZoneEntry(target);
+              const def = getMapDefinition(target);
+              gameEventBus.emit('cmd:set-map', { mapId: target, spawnTile: def.defaultSpawn });
+            }
+          }}
+          onOpenAvatar={() => setActiveModal('avatar')}
+          onOpenMenu={() => setActiveModal('menu')}
+        />
+      ) : null}
+
+      <OutdoorWorldNavSheet
+        open={outdoorNavOpen}
+        currentMapId={currentMapId}
+        onClose={() => setOutdoorNavOpen(false)}
+        onSelectMap={handleSelectMap}
+      />
+
+      {activeModal === 'invite' && (
+        <InviteModal
+          backend={backend}
+          worldId={worldSnapshot.world.id}
+          members={worldSnapshot.members}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'avatar' && (
+        <AvatarModal
+          initialNickname={localMember?.nickname ?? 'Bạn'}
+          initialConfig={localMember?.avatarConfig ?? DEFAULT_AVATAR_PARTNER_A}
+          onSave={handleSaveAvatar}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'menu' && isMobileHud && (
+        <MobileNavDrawer
+          open
+          worldName={worldSnapshot.world.name}
+          currentMapId={currentMapId}
+          decorateActive={decorateActive}
+          backendMode={backend.mode}
+          mailboxUnreadCount={mailboxSnapshot?.unreadCount ?? 0}
+          isRemoteClient={isRemoteClient}
+          onSelectMap={handleSelectMap}
+          onOpenOutdoorNav={() => setOutdoorNavOpen(true)}
+          onToggleDecorate={() => {
+            const target = defaultDecorateMapId(currentMapId);
+            setDecorateActive(true);
+            setActiveSku(null);
+            setSelectedPlacementId(null);
+            setDecoratePreviewRotated(false);
+            if (currentMapId !== target) {
+              setCurrentMapId(target);
+              announceZoneEntry(target);
+              const def = getMapDefinition(target);
+              gameEventBus.emit('cmd:set-map', { mapId: target, spawnTile: def.defaultSpawn });
+            }
+          }}
+          onOpenAvatar={() => setActiveModal('avatar')}
+          onOpenInvite={() => setActiveModal('invite')}
+          onOpenInventory={
+            backend.inventory
+              ? () => {
+                  setActiveModal('inventory');
+                  void refreshInventorySnapshot();
+                }
+              : undefined
+          }
+          onOpenPet={
+            backend.pet
+              ? () => {
+                  setActiveModal('pet');
+                  void refreshPetSnapshot();
+                  void refreshInventorySnapshot();
+                }
+              : undefined
+          }
+          onOpenStudy={
+            backend.study
+              ? () => {
+                  setActiveModal('study');
+                  void refreshStudySnapshot();
+                }
+              : undefined
+          }
+          onOpenMailbox={
+            backend.mailbox
+              ? () => {
+                  setActiveModal('mailbox');
+                  void refreshMailboxSnapshot();
+                  void refreshInventorySnapshot();
+                }
+              : undefined
+          }
+          onOpenBilliards={handleOpenBilliards}
+          onOpenFlowerOrchard={
+            backend.farm && worldId
+              ? () => {
+                  setDeepFarmStatusVi(null);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('deep_flowers');
+                }
+              : undefined
+          }
+          onOpenLivestock={
+            backend.farm && worldId
+              ? () => {
+                  setDeepFarmStatusVi(null);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('deep_livestock');
+                }
+              : undefined
+          }
+          onOpenDonorWorkshop={
+            backend.farm && worldId
+              ? () => {
+                  setInitialWorkshopId(undefined);
+                  setDonorWorkshopFocus(undefined);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('donor_workshop');
+                }
+              : undefined
+          }
+          onOpenOrderBoard={
+            backend.farm && worldId
+              ? () => {
+                  setDeepFarmStatusVi(null);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('deep_orders');
+                }
+              : undefined
+          }
+          onOpenHudEditor={() => setActiveModal('mobile_hud')}
+          onOpenPwaGuide={() => setActiveModal('pwa')}
+          onOpenSpikeLab={
+            import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('spike') : undefined
+          }
+          onOpenDevConsole={
+            import.meta.env.DEV && !isRemoteClient && backend.devConsole
+              ? () => setActiveModal('dev_console')
+              : undefined
+          }
+          onOpenV03Prototypes={
+            import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('v03_proto') : undefined
+          }
+          onOpenDonorFishing={
+            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId
+              ? () => setActiveModal('donor_fishing')
+              : undefined
+          }
+          onQuickSwitchDev={
+            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
+              ? (preset) => void handleQuickSwitchDev(preset)
+              : undefined
+          }
+          onResetDevWorld={
+            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
+              ? () => void handleResetDevWorld()
+              : undefined
+          }
+          onOpenRemoteShare={
+            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
+              ? () => setActiveModal('remote_share')
+              : undefined
+          }
+          onSignOut={() => {
+            setActiveModal(null);
+            void backend.signOut();
+          }}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'menu' && !isMobileHud && (
+        <MenuModal
+          worldName={worldSnapshot.world.name}
+          backendMode={backend.mode}
+          showJoystick={showJoystick}
+          onToggleJoystick={toggleJoystickEnabled}
+          onOpenHudEditor={() => setActiveModal('mobile_hud')}
+          onOpenInvite={() => setActiveModal('invite')}
+          onOpenInventory={
+            backend.inventory
+              ? () => {
+                  setActiveModal('inventory');
+                  void refreshInventorySnapshot();
+                }
+              : undefined
+          }
+          onOpenPet={
+            backend.pet
+              ? () => {
+                  setActiveModal('pet');
+                  void refreshPetSnapshot();
+                  void refreshInventorySnapshot();
+                }
+              : undefined
+          }
+          onOpenStudy={
+            backend.study
+              ? () => {
+                  setActiveModal('study');
+                  void refreshStudySnapshot();
+                }
+              : undefined
+          }
+          onOpenMailbox={
+            backend.mailbox
+              ? () => {
+                  setActiveModal('mailbox');
+                  void refreshMailboxSnapshot();
+                  void refreshInventorySnapshot();
+                }
+              : undefined
+          }
+          mailboxUnreadCount={mailboxSnapshot?.unreadCount ?? 0}
+          onOpenPwaGuide={() => setActiveModal('pwa')}
+          onOpenSpikeLab={() => {
+            if (import.meta.env.DEV && !isRemoteClient) setActiveModal('spike');
+          }}
+          onOpenDevConsole={
+            import.meta.env.DEV && !isRemoteClient && backend.devConsole
+              ? () => setActiveModal('dev_console')
+              : undefined
+          }
+          onOpenV03Prototypes={
+            import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('v03_proto') : undefined
+          }
+          onQuickSwitchDev={
+            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
+              ? (preset) => void handleQuickSwitchDev(preset)
+              : undefined
+          }
+          onResetDevWorld={
+            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
+              ? () => void handleResetDevWorld()
+              : undefined
+          }
+          onOpenRemoteShare={
+            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
+              ? () => setActiveModal('remote_share')
+              : undefined
+          }
+          isRemoteClient={isRemoteClient}
+          onOpenDonorWorkshop={
+            backend.farm && worldId
+              ? () => {
+                  setInitialWorkshopId(undefined);
+                  setDonorWorkshopFocus(undefined);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('donor_workshop');
+                }
+              : undefined
+          }
+          onOpenFlowerOrchard={
+            backend.farm && worldId
+              ? () => {
+                  setDeepFarmStatusVi(null);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('deep_flowers');
+                }
+              : undefined
+          }
+          onOpenLivestock={
+            backend.farm && worldId
+              ? () => {
+                  setDeepFarmStatusVi(null);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('deep_livestock');
+                }
+              : undefined
+          }
+          onOpenOrderBoard={
+            backend.farm && worldId
+              ? () => {
+                  setDeepFarmStatusVi(null);
+                  void refreshDeepFarmSnapshot(worldId);
+                  setActiveModal('deep_orders');
+                }
+              : undefined
+          }
+          onOpenBilliards={handleOpenBilliards}
+          onOpenDonorFishing={
+            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId
+              ? () => setActiveModal('donor_fishing')
+              : undefined
+          }
+          onSignOut={() => {
+            setActiveModal(null);
+            void backend.signOut();
+          }}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'mobile_hud' && (
+        <MobileHudEditor settings={mobileHud} orientation={hudOrientation} joystickMode={joystickMode}
+          onSave={(settings) => { saveMobileHud(settings); setActiveModal('menu'); }}
+          onClose={() => setActiveModal('menu')} />
+      )}
+
+      {activeModal === 'pwa' && <IosInstallModal onClose={() => setActiveModal(null)} />}
+
+      {import.meta.env.DEV && PhysicalInventoryPilot && backend.inventory?.physical && worldId && currentUser && (
+        <Suspense fallback={null}>
+          <PhysicalInventoryPilot
+            key={`${worldId}:${currentUser.userId}`}
+            backend={backend.inventory.physical}
+            worldId={worldId}
+            userId={currentUser.userId}
+            revision={inventorySnapshot?.physicalVersion}
+            location={currentMapId}
+            connection={connectionStatus}
+            showHud={!isAnyModalOpen && !decorateActive}
+            onHeldItemChange={setPhysicalHeldItem}
+            mode={activeModal === 'home_storage' ? 'storage' : activeModal === 'inventory' ? 'backpack' : null}
+            touch={layoutMode !== 'desktop'}
+            onOpen={() => setActiveModal('inventory')}
+            onClose={() => setActiveModal(null)}
+          />
+        </Suspense>
+      )}
+
+      {activeModal === 'inventory' && backend.inventory && !backend.inventory.physical && currentUser && (
+        <InventoryModal
+          key={layoutScopeKey}
+          snapshot={inventorySnapshot}
+          layout={inventoryLayout}
+          onChangeLayout={handleChangeInventoryLayout}
+          localUserId={currentUser.userId}
+          hotbarSlots={inventoryHotbarSlots}
+          heldHotbarIndex={heldHotbarIndex}
+          loading={inventoryLoading}
+          touchMode={isMobileHud}
+          onClaimFreeKibble={handleClaimFreeKibble}
+          onRefresh={() => refreshInventorySnapshot()}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'pet' && backend.pet && (
+        <PetPanel
+          pet={petSnapshot}
+          kibbleCount={getSharedKibbleQty(inventorySnapshot?.items ?? [])}
+          canClaimFreeKibble={Boolean(inventorySnapshot?.canClaimFreeKibble)}
+          busy={petBusy}
+          muted={petSoundMutedState}
+          onToggleMute={() => {
+            const next = !petSoundMutedState;
+            setPetSoundMuted(next);
+            setPetSoundMutedState(next);
+          }}
+          onAdoptOrRename={handleAdoptOrRenamePet}
+          onInteract={async (action) => { await handleInteractPet(action); }}
+          onClaimFreeKibble={handleClaimFreeKibble}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'study' && backend.study && (
+        <PomodoroPanel
+          snapshot={studySnapshot}
+          localUserId={currentUser.userId}
+          members={worldSnapshot.members}
+          busy={studyBusy}
+          ambientTrack={ambientTrack}
+          selectedSeat={studySeat}
+          onSelectSeat={(seat) => {
+            setStudySeat(seat);
+            if (currentMapId === 'home') {
+              gameEventBus.emit('cmd:seat-at-desk', { seat });
+            }
+          }}
+          onChangeAmbient={(track) => {
+            const applied = setStudyAmbientTrack(track);
+            setAmbientTrack(applied);
+            if (applied === 'none') {
+              stopStudyAmbient();
+              gameAudio.setOverlayPaused(true);
+            }
+          }}
+          onStartSession={handleStartStudy}
+          onControlSession={handleControlStudy}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'photo' && currentUser && worldSnapshot && (
+        <ScrapbookAlbumModal
+          key={`scrapbook-${scrapbookStorageEpoch}`}
+          worldId={worldSnapshot.world.id}
+          localUserId={currentUser.userId}
+          partnerPageIndex={partnerScrapbookPage}
+          partnerUserId={partnerScrapbookUserId}
+          selectedPresetId={selectedPhotoPresetId}
+          onSelectPreset={setSelectedPhotoPresetId}
+          onPublishScrapbook={(packet) => realtimeRef.current?.publishCoupleEvent?.(packet)}
+          onClose={() => {
+            setActiveModal(null);
+            setPartnerScrapbookPage(null);
+          }}
+        />
+      )}
+
+      {(donorLanPlayable || Boolean(deepFarmSnapshot)) && activeModal === 'donor_workshop' && worldId && (
+        <DonorWorkshopModal
+          worldId={worldId}
+          focusSection={donorWorkshopFocus}
+          initialWorkshopId={initialWorkshopId}
+          inventory={inventorySnapshot}
+          legacyVillageEnabled={donorLanPlayable}
+          onClose={() => {
+            setActiveModal(null);
+            setDonorWorkshopFocus(undefined);
+          }}
+          onInventoryRefresh={async () => refreshInventorySnapshot(worldId)}
+          nowMs={farmServerNowMs || undefined}
+          walletCoins={farmWalletCoins}
+          inventoryItems={inventorySnapshot?.items ?? []}
+          workshopsState={deepFarmSnapshot?.workshops ?? null}
+          onQueueDeepRecipe={
+            backend.farm && deepFarmSnapshot
+              ? async (workshopId: WorkshopId, recipeId: string) =>
+                  runDeepFarmAction({
+                    kind: 'queue_workshop',
+                    worldId,
+                    workshopId,
+                    recipeId,
+                    expectedVersion: deepFarmVersionRef.current,
+                    idempotencyKey: makeIdempotencyKey(`ws-q-${workshopId}-${recipeId}`),
+                  })
+              : undefined
+          }
+          onCollectDeepWorkshop={
+            backend.farm && deepFarmSnapshot
+              ? async (workshopId: WorkshopId) =>
+                  runDeepFarmAction({
+                    kind: 'collect_workshop',
+                    worldId,
+                    workshopId,
+                    expectedVersion: deepFarmVersionRef.current,
+                    idempotencyKey: makeIdempotencyKey(`ws-c-${workshopId}`),
+                  })
+              : undefined
+          }
+          onCancelDeepJob={
+            backend.farm && deepFarmSnapshot
+              ? async (workshopId: WorkshopId, jobId: string) =>
+                  runDeepFarmAction({
+                    kind: 'cancel_workshop',
+                    worldId,
+                    workshopId,
+                    jobId,
+                    expectedVersion: deepFarmVersionRef.current,
+                    idempotencyKey: makeIdempotencyKey(`ws-x-${jobId}`),
+                  })
+              : undefined
+          }
+          onUpgradeDeepWorkshop={
+            backend.farm && deepFarmSnapshot
+              ? async (workshopId: WorkshopId) =>
+                  runDeepFarmAction({
+                    kind: 'upgrade_workshop',
+                    worldId,
+                    workshopId,
+                    expectedVersion: deepFarmVersionRef.current,
+                    idempotencyKey: makeIdempotencyKey(`ws-u-${workshopId}`),
+                  })
+              : undefined
+          }
+        />
+      )}
+
+      {deepFarmSnapshot && worldId && (
+        <>
+          <FlowerAlbumOrchardModal
+            open={activeModal === 'deep_flowers'}
+            onClose={() => setActiveModal(null)}
+            nowMs={farmServerNowMs || deepFarmSnapshot.serverNowMs}
+            inventory={inventorySnapshot?.items ?? []}
+            flowerGarden={deepFarmSnapshot.flowerGarden}
+            orchardViews={deepFarmSnapshot.orchardViews}
+            busy={deepFarmBusy}
+            statusMessage={deepFarmStatusVi}
+            onPlantFlower={(slotIndex, flowerSku) => {
+              void runDeepFarmAction({
+                kind: 'plant_flower',
+                worldId,
+                slotIndex,
+                flowerSku,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`fl-p-${slotIndex}`),
+              });
+            }}
+            onWaterFlower={(slotIndex) => {
+              void runDeepFarmAction({
+                kind: 'water_flower',
+                worldId,
+                slotIndex,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`fl-w-${slotIndex}`),
+              });
+            }}
+            onHarvestFlower={(slotIndex) => {
+              void runDeepFarmAction({
+                kind: 'harvest_flower',
+                worldId,
+                slotIndex,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`fl-h-${slotIndex}`),
+              });
+            }}
+            onRunCrossbreed={() => {
+              void runDeepFarmAction({
+                kind: 'crossbreed_flowers',
+                worldId,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey('fl-xb'),
+              });
+            }}
+            onPlantSapling={(slotIndex, saplingSku) => {
+              void runDeepFarmAction({
+                kind: 'plant_tree',
+                worldId,
+                slotIndex,
+                saplingSku,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`tr-p-${slotIndex}`),
+              });
+            }}
+            onHarvestTree={(slotIndex) => {
+              void runDeepFarmAction({
+                kind: 'harvest_tree',
+                worldId,
+                slotIndex,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`tr-h-${slotIndex}`),
+              });
+            }}
+            onUprootTree={(slotIndex) => {
+              void runDeepFarmAction({
+                kind: 'uproot_tree',
+                worldId,
+                slotIndex,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`tr-u-${slotIndex}`),
+              });
+            }}
+          />
+
+          <LivestockPanelModal
+            open={activeModal === 'deep_livestock'}
+            onClose={() => setActiveModal(null)}
+            walletCoins={farmWalletCoins}
+            inventory={inventorySnapshot?.items ?? []}
+            animals={deepFarmSnapshot.projectedLivestock}
+            busy={deepFarmBusy}
+            statusMessage={deepFarmStatusVi}
+            onAdopt={(speciesId: LivestockSpeciesId) => {
+              void runDeepFarmAction({
+                kind: 'adopt_livestock',
+                worldId,
+                speciesId,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`ls-a-${speciesId}`),
+              });
+            }}
+            onFeed={(animalId, feedSku) => {
+              void runDeepFarmAction({
+                kind: 'feed_livestock',
+                worldId,
+                animalId,
+                feedSku,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`ls-f-${animalId}`),
+              });
+            }}
+            onPet={(animalId) => {
+              void runDeepFarmAction({
+                kind: 'pet_livestock',
+                worldId,
+                animalId,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`ls-p-${animalId}`),
+              });
+            }}
+            onCollect={(animalId) => {
+              void runDeepFarmAction({
+                kind: 'collect_livestock',
+                worldId,
+                animalId,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`ls-c-${animalId}`),
+              });
+            }}
+          />
+
+          <OrderBoardModal
+            open={activeModal === 'deep_orders'}
+            onClose={() => setActiveModal(null)}
+            nowMs={farmServerNowMs || deepFarmSnapshot.serverNowMs}
+            board={deepFarmSnapshot.orderBoard}
+            inventory={inventorySnapshot}
+            walletCoins={farmWalletCoins}
+            busy={deepFarmBusy}
+            statusMessage={deepFarmStatusVi}
+            onCompleteOrder={(orderId) => {
+              void runDeepFarmAction({
+                kind: 'complete_order',
+                worldId,
+                orderId,
+                expectedVersion: deepFarmVersionRef.current,
+                idempotencyKey: makeIdempotencyKey(`ord-${orderId}`),
+              });
+            }}
+          />
+        </>
+      )}
+
+      {donorLanPlayable && activeModal === 'donor_fishing' && worldId && (
+        <ChillFishingModal
+          worldId={worldId}
+          spotId={donorChillFishingSpot}
+          physicalSource={physicalHeldItem?.physicalSource}
+          localUserId={currentUser.userId}
+          localAvatarConfig={localMember?.avatarConfig}
+          partnerAvatarConfig={partnerMember?.avatarConfig}
+          onClose={() => setActiveModal(null)}
+          onInventoryRefresh={async () => refreshInventorySnapshot(worldId)}
+        />
+      )}
+
+
+      {(activeModal === 'farm_market' || activeModal === 'farm_shipping') && backend.farm && (
+        <div className="modal-backdrop nuvora-inv-backdrop olw-gameplay-modal" role="presentation" onClick={() => setActiveModal(null)}>
+            <FarmEconomyPanel
+              mode={activeModal === 'farm_market' ? 'shop' : 'shipping'}
+              shopKind={farmShopKind}
+              walletCoins={farmWalletCoins}
+              inventory={inventorySnapshot}
+              busy={farmBusy}
+              farmClockContext={farmClockContext}
+              onClose={() => setActiveModal(null)}
+              onShip={async (sku, qty, quality) => {
+                const targetWorldId = snapshotRef.current?.world.id;
+                if (!targetWorldId) return;
+                setFarmBusy(true);
+                try {
+                  const res = await backend.farm!.shipToBin({
+                    worldId: targetWorldId,
+                    lines: [{ sku, qty, quality }],
+                    idempotencyKey: makeIdempotencyKey('farm-ship'),
+                  });
+                  if (!res.ok) {
+                    showToast(res.message, true);
+                    return;
+                  }
+                  setFarmWalletCoins(res.data.walletCoins);
+                  gameAudio.playSfx('shop_sell');
+                  gameAudio.playStinger('quest');
+                  void refreshDeepFarmSnapshot(targetWorldId);
+                  await refreshInventorySnapshot(targetWorldId);
+                  showToast(`Đã gửi nông sản (+${res.data.totalCoins} xu).`);
+                  realtimeRef.current?.notifyWorldMutated('farm');
+                } finally {
+                  setFarmBusy(false);
+                }
+              }}
+              onBuyStoreItem={async (itemSku, qty) => {
+                const targetWorldId = snapshotRef.current?.world.id;
+                if (!targetWorldId) return;
+                setFarmBusy(true);
+                try {
+                  const res = await backend.farm!.buySeed({
+                    worldId: targetWorldId,
+                    seedSku: itemSku,
+                    qty,
+                    idempotencyKey: makeIdempotencyKey('farm-buy'),
+                  });
+                  if (!res.ok) {
+                    showToast(res.message, true);
+                    return;
+                  }
+                  setFarmWalletCoins(res.data.walletCoins);
+                  gameAudio.playSfx('shop_buy');
+                  void refreshDeepFarmSnapshot(targetWorldId);
+                  await refreshInventorySnapshot(targetWorldId);
+                  showToast(
+                    itemSku.startsWith('seed_') ? 'Đã mua hạt giống.' : 'Đã mua vật phẩm.',
+                  );
+                  realtimeRef.current?.notifyWorldMutated('inventory');
+                } finally {
+                  setFarmBusy(false);
+                }
+              }}
+            />
+          </div>
+      )}
+
+      {activeModal === 'mailbox' && backend.mailbox && (
+        <MailboxModal
+          snapshot={mailboxSnapshot}
+          inventory={inventorySnapshot}
+          localUserId={currentUser.userId}
+          members={worldSnapshot.members}
+          busy={mailboxBusy}
+          onSend={handleSendMailbox}
+          onOpenItem={handleOpenMailboxItem}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {billiardsInviteBanner && activeModal !== 'billiards' && (
+        <div
+          data-testid="billiards-invite-banner"
+          style={{
+            position: 'fixed',
+            top: 66,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 55,
+            background: 'rgba(31, 25, 42, 0.96)',
+            border: '2px solid #fbbf24',
+            borderRadius: 14,
+            padding: '8px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            color: '#fef7ed',
+            boxShadow: '0 10px 26px rgba(0,0,0,0.55)',
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 700 }}>
+            🎱 {billiardsInviteBanner.inviterName} mời bạn chơi Bi-a{' '}
+            {billiardsInviteBanner.edition.toUpperCase()} (
+            {billiardsInviteBanner.rule === '8ball' ? '8-Bi' : '9-Bi'})
+          </span>
+          <button
+            type="button"
+            data-testid="billiards-invite-accept"
+            onClick={() => {
+              setBilliardsInitialView('lobby');
+              setBilliardsInviteBanner(null);
+              setActiveModal('billiards');
+            }}
+            style={{
+              background: '#34d399',
+              color: '#064e3b',
+              border: 'none',
+              borderRadius: 8,
+              padding: '5px 10px',
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            Vào phòng Bi-a
+          </button>
+          <button
+            type="button"
+            aria-label="Bỏ qua lời mời"
+            onClick={() => setBilliardsInviteBanner(null)}
+            style={{
+              background: 'transparent',
+              color: '#cbd5e1',
+              border: 'none',
+              fontSize: 13,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <LazyBilliardsModal
+        open={activeModal === 'billiards'}
+        onClose={() => {
+          setBilliardsInitialView('entry');
+          setActiveModal(null);
+        }}
+        playerNames={billiardsPlayers.playerNames}
+        localPlayerSlot={billiardsPlayers.localSlot}
+        initialMode={billiardsPlayers.initialMode}
+        initialScores={billiardsScores}
+        transport={billiardsPlayers.slotUserIds[1] ? billiardsTransport : undefined}
+        hasPartner={Boolean(billiardsPlayers.slotUserIds[1])}
+        partnerOnline={networkDiagnostics.playerCount >= 2}
+        initialView={billiardsInitialView}
+        masterVolume={1}
+        onPauseOverworld={handlePauseOverworldForBilliards}
+        onResumeOverworld={handleResumeOverworldForBilliards}
+        onMatchComplete={(res) => {
+          void handleBilliardsMatchComplete(res);
+        }}
+      />
+
+      {import.meta.env.DEV && DevSpikeLabModal && activeModal === 'spike' && (
+        <Suspense fallback={null}>
+          <DevSpikeLabModal
+            backend={backend}
+            worldId={worldSnapshot.world.id}
+            localUserId={currentUser.userId}
+            diagnostics={diagnostics}
+            connectionStatus={connectionStatus}
+            onSimulateOffline={
+              backend.mode === 'dev-lan' || backend.mode === 'local-preview'
+                ? handleSimulateOffline
+                : undefined
+            }
+            onForceReconnect={handleReconnectAndResync}
+            onClose={() => setActiveModal(null)}
+          />
+        </Suspense>
+      )}
+
+      {import.meta.env.DEV && DevConsoleDrawer && activeModal === 'dev_console' && backend.devConsole && (
+        <Suspense fallback={null}>
+          <DevConsoleDrawer
+            devConsole={backend.devConsole}
+            worldId={worldSnapshot.world.id}
+            catalog={inventorySnapshot?.catalog ?? []}
+            pet={petSnapshot}
+            studySnapshot={studySnapshot}
+            onRefreshAll={async () => {
+              await Promise.all([
+                refreshWorldSnapshot(),
+                refreshInventorySnapshot(worldSnapshot.world.id),
+                refreshPetSnapshot(worldSnapshot.world.id),
+                refreshStudySnapshot(worldSnapshot.world.id),
+              ]);
+            }}
+            onJumpMap={handleSelectMap}
+            onToast={showToast}
+            onClose={() => setActiveModal(null)}
+          />
+        </Suspense>
+      )}
+
+      {import.meta.env.DEV && DevV03PrototypesModal && activeModal === 'v03_proto' && (
+        <Suspense fallback={null}>
+          <DevV03PrototypesModal onClose={() => setActiveModal(null)} />
+        </Suspense>
+      )}
+
+      {import.meta.env.DEV && DevRemoteShareModal && activeModal === 'remote_share' && !isRemoteClient && (
+        <Suspense fallback={null}>
+          <DevRemoteShareModal onClose={() => setActiveModal(null)} />
+        </Suspense>
+      )}
+
+      {activeNpcDialogue && currentUser && worldSnapshot && (
+        <NpcDialogueOverlay
+          npcId={activeNpcDialogue.npcId}
+          mapId={activeNpcDialogue.mapId}
+          fallbackLabelVi={activeNpcDialogue.labelVi}
+          fallbackRole={activeNpcDialogue.role}
+          fallbackDialogueVi={activeNpcDialogue.fallbackDialogueVi}
+          worldId={worldSnapshot.world.id}
+          userId={currentUser.userId}
+          context={activeNpcContext}
+          onAction={handleNpcDialogueAction}
+          onClose={handleCloseNpcDialogue}
+        />
+      )}
+
+      {previewNotice && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewNotice.title}
+        >
+          <div className="modal-panel">
+            <div className="modal-header">
+              <h2 className="modal-title">{previewNotice.title}</h2>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => setPreviewNotice(null)}
+              >
+                Đóng
+              </button>
+            </div>
+            <div className="cozy-alert">
+              <strong>{previewNotice.version} (Chưa mở)</strong>
+              <p style={{ margin: '6px 0 0' }}>{previewNotice.body}</p>
+            </div>
+          </div>
+        </div>
+      )}
+      </MobileHudFrame>
+    </div>
+  );
+}

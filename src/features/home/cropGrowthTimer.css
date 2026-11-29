@@ -1,0 +1,98 @@
+/* Integrated crops of Game UI Kit v1.0 (Michel Clauwaert) and Microgame Timer 16x16 Free (Mulato Factory).
+   Both permit game use. The Game UI Kit sprites are bundled in this widget's CSS. */
+.olw-game-window.crop-timer {
+  position: fixed;
+  z-index: 28;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding: 3px 6px 4px;
+  color: #40251b;
+  background: none;
+  border: 4px solid transparent;
+  border-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAYAAAAMJL+VAAAAaElEQVR4XmNkYGBg0JbT/w+iqQ2uPrrIyAIyfF6pNrXNZli08RoDA4P+fxaYyZqebtS1BGwBAwPcgm/PPlDXAihgoompSGDUAoJgNIgIgtEgIggYQYWdgxojQYXkgAO3/jOATaZlcQ0A5ToXsnPPb4kAAAAASUVORK5CYII=') 4 fill stretch;
+  border-radius: 3px;
+  outline: none;
+  image-rendering: pixelated;
+  box-shadow: 0 2px 0 var(--ui-border-outer), 0 4px 8px #38201844;
+  animation: none;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.crop-timer__row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.crop-timer__name {
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crop-timer time {
+  display: inline-flex;
+  align-items: center;
+  color: #4c2d1f;
+  font-weight: 800;
+}
+
+.crop-timer__accessible {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.crop-timer__digits {
+  display: inline-flex;
+  align-items: center;
+}
+
+.crop-timer__separator::before {
+  content: attr(data-char);
+}
+
+.crop-timer__digit {
+  display: block;
+  width: 8px;
+  height: 11px;
+  background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAALCAYAAAC3SYXQAAACOElEQVR4Xu1YO04DMRQ0EVIK7sAFKGhyAxqK3IY2JW1uk4KGPgUFFOkRB0CioEgFml1mmR2e7V02VGSkSJaf37yvn5OkdMS/xgmjvzi//OB69/LU7bs8kgElfZUBOQ7l0TOuH3GMsT9WvxbfIcE4Sjk6JE4Z3MPdRce7uE4fXgDKXVbTR0DKDUQczsMzkb5z+Bnln6pfi++QUF+jGgy5PGMbZ9Y3umviQcHYibkEEjV9OLS43iV+nD/iyUF5GKjbxxlNQmRfUfO/JmeDaL6iiTUF9EHr4uCZsbabCfD28Nzx6Zodh268vz0LY2gTnLrnw/XJQcciOWTgR/EiO9Sh7Gr13vMl4lTAR9rAWehrk5Tir+WHvMDVqo2D6zG3seSf+xAVX8+Aa+gT2jTAVGiC2+D7CdYkudxlDnAjsdxHgvHBnif4N8knP3ndv0juzcXCa4O6b1Peds1BxKuXxnOQyy/zN5tafKB/C/rFB9oA3rubCyejUZWbMkPByeD8Jf9cBri++z8WtJGLu5a/kr77xjyzUVROmV7QZgI8bl+/Ypr31go9o4Bz6+U+PW736WYz7xoiN4Kcx284uFp8c3EP/JEfU/wfGj+gcep3EN3Her1M6WbTn1C5/BFT5JzALcf8x5QoPUXNzz0WkUCiPUBFTQ7wjHOrzG+Sni3ZUFnNf5e77qH0wcNCcD3WduQbMeQJ8bd/CAb9D+DjOve+KUpfQkodmQtUfYj0h8pztqfql1ArXk1+xBF/hk9srtcBKIeyngAAAABJRU5ErkJggg==');
+  background-repeat: no-repeat;
+}
+
+.crop-timer__icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  background: center / contain no-repeat url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABEUlEQVR42qVTq47CQBQ9M+ETKurW0LSypm5/oHwBX4AnpIKgCaIQNAtBI5BALdVUkGAgpXZTwTf0rmCHhWk7TLJHzeSe+z6XoQamYdHzP7+lrIrHocAqirCKIhVFHeBrucbheFYGYDrly20Ie35LGdd1lm3fp0+YhkVMJuTD3eNPnSbGiy2Cwv7jDFq1A71nmKUksD9cyTQsIiIK5xvCLCW5Qi5np04TcZIhTjIAQGJ/IE4yeK6DkF+QD3cvrSi3oIPaAG3fL70n/W6J11CJSDgKMfVGUwTFmwDjxRae67w4agtJDDLkFwCA5zpo+z56oykAICjs0horWxB7D4/n37JtfSk/ZPokKCGgqqtk/z3nHyQtgw+T/726AAAAAElFTkSuQmCC');
+}
+
+.crop-timer__track {
+  display: block;
+  height: 5px;
+  border: solid transparent;
+  border-width: 1px 2px;
+  border-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAKCAYAAAAEqljUAAAAcUlEQVR4XmNkYGBg0JbT/w+iRxq4+ugiIyPI8/NKtUea3xnKpp9iePOFm4EF5nOQwEgE8ADQkeIZUf6/8uwL2L9MI8rXWAA4ABZtvDbiwgGW4sEBEOevNeICYDQLQAG4GhTh+TriUgAIgKpBxpHeEAIABKwd2k26M7MAAAAASUVORK5CYII=') 2 fill stretch;
+}
+
+.crop-timer__track > span {
+  display: block;
+  height: 100%;
+  background: left center / 60px 3px repeat-x url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAAGCAYAAACfHf25AAAAPUlEQVR4XmPsv5jyn2EEAZYDl16PIO8yMDCNKN8yMDCwwDz84Po3MFNBkwsjDIaTHKP/Yv+RlYdhsTdSAADknSTrRAKOLwAAAABJRU5ErkJggg==');
+}
+
+.crop-timer__ready {
+  color: #3c5d32;
+  font-weight: 800;
+}
+
+.crop-timer[data-ready='true'] .crop-timer__icon {
+  background: #548144;
+  clip-path: polygon(0 45%, 18% 30%, 39% 53%, 82% 6%, 100% 20%, 40% 89%);
+}

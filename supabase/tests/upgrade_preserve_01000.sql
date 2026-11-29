@@ -20,6 +20,13 @@ BEGIN
   ASSERT NOT EXISTS (SELECT 1 FROM public.inventory_items WHERE world_id = v_world AND item_sku = 'seed_wheat');
   ASSERT EXISTS (SELECT 1 FROM public.inventory_items WHERE world_id = v_world AND item_sku = 'tool_hoe' AND qty = 1);
 
+  ASSERT (SELECT farm_json #>> '{plots,0,crop,growth,version}'
+    FROM public.world_farm_worlds WHERE world_id = v_world) = '1';
+  ASSERT (SELECT farm_json #>> '{plots,0,crop,growth,progress}'
+    FROM public.world_farm_worlds WHERE world_id = v_world) = '1';
+  ASSERT (SELECT farm_json #>> '{plots,0,crop,regrowRemaining}'
+    FROM public.world_farm_worlds WHERE world_id = v_world) = '3';
+
   SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claim.sub', v_owner::text, true);
   ASSERT (

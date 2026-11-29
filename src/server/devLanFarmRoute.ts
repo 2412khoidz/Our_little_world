@@ -12,7 +12,9 @@ import {
   sellCropLine,
 } from '../shared/farming/serverApply';
 import type { FarmApplyParams } from '../shared/farming/farmSnapshotTypes';
-import { isFarmPlotIndexOnContractSoil, isValidFarmPlotIndex } from '../shared/farming/farmPlotIndex';
+import { migrateFarmGrowth } from '../shared/farming/farmGrowthClock';
+import { isFarmPlotPixelAdjacent } from '../shared/farming/farmAdjacency';
+import { farmPlotTileForIndex, isFarmPlotIndexOnContractSoil, isValidFarmPlotIndex } from '../shared/farming/farmPlotIndex';
 import type { InventorySnapshot } from '../shared/inventory/inventoryTypes';
 import { handleDeepFarmDevLanRoute, type DeepFarmIdempotency, type DevLanDeepFarmDb } from './devLanDeepFarmHandlers';
 
@@ -59,6 +61,8 @@ export async function tryHandleFarmDevLan(ctx: {
   getInventoryList: (worldId: string) => InventorySnapshot['items'];
   setInventoryList: (worldId: string, items: InventorySnapshot['items']) => void;
   saveDb: () => void;
+  getFarmNowMs?: () => number;
+  getFarmPlayerPosition?: (worldId: string, userId: string) => { mapId: string; x?: number; y?: number } | null;
   broadcastEvent?: (worldId: string, event: string, data: unknown, excludeSessionId?: string | null) => void;
   bumpWorldStateVersion?: (
     worldId: string,
@@ -103,7 +107,7 @@ export async function tryHandleFarmDevLan(ctx: {
   }
 
   ensureFarmDb(v015);
-  const nowMs = Date.now();
+  const nowMs = ctx.getFarmNowMs?.() ?? Date.now();
   const fastGrow = process.env.OLW_FARM_DEV_FAST_GROW !== '0';
   const timeScale = fastGrow ? 120 : 1;
 
@@ -134,24 +138,36 @@ export async function tryHandleFarmDevLan(ctx: {
   if (req.method === 'GET' && route === '/farm') {
     const newFarm = !v015.farms[worldId];
     const row = farmRow(v015, worldId);
-    if (newFarm) saveDb();
+    const migrated = migrateFarmGrowth(row.farm, worldId, nowMs, timeScale);
+    if (newFarm || migrated !== row.farm) {
+      v015.farms[worldId] = { ...row, farm: migrated };
+      try { saveDb(); } catch (error) {
+        if (newFarm) delete v015.farms[worldId];
+        else v015.farms[worldId] = row;
+        throw error;
+      }
+    }
     const coins = v015.wallets[worldId]?.coins ?? 0;
     sendJson(res, 200, {
       ok: true,
-      data: buildFarmSnapshot(worldId, row.version, row.farm, coins, nowMs, timeScale),
+      data: buildFarmSnapshot(worldId, row.version, migrated, coins, nowMs, timeScale),
     });
     return true;
   }
 
   if (req.method === 'POST' && route === '/farm/apply') {
-    const plotIndex = Number(body.plotIndex);
+    const plotIndex = typeof body.plotIndex === 'number' ? body.plotIndex : NaN;
     const action = String(body.action ?? '') as FarmApplyParams['action'];
     const seedSku = body.seedSku ? String(body.seedSku) : null;
     const fertilizerSku = (body.fertilizerSku ? String(body.fertilizerSku) : null) as FarmApplyParams['fertilizerSku'];
     const sprinklerSku = (body.sprinklerSku ? String(body.sprinklerSku) : null) as FarmApplyParams['sprinklerSku'];
     const toolSku = body.toolSku ? String(body.toolSku) : null;
     const useEnvironment = typeof body.useEnvironment === 'boolean' ? body.useEnvironment : true;
-    const idempotencyKey = String(body.idempotencyKey ?? '').trim();
+    const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
+    if (!idempotencyKey || idempotencyKey.length > 128) {
+      sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', message: 'Yêu cầu trồng trọt không hợp lệ.' });
+      return true;
+    }
     const reqHash = JSON.stringify([plotIndex, action, seedSku, fertilizerSku, sprinklerSku, toolSku, useEnvironment,
       ...(body.physicalSource ? [body.physicalSource] : []),
     ]);
@@ -186,11 +202,18 @@ export async function tryHandleFarmDevLan(ctx: {
       });
       return true;
     }
+    const position = ctx.getFarmPlayerPosition?.(worldId, userId);
+    const target = farmPlotTileForIndex(plotIndex);
+    if (position?.mapId !== 'farm' || position.x === undefined || position.y === undefined ||
+        !target || !isFarmPlotPixelAdjacent(position.x, position.y, target.tileX, target.tileY)) {
+      sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Hãy đứng gần ô đất để thao tác.' });
+      return true;
+    }
     const items = getInventoryList(worldId);
     const coins = v015.wallets[worldId]?.coins ?? 0;
     const applied = applyFarmAction({
       worldId,
-      farm: row.farm,
+      farm: migrateFarmGrowth(row.farm, worldId, nowMs, timeScale),
       farmVersion: row.version,
       walletCoins: coins,
       inventoryItems: items,
@@ -212,19 +235,28 @@ export async function tryHandleFarmDevLan(ctx: {
       sendJson(res, 409, { ok: false, code: applied.code, message: applied.messageVi });
       return true;
     }
-    row.farm = applied.farm;
-    row.version += 1;
-    setInventoryList(worldId, applied.inventory);
-    v015.wallets[worldId] = { coins: applied.walletCoins };
+    const next = { ...row, farm: applied.farm, version: row.version + 1 };
     const responsePayload = {
-      snapshot: buildFarmSnapshot(worldId, row.version, row.farm, applied.walletCoins, nowMs, timeScale),
+      snapshot: buildFarmSnapshot(worldId, next.version, next.farm, applied.walletCoins, nowMs, timeScale),
       harvested: applied.harvested,
     };
-    if (idempotencyKey && saveV015Idempotency) {
-      saveV015Idempotency(v015, worldId, userId, 'farm_apply', idempotencyKey, reqHash, responsePayload);
+    const wallet = v015.wallets[worldId];
+    const receipts = v015.idem as Record<string, Record<string, unknown>> | undefined;
+    try {
+      v015.farms[worldId] = next;
+      setInventoryList(worldId, applied.inventory);
+      v015.wallets[worldId] = { coins: applied.walletCoins };
+      saveV015Idempotency?.(v015, worldId, userId, 'farm_apply', idempotencyKey, reqHash, responsePayload);
+      saveDb();
+    } catch (error) {
+      v015.farms[worldId] = row;
+      setInventoryList(worldId, items);
+      if (wallet) v015.wallets[worldId] = wallet;
+      else delete v015.wallets[worldId];
+      if (receipts?.[worldId]) delete receipts[worldId]![idempotencyKey];
+      throw error;
     }
     emitFarmMutated();
-    saveDb();
     sendJson(res, 200, {
       ok: true,
       data: responsePayload,

@@ -93,12 +93,11 @@ function plotViewForTarget(
 function inspectCropPlotAction(
   target: Pick<InteractableTarget, 'id'>,
   plot: FarmPlotView,
-  serverNowMs: number,
 ): ContextualAction {
   return {
     code: 'inspect_prop',
     keyHint: 'J',
-    labelVi: farmPlotInspectLabelVi(plot, serverNowMs),
+    labelVi: farmPlotInspectLabelVi(plot),
     targetId: target.id,
     available: true,
   };
@@ -127,7 +126,7 @@ export function resolveCropPlotAction(
   }
   if (held.itemSku === 'tool_hoe' || held.itemSku?.startsWith('tool_hoe_')) {
     if (plot && plot.soil !== 'empty') {
-      return inspectCropPlotAction(target, plot, serverNowMs);
+      return inspectCropPlotAction(target, plot);
     }
     return {
       code: 'till_plot',
@@ -139,7 +138,7 @@ export function resolveCropPlotAction(
   }
   if (held.itemSku?.startsWith('seed_')) {
     if (plot && plot.soil !== 'tilled') {
-      return inspectCropPlotAction(target, plot, serverNowMs);
+      return inspectCropPlotAction(target, plot);
     }
     return {
       code: 'plant_crop',
@@ -151,7 +150,7 @@ export function resolveCropPlotAction(
   }
   if (held.itemSku?.startsWith('fert_')) {
     if (plot && plot.soil === 'empty') {
-      return inspectCropPlotAction(target, plot, serverNowMs);
+      return inspectCropPlotAction(target, plot);
     }
     return {
       code: 'fertilize_plot',
@@ -185,7 +184,7 @@ export function resolveCropPlotAction(
         available: true,
       };
     }
-    if (plot) return inspectCropPlotAction(target, plot, serverNowMs);
+    if (plot) return inspectCropPlotAction(target, plot);
     return {
       code: 'water_crop',
       keyHint: 'J',
@@ -196,7 +195,7 @@ export function resolveCropPlotAction(
     };
   }
   if (plot) {
-    return inspectCropPlotAction(target, plot, serverNowMs);
+    return inspectCropPlotAction(target, plot);
   }
   return {
     code: 'inspect_prop',

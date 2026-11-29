@@ -6,6 +6,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
+import { farmPlotTileForIndex } from '../../src/shared/farming/farmPlotIndex';
 import { createDevLanHandler } from '../../scripts/devLanServerPlugin.mjs';
 import { startRemoteShare, stopRemoteShare } from '../../scripts/olwRemoteShare.mjs';
 import { tryHandleFarmDevLan } from '../../src/server/devLanFarmRoute';
@@ -614,6 +615,18 @@ describe('MISSION NET.1 — Multiplayer WS, Impairment, Reconnect & Gameplay Aut
     expect(f0.status).toBe(200);
     const v0 = (f0.json as { data: { version: number } }).data.version;
 
+    const farmTile = farmPlotTileForIndex(0)!;
+    for (const [socket, actor, sessionId] of [
+      [wsMay, MAY_ID, 'sess-may-farm'], [wsNang, NANG_ID, 'sess-nang-farm'],
+    ] as const) {
+      const pong = waitForFrame(socket, message => message.type === 'pong');
+      socket.send(JSON.stringify({ type: 'movement', packet: {
+        worldId, userId: actor, sessionId, seq: 1, mapId: 'farm', facing: 'down', anim: 'idle',
+        x: (farmTile.tileX + 0.5) * 16, y: (farmTile.tileY + 0.5) * 16,
+      } }));
+      socket.send(JSON.stringify({ type: 'ping', clientSentMonoMs: 1 }));
+      await pong;
+    }
     // Concurrent till on plot 0 at version v0 -> only one succeeds, other gets 409 VERSION_CONFLICT
     const worldMutatedP = waitForFrame<{ stateVersion: number; reason: string }>(
       wsNang,

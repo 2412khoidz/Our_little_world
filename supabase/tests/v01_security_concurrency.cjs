@@ -132,6 +132,36 @@ async function run() {
     );
     assert.deepEqual(bowlState.rows[0], { food_portions: 1, qty: 2 });
     console.log('Concurrent physical bowl fills consume one item for one version');
+    const farm = (session, index, action, seed, version, key) => session.query(
+      'SELECT public.farm_apply($1, $2, $3, $4, $5, $6) AS result',
+      [world, index, action, seed, version, key],
+    );
+    await farm(ownerSession, 0, 'till', null, null, 'race-farm-till');
+    const planted = await farm(ownerSession, 0, 'plant', 'seed_wheat', null, 'race-farm-plant');
+    const farmVersion = planted.rows[0].result.snapshot.version;
+    await admin.query(
+      "UPDATE public.world_farm_worlds SET farm_json = jsonb_set(farm_json, '{plots,0,crop,growth,progress}', '1') WHERE world_id = $1",
+      [world],
+    );
+    const harvests = await Promise.allSettled([
+      farm(ownerSession, 0, 'harvest', null, farmVersion, 'race-harvest-owner'),
+      farm(partnerSession, 0, 'harvest', null, farmVersion, 'race-harvest-partner'),
+    ]);
+    const winningIndex = harvests.findIndex((outcome) => outcome.status === 'fulfilled');
+    assert.notEqual(winningIndex, -1);
+    const loser = harvests[1 - winningIndex];
+    assert.equal(loser.status, 'rejected');
+    assert.equal(loser.reason.message, 'VERSION_CONFLICT');
+    const award = harvests[winningIndex].value.rows[0].result;
+    assert.equal(award.snapshot.version, farmVersion + 1);
+    const winner = winningIndex === 0 ? ownerSession : partnerSession;
+    const key = winningIndex === 0 ? 'race-harvest-owner' : 'race-harvest-partner';
+    assert.deepEqual((await farm(winner, 0, 'harvest', null, farmVersion, key)).rows[0].result, award);
+    const crops = await admin.query(
+      "SELECT sum(qty)::int AS qty FROM public.inventory_items WHERE world_id = $1 AND item_sku = 'wheat'", [world],
+    );
+    assert.equal(crops.rows[0].qty, award.harvested[0].qty);
+    console.log('Concurrent farm harvests commit one crop award and one receipt');
   } finally {
     await Promise.all(clients.filter((client) => client !== admin).map((client) => client.end()));
     if (admin) {

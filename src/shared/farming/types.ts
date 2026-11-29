@@ -36,7 +36,14 @@ export type SoilState = 'empty' | 'tilled' | 'planted';
  * Growth is always derived from `plantedAtMs` + the crop definition, so a crop
  * can never die, wilt or be penalised for offline time.
  */
+export interface CropGrowthCheckpoint {
+  readonly version: 1;
+  readonly atMs: number;
+  readonly progress: number;
+}
+
 export interface PlantedCrop {
+  readonly growth?: CropGrowthCheckpoint;
   readonly cropSku: CropSku;
   /** Timestamp at which the current growth cycle started. */
   readonly plantedAtMs: number;
