@@ -1,4 +1,4 @@
-# ENV.1a — Môi trường bốn mùa
+# ENV.1b — Môi trường bốn mùa và ánh sáng
 
 Prototype DEV có bốn mùa ở Nông trại, Làng, Rừng, Vườn và Bãi biển. Bốn mùa đổi ngay trên lớp hiển thị. Hè dùng atlas Cabacos gốc. Xuân thêm tán hoa và cánh hoa. Thu có lá vàng, cam và lá rơi. Đông dùng nền tuyết, hai mẫu cây rụng lá, cây lá kim phủ sương và tuyết vẽ khớp trên mái nhà, nhà kính và giếng. Ao giữ mặt nước để hoạt ảnh và ngữ cảnh câu cá vẫn khớp.
 
@@ -15,7 +15,7 @@ npm run assets:private:verify
 npm run dev:env
 ```
 
-Mở [prototype DEV](http://127.0.0.1:5178/?extended-world=1&env-preview=1). Với save mới, dùng nút tạo cặp đôi thử nghiệm rồi chọn một người. Vào **Nông trại**, mở **Mùa & thời tiết · DEV** và đổi mùa, giờ, thời tiết, cường độ hoặc mức hiệu ứng. Giá trị khởi đầu là Xuân, 12:00 và trời quang. Trên màn hình nhỏ, mức Nhẹ là mặc định.
+Mở [prototype DEV](http://127.0.0.1:5178/?extended-world=1&env-preview=1). Với save mới, dùng nút tạo cặp đôi thử nghiệm rồi chọn một người. Vào **Nông trại**, mở **Mùa & thời tiết · DEV** và đổi mùa, giờ, thời tiết, cường độ hoặc mức hiệu ứng. Giá trị khởi đầu là Xuân, 12:00 và trời quang. Trên màn hình nhỏ, mức Nhẹ là mặc định. Thanh **Giờ** chỉnh ánh sáng trực tiếp. Chọn **Luôn ban ngày**, **Luôn ban đêm** hoặc **Theo giờ thật** trong menu **Ánh sáng** để chuyển lại sang lựa chọn của menu.
 
 - Thử Xuân 06:00, Hè 12:00, Thu 18:30 và Đông 22:00. Quan sát mép ao, tán cây, tuyết trên mái và cửa sổ sáng khi trời tối.
 - Chọn Mưa cường độ 25% rồi 100%, sau đó Mưa giông. Kiểm tra hạt mưa, vũng nước, gợn bắn và chớp dịu. Chọn Gió lớn, Tuyết, Sương mù và Cầu vồng để xem các hiệu ứng còn lại.
@@ -71,3 +71,14 @@ Khi thay art, chạy `npm run assets:environment` bằng Python có Pillow. Lệ
 ENV.1a dùng một CanvasTexture nhân màu theo từng bản đồ và những nguồn sáng đặt tại đèn, mái hiên và cửa sổ. Màu vùng nước lấy từ lớp biển, ao và ô sông trong map. Các mức thời tiết DEV giữ nguyên khi đổi bản đồ. Lệnh chạy dùng save ENV riêng và đặt cờ kho vật lý INV.2 về 0 trong tiến trình Vite.
 
 Playwright ENV.1a đạt 4/4 trên Chromium desktop và cấu hình giả lập iPhone 16 Pro Max. Bài kiểm thử đo pixel nước, ánh sáng, mùa và hiệu ứng thời tiết trực tiếp từ framebuffer. Chất lượng mỹ thuật và âm thanh trên thiết bị thật chờ chủ dự án nghiệm thu.
+
+## ENV.1b — Ánh sáng
+
+Ở 3692f56, menu Ánh sáng cập nhật đồng hồ và HUD nhưng bảng DEV vẽ theo trạng thái mock riêng. Bài kiểm tra cũ chỉ kéo thanh DEV. Bài kiểm tra tái hiện bằng nút Luôn ban đêm đo được độ sáng vùng giữa cảnh vẫn khoảng 170/255 trên bản cũ. Hai đường hiển thị hiện dùng cùng lightmap nhân màu theo tọa độ bản đồ. HUD và hạt thời tiết vẽ sau lightmap. Ở mỗi bản đồ, lightmap chỉ cập nhật kết cấu khi độ sáng thay đổi. Giờ, thời tiết và mùa giữ dữ liệu trình bày thích hợp với hợp đồng NET.2.
+
+Atlas đèn `night-lights.png` lấy năm khung đèn đồng 9 × 14 từ karsiori, ba khung đuốc từ Reactorcore và tám khung đom đóm 16 × 16 từ SpritePilot. Cả ba nguồn dùng CC0. Mặt nạ cửa sổ dựng từ sprite nhà và quán Hollowmere hiện có. Lửa trại dùng chu kỳ lửa có sẵn của OLW. [karsiori](https://karsiori.itch.io/free-pixel-art-lantern-pack) · [Reactorcore](https://opengameart.org/content/lamps-lights-n-torches) · [SpritePilot](https://spritepilot.com/free-game-assets/weather)
+
+```powershell
+python scripts/generate-night-lighting-art.py --check
+npm run test:e2e -- tests/e2e/environment-lighting.spec.ts tests/e2e/seasonal-environment.spec.ts
+```

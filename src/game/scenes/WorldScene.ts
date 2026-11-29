@@ -928,6 +928,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.environmentPreview?.bind(mapId, this.isIndoorMap(), this.tilemap, seasonalGarden);
+    this.worldLighting?.bind(mapId, this.isIndoorMap(), this.tilemap);
     this.lastPortalAtMs = Date.now();
     this.buildingMap = false;
     this.emitCurrentTile(true);
@@ -2618,15 +2619,7 @@ export class WorldScene extends Phaser.Scene {
 
       gameEventBus.on('cmd:sync-world-clock', (payload) => {
         this.worldClockPresentation = payload;
-        const cam = this.cameras.main;
-        const playerScreenPos =
-          this.localSprite && cam.width > 0 && cam.height > 0
-            ? {
-                x: cam.width * 0.5 + (this.localSprite.x - cam.worldView.centerX) * cam.zoom,
-                y: cam.height * 0.5 + (this.localSprite.y - 10 - cam.worldView.centerY) * cam.zoom,
-              }
-            : null;
-        this.worldLighting?.apply(payload, this.isIndoorMap(), playerScreenPos);
+        this.environmentPreview?.syncClock(payload);
       }),
     );
 
@@ -3081,17 +3074,7 @@ export class WorldScene extends Phaser.Scene {
     this.syncHeldItemPresentation(time);
     this.emitInteractionFrameIfDue(now);
     this.environmentPreview?.update(deltaMs);
-    if (this.worldClockPresentation && this.worldLighting) {
-      const cam = this.cameras.main;
-      const playerScreenPos =
-        this.localSprite && cam.width > 0 && cam.height > 0
-          ? {
-              x: cam.width * 0.5 + (this.localSprite.x - cam.worldView.centerX) * cam.zoom,
-              y: cam.height * 0.5 + (this.localSprite.y - 10 - cam.worldView.centerY) * cam.zoom,
-            }
-          : null;
-      this.worldLighting.apply(this.worldClockPresentation, this.isIndoorMap(), playerScreenPos);
-    }
+    if (this.worldClockPresentation) this.worldLighting?.apply(this.worldClockPresentation, deltaMs);
     this.syncCameraDataset();
     this.emitLocalMovement(this.localMoving ? 'walk' : 'idle');
 

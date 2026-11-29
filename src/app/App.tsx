@@ -2740,6 +2740,7 @@ function MainCoupleApp({
   const handleTimeOfDayModeChange = useCallback((mode: TimeOfDayMode) => {
     setTimeOfDayMode(mode);
     saveTimeOfDayMode(mode);
+    gameEventBus.emit('cmd:set-lighting-mode', mode);
   }, []);
 
   async function handleSaveAvatar(nickname: string, config: AvatarConfig): Promise<boolean> {

@@ -14,6 +14,7 @@ export { loadTimeOfDayMode, saveTimeOfDayMode } from '../donor/ai-farm-xay-nha/d
 export interface WorldClockPresentation {
   nowMs: number;
   hour: number;
+  lightMode?: TimeOfDayMode;
   timeLabelVi: string;
   calendarDay: number;
   calendar?: WorldCalendarState;
@@ -48,6 +49,7 @@ export function resolveWorldClockPresentation(input: {
   return {
     nowMs: input.nowMs,
     hour,
+    lightMode: input.mode,
     timeLabelVi: formatTimeVi(input.nowMs),
     calendarDay,
     calendar,

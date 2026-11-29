@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { MapId } from '../../shared/types';
+import type { TimeOfDayMode, WorldClockPresentation } from '../../shared/world/worldClock';
 import { CALENDAR_SEASONS, SEASON_SHORT_VI } from '../../shared/world/worldCalendar';
 import type { EnvironmentQuality, EnvironmentWeather, WorldEnvironmentPresentation } from '../../shared/world/worldEnvironmentPresentation';
 import { gameEventBus } from '../eventBus';
@@ -34,7 +35,7 @@ function select<T extends string>(parent: HTMLElement, label: string, values: re
   parent.append(field);
 }
 
-function range(parent: HTMLElement, label: string, max: number, step: number, initial: number, change: (value: number) => void): void {
+function range(parent: HTMLElement, label: string, max: number, step: number, initial: number, change: (value: number) => void): (value: number) => void {
   const field = document.createElement('label');
   const input = document.createElement('input');
   const value = document.createElement('output');
@@ -63,6 +64,10 @@ function range(parent: HTMLElement, label: string, max: number, step: number, in
   input.style.accentColor = '#efb760';
   value.style.color = '#ffdd9f';
   parent.append(field);
+  return (next) => {
+    input.value = String(next);
+    paint();
+  };
 }
 
 export function createEnvironmentPreview(scene: Phaser.Scene) {
@@ -74,6 +79,9 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
   let applied: WorldEnvironmentPresentation['season'] | null = null;
   let failed = false;
   let indoors = true;
+  let clock: WorldClockPresentation | null = null;
+  let clockMode: TimeOfDayMode | null = null;
+  let adjustedHour = false;
 
   const panel = document.createElement('details');
   panel.className = 'olw-environment-preview';
@@ -95,7 +103,11 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
   panel.addEventListener('keydown', (event) => event.stopPropagation());
   panel.addEventListener('keyup', (event) => event.stopPropagation());
   select(fields, 'Mùa', CALENDAR_SEASONS, SEASON_SHORT_VI, state.season, (season) => { state = { ...state, season }; });
-  range(fields, 'Giờ', 23.75, 0.25, state.hour, (hour) => { state = { ...state, hour }; });
+  const paintHour = range(fields, 'Giờ', 23.75, 0.25, state.hour, (hour) => {
+    adjustedHour = true;
+    clockMode = null;
+    state = { ...state, hour, lightMode: 'auto' };
+  });
   select(fields, 'Thời tiết', Object.keys(WEATHER_LABELS) as EnvironmentWeather[], WEATHER_LABELS, state.weatherId, (weatherId) => { state = { ...state, weatherId }; });
   range(fields, 'Cường độ', 1, 0.05, state.weatherIntensity, (weatherIntensity) => { state = { ...state, weatherIntensity }; });
   select(fields, 'Hiệu ứng', ['off', 'low', 'high'] as const, QUALITY_LABELS, quality, (value) => { quality = value; });
@@ -115,11 +127,28 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
     if (status.textContent !== message) status.textContent = message;
   }
 
+  function applyClockMode(mode: TimeOfDayMode) {
+    clockMode = mode;
+    const hour = mode === 'night' ? 22 : mode === 'day' ? 12 : clock?.hour ?? state.hour;
+    state = { ...state, hour, lightMode: mode };
+    paintHour(Math.min(23.75, hour));
+  }
+
   const subscriptions = [
+    gameEventBus.on('cmd:set-lighting-mode', applyClockMode),
     gameEventBus.on('cmd:set-paused', ({ paused }) => renderer.setPaused(paused)),
     gameEventBus.on('cmd:set-render-suspended', ({ suspended }) => renderer.setRenderSuspended(suspended)),
   ];
   return {
+    syncClock(presentation: WorldClockPresentation) {
+      const first = clock === null;
+      clock = presentation;
+      if (first && !adjustedHour && clockMode === null && presentation.lightMode && presentation.lightMode !== 'auto') {
+        applyClockMode(presentation.lightMode);
+      } else if (clockMode === 'auto') {
+        applyClockMode('auto');
+      }
+    },
     bind(mapId: MapId, isIndoor: boolean, map: Phaser.Tilemaps.Tilemap | null, garden: Phaser.GameObjects.Image | null) {
       currentMap = mapId;
       indoors = isIndoor;

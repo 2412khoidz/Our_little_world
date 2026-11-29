@@ -32,7 +32,6 @@ export class EnvironmentAtmosphere {
   private elapsed = 0;
   private snowCover = 0;
   private rainCover = 0;
-  private lighting: ReturnType<typeof environmentLighting> | null = null;
   private weather: Conditions | null = null;
   private indoors = false;
 
@@ -58,17 +57,14 @@ export class EnvironmentAtmosphere {
     const target = environmentLighting(state.hour, state.lightMode);
     const desired = environmentWeather(state, this.indoors);
     const blend = Math.min(1, dt * 7);
-    const lighting = this.lighting ??= { ...target };
-    lighting.night += (target.night - lighting.night) * blend;
-    lighting.dawn += (target.dawn - lighting.dawn) * blend;
-    lighting.sunset += (target.sunset - lighting.sunset) * blend;
     const weather = this.weather ??= { ...desired };
     for (const effect of Object.keys(desired) as (keyof Conditions)[]) {
       weather[effect] = this.indoors ? 0 : weather[effect] + (desired[effect] - weather[effect]) * blend;
     }
     this.rainCover += (desired.rain - this.rainCover) * Math.min(1, dt * (desired.rain > 0 ? 1.9 : 0.45));
     this.snowCover += (desired.snow - this.snowCover) * Math.min(1, dt * (desired.snow > 0 ? 0.45 : 0.17));
-    this.lightmap.render(lighting, weather, quality);
+    const weatherDim = Math.max(weather.rain * 0.20, weather.storm * 0.34, weather.cloud * 0.14, weather.snow * 0.10);
+    this.lightmap.update(target, weatherDim, quality, deltaMs);
     this.renderGround(weather, quality);
     const thunder = this.particles.update(state, desired, quality, this.indoors, dt);
     return { weather, thunder };
