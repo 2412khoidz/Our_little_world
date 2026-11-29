@@ -1,48 +1,71 @@
-# M3g-C — LAN HTTP, cân bằng và hợp đồng world
+# M3g-C — Câu cá trong thế giới OLW
 
-## Baseline
+**C1 chơi được trên Dev LAN. C2 Cloud đang chờ các phụ thuộc bên dưới.**
 
-Worktree C:/Users/admin/Downloads/OLW-feat-m3g-c-fishing-world-integration, nhánh feat/m3g-c-fishing-world-integration. Không merge vào main.
+## Baseline và commit
 
-| Thành phần | Commit đã kiểm |
+Worktree `C:/Users/admin/Downloads/OLW-feat-m3g-c-fishing-world-integration`, nhánh `feat/m3g-c-fishing-world-integration`.
+
+| Mốc | Commit đã kiểm |
 | --- | --- |
-| origin/main và điểm tạo worktree | 2a2419c49cee4cfd481958e4a9d48c0f12107825 |
-| RC3 nội bộ, nằm trong main | 3a03812486867623c79441f6451aa9817477a5f5 |
-| Inventory Authority Hotfix | 5be8de5505b38c14d6e904f828880bdec85fa08a |
-| INV.2 nhánh gốc và merge | 89916dbb3c69fe4d58a67d09dea37db769182902, 337b068 |
-| M3d / M3e merge | 5b8ce18 |
-| Phase A hard mode v7 đã duyệt | adb18dcd7d5d841aff44261370830fae9ac4f66a |
-| Phase B gốc, sau bàn giao | 2c7b35f2ae03c0bb480ed36db1669d3769d9ffbd |
-| Sau khi chuyển A và B vào worktree C | 8fbb4c9bbea6e4c25f59f971beed1acae8102ff4 |
-| Commit triển khai LAN HTTP, cân bằng, cảm ứng và hợp đồng | d1f317e97f02d2763a05615d3245edaad6b6e630 |
+| HEAD lúc tiếp tục sau R4 | `6398f13959cdd595e2ca9e5134fcc519eb70ff00` |
+| Checkpoint R4 trước rebase | `0a92a471b8af06ab2dcb1b3b3f8bd70d9b46459e` |
+| origin/main sau fetch | `12e8d0c7fece8a3d1b5b79f8edd875fb3fa5ed10` |
+| R4 sau rebase, baseline trực tiếp của C1 | `7edb1bc6f7bc8f07f44fa10d83b00464816bcf9a` |
+| Triển khai và kiểm thử C1 | `867d966b26bd7d574a6eabc6e74e45d5c0d8b02f` |
 
-## Chơi thử qua Wi-Fi
+Main chứa RC3.2 `3a03812`, Inventory Hotfix `5be8de5`, INV.2 `337b068`, M3d/M3e `5b8ce18`, NET.2/2.1 `b89494b`, ENV `c097e3c` và `0affdf1`, actor Phaser trên server `8597489` và ADMIN.1 `351ce3d`. INV.2 ở baseline là cổng Dev LAN. Phase A v7 `ec68fed`, trình bày Phase B `11c5d88` và bản LAN HTTP/v8 `a0893f1` nằm trên nhánh C1 sau rebase. R4 ở commit riêng. Lịch sử M3g-C chưa được hợp nhất vào main.
 
-Mở [preview M3g trên LAN](http://192.168.1.231:4403/prototypes/fishing-production/) trên Chrome Android hoặc Safari iPhone kết nối cùng Wi-Fi với máy Windows. URL trả HTTP 200 từ máy chủ. Sau khi IP Wi-Fi đổi, dùng địa chỉ mới của máy. Lệnh chạy lại từ worktree C.
+## Chơi thử
 
-    npm exec -- vite --config prototypes/fishing-production/vite.config.mts --host 0.0.0.0 --port 4403
+Mở [OLW qua Wi-Fi](http://10.172.185.128:4404/?extended-world=1) hoặc [OLW trên máy host](http://127.0.0.1:4404/?extended-world=1). Máy host đã tạo nhà Dev LAN thử nghiệm với save riêng. Hai người dùng danh tính Mây và Nắng tương ứng.
 
-Preview dùng cùng FishingProductionView với Phase B. Các nút chọn lượt cố định nằm ngoài view và chỉ có ở Vite DEV. Thử Ghìm dây hoặc Bám cá để kiểm giữ/thả khi xoay màn hình. Trong Dẫn lưỡi, bàn rê nằm ngoài cảnh. Màn hình ngang đặt bàn rê cạnh cảnh. Chạm hủy, mất focus, đổi hướng hoặc nhận snapshot mới nhả input đang giữ. Cách rê trực tiếp trên canvas và phím mũi tên vẫn được hỗ trợ.
+1. Trong nhà, mở **Ba lô** và chọn **Nhận dụng cụ cơ bản**. Nếu cần câu đã ở Kho nhà, đưa cần vào hàng nhanh. Cầm cần bằng ô hàng nhanh tương ứng.
+2. Tới **Đồng ruộng**, bờ ao phía trên bên phải. Ô bờ ao đã kiểm thử là `(51,11)`. Dùng **J** hoặc nút **Câu cá** trên màn hình cảm ứng.
+3. Kiểm tra dây, lưỡi, mồi rồi chọn **Quăng cần**. Máy chủ tìm ô nước hợp lệ gần nhất, xác định loài và mở đúng trò. Câu xong có thể quay lại bờ và mở **Sổ cá** từ màn chọn đồ câu.
+4. Khi tải lại hoặc mất kết nối, trở lại điểm câu và mở lại trong vòng 90 giây tính từ lúc quăng. Hủy bằng nút **Đóng** hoặc **Esc** sẽ chốt hao mòn. Hai người có thể đứng cùng bờ và câu độc lập.
 
-App.tsx hiện mở ChillFishingModal khi người chơi dùng entrypoint câu RC3. Chill và Tension dùng chung createFishingCastId. Fallback lấy entropy bằng crypto.getRandomValues và đặt bit UUID v4/variant. UUID dùng làm khóa thử lại yêu cầu quăng, được giữ trên lỗi kết nối như trước. Authority M3g trên Node tiếp tục sinh ID lượt và seed bằng node:crypto. Hai ứng dụng dùng ID theo hai vai trò riêng.
+Chạy lại từ worktree C bằng PowerShell.
 
-## Độ khó
+```powershell
+$env:OLW_DEV_LAN_PHYSICAL_INVENTORY='1'
+$env:VITE_OLW_PHYSICAL_INVENTORY='1'
+$env:OLW_DEV_LAN_STATE_FILE='.dev-lan-state-inv2-m3gc-playtest.json'
+npm run dev -- --host 0.0.0.0 --port 4404 --strictPort
+```
 
-Lượt M3g v8 rộng vùng an toàn hơn 18% tương đối ở Ghìm dây và Bám theo cá, sau clamp của v7. Ví dụ Cần câu gỗ với cá hồi sen trong Bám theo cá đi từ xấp xỉ 3,75% lên 4,43% toàn thanh. Tất cả cần và rarity nhận cùng hệ số. Test so theo tám cần và nhiều rarity. M3g còn replay v7 theo bề rộng cũ. Các cơ chế khác, công thức thiết bị, nảy/trôi, hao mòn, sinh loài và hồ sơ chặng giữ theo Phase A. Bản cân bằng áp dụng vào M3g, còn bản sửa ID đã đi vào cả giao diện câu cũ của world.
+Dùng IPv4 Wi-Fi hiện tại nếu địa chỉ máy host thay đổi. Quy trình LAN HTTP dùng ID từ `fishingCastId.ts`, có UUID v4 từ `crypto.getRandomValues()`. Seed và ID encounter tiếp tục do Node sinh; cast ID của trình duyệt chỉ dùng để thử lại cùng yêu cầu.
 
-## Hợp đồng world và trạng thái phụ thuộc
+## C1 — Đường tích hợp và giao dịch
 
-- WorldScene sử dụng target từ mainGameInteractables, interactionResolver và policy của hệ thống tương tác hiện hành. Câu cũ trong App được nối với donorDevLanClient và devLanDonorRoute. Dev LAN có hàng đợi giao dịch vật phẩm thật ở devLanServerPlugin và các bộ edit INV.2. FishStart/FishResolve cũ và bộ sync animation thuộc RC3.
-- SupabaseBackend đang gọi inventory_get/inventory_transfer_quality theo dòng số lượng, chưa có PhysicalInventoryBackend, kiểm tra vị trí server cho cast M3g hoặc giao dịch session/reservation/receipt. Shop và catalog hiện có một phần trang bị; các SKU dây/lưỡi và phần lớn bậc cần M3g chưa có đủ SKU/cơ chế bán trong cả hai backend. Vòng đời người chơi và world còn cần chốt nguồn thời tiết/giờ thực tế, mục tiêu cast có kiểm tường và tầm ném.
-- worldFishingService.ts chấp nhận cast, checkpoint, resume và cancel theo schema chặt. Actor và giờ đến từ adapter máy chủ. Lượt mới yêu cầu giữ trang bị trước khi sinh, gắn reservation với session ID rồi lưu khóa cast. Checkpoint chỉ nhận chuỗi thay đổi input theo tick, giới hạn 96 thay đổi mỗi request và kiểm replay theo đồng hồ máy chủ. Bên gọi không thể gửi loài, seed, độ khó hoặc kết quả. Cùng cast ID và yêu cầu trả đúng lượt đã lưu. Payload khác với cast ID cũ bị từ chối. Yêu cầu cùng người chơi khi đang có lượt trả lại lượt đó. Cooldown bốn giây tính từ lúc mở theo Phase A.
-- physicalFishingLoadout.ts tra ID stack thật trong ba lô của actor, cần đang ở hàng nhanh, mục đã giữ, condition và sức chịu dây. Cần mới chưa có metadata condition khởi đầu theo catalog M3g; cần đã ghi condition lấy đúng giá trị đã lưu. Bước này trả hồ sơ tải và danh sách slot để transaction giữ. Chưa gắn lên các đường mua, sửa, trade hoặc chuyển slot.
-- Expire sau 90 giây theo authority, dựa trên giờ server. Hoàn tất, hủy, hết hạn dẫn đến một settlement key theo encounter. Hủy hoặc hết hạn giữ hao mòn đã xác nhận ở checkpoint cộng hao mòn quăng và không phát cá. Sau reconnect resume cùng ID. Chính sách tiêu hao mồi hiện từ BAITS; dây/lưỡi hỏng lấy theo outcome. Bước hợp nhất phải dùng giao dịch thật để lưu wear và reward, chuyển cá vào overflow khi đầy, cập nhật journal, tiêu hao mồi, nhả đồ đã giữ và ghi receipt đúng một lần. Kiểm thử contract chạy trên adapter test để xác nhận lượt và receipt lặp. Nó chưa xác nhận nguyên tử khi mất điện, server restart, đổi thiết bị hoặc hai thao tác inventory đồng thời.
-
-**M3g-C world còn bị chặn.** Chưa đăng ký endpoint hoặc đổi luồng J sang M3g vì thiếu giao dịch vật phẩm và hồ sơ vị trí dùng được trên backend đích. Chưa có M3g production shop/journal/reward, hoạt ảnh đối tác hoặc nghiệm thu co-op thực. Bản build hiện chạy world RC3 với sửa LAN HTTP và cung cấp preview M3g có cân bằng/cảm ứng mới. M3g-D sẽ cần dữ liệu tỷ lệ thắng theo thiết bị và rank, tỷ lệ hao cần, thời gian bắt, và số đo bộ nhớ/frame-time sau khi ghép vào world.
+- `MainGameInteractionLayer → App → DevLanFishingModal → FishingProductionView`. World dùng điểm câu và hệ thống xử lý J/cảm ứng hiện có. Module M3g tải theo nhu cầu. Luồng câu legacy được khóa trên relay INV.2 đã bật C1; build Cloud giữ các chốt DEV hiện có.
+- `devLanWsHub.getActivePlayerPosition → devLanFishingSite`. Máy chủ kiểm map và vị trí từ movement đã nhận trong 8 giây, bán kính tương tác, lớp nước, tầm theo thuộc tính cần và đường đi của dây qua lưới collision. Có ao Meadow, suối ở rừng và vịnh. `devLanFishingSite` chụp giờ, mùa và thời tiết từ `worldRules` lúc quăng. Mưa và giông map thành rain, các loại còn lại kể cả tuyết thành clear. Mốc ngày 07–21, chạng vạng 21–23, đêm 23–05. Khoảng chuyển sáng 05–07 dùng giá trị `dusk` tương thích enum M3g.
+- `GET/POST /api/dev-lan/fishing?worldId=… → worldFishingService → progressionAuthority`. GET lấy đồ câu, journal và lượt đang mở. POST nhận cast, checkpoint, resume hoặc cancel, với schema từ chối loài, mode, seed, kết quả và chỉ số máy khách gửi thêm. Cùng cast ID và payload trả đúng lượt cũ. Một người có tối đa một lượt hoạt động. C1 gửi tối đa 96 thay đổi input trong mỗi checkpoint, với nhịp gửi khoảng 350 ms. Replay vẫn fixed tick và meta đồng bộ đối tác chỉ phát khi đổi pha hoặc chốt kết quả.
+- `devLanWorldFishing → physicalQueue → saveDb`. Gắn lượt với món thật trong INV.2 trên cả rod instance và ID stack/slot của dây, lưỡi và mồi. Cùng hàng đợi với move, trade và các thao tác kho. Khi chốt, receipt, wear, tiêu hao, cá nhận được, số lượt bắt và ngày bắt đầu tiên được lưu trong một lần ghi file tạm rồi đổi tên. Commit lỗi hoàn tác bản nháp trong bộ nhớ. Receipt theo encounter ID giữ nguyên qua thử lại và restart. Cá dư đi vào **Đồ giữ hộ**.
+- Lease 90 giây giữ nguyên. Khi reload, dùng tick cuối máy chủ đã nhận. Khi hủy, client cố gửi checkpoint còn chờ trước khi chốt. Các tick chưa được xác nhận khi mất mạng có thể mất; hao mòn khi quăng và wear đã xác nhận được chốt. Nếu không gửi được yêu cầu hủy, có thể quay lại cùng lượt. Hết lease được quét tại yêu cầu câu/kho kế tiếp và không phát cá. Cooldown từ lúc quăng là 4 giây. Hủy một lượt vẫn có hao mòn hoặc mất mồi tiêu hao theo quy tắc authority hiện có.
+- Hiệu ứng world dùng renderer Phaser và sự kiện WS sẵn có, đồng bộ người câu, map, ô nước và pha. Năm lối chơi, replay v7, độ rộng vùng xanh v8 tăng 18% ở Ghìm dây và Bám cá, xác suất loài, nhiều pha, độ bền và art Phase B dùng lại từ trước.
 
 ## Kiểm chứng
 
-- 60 Vitest tập trung pass, gồm fallback và thử lại cùng ID ở hai modal world, 8 cần × 5 hồ sơ độ hiếm, replay v7/v8, authority và hợp đồng physical.
-- Playwright mở host qua địa chỉ LAN HTTP. Trình duyệt báo isSecureContext false và crypto.randomUUID undefined. Lượt câu RC3 trong app thật gửi yêu cầu start và nhận HTTP 2xx, dùng entry mở modal test sẵn có. Hai ca preview cảm ứng pass ở 430×932 và 932×430, có touch thật từ CDP, kiểm hold/release, touchcancel, rê ngoài HUD và trang không cuộn. Chưa thử phần cứng Android hoặc iPhone.
-- Hồi quy hai client RC3 donor economy pass. Typecheck, lint, build, public production guard và private asset verification pass. Lint có ba cảnh báo Fast Refresh có sẵn. Không chạy full suite trong đợt này. Hai lỗi Canvas/jsdom kế thừa đã ghi trong bàn giao Phase B.
-- Có một ảnh landscape ở C:/Users/admin/Downloads/OLW-M3g-C-evidence/mobile-landscape.png. Chưa đo hiệu năng world tích hợp M3g vì endpoint và giao dịch còn thiếu. Các con số Phase B chỉ dùng cho preview đã đo trước đó.
+- **56 test Vitest tập trung** qua, gồm authority, năm mode, replay v7/v8 và tỷ lệ 18%, UUID, giới hạn vị trí, thời tiết giữa lượt, nhận thưởng khi đầy túi, giữ slot, hai actor, hủy/hết hạn và idempotency. Test relay thật chặn ghi file tạm ngay khi chốt một catch, restart rồi gửi lại replay; cuối cùng có đúng một cá, một lần trừ độ bền và một mục nhật ký.
+- **3 ca Playwright C1 qua IP Wi-Fi**. Desktop kiểm bấm J với đồ thật, hai client cùng câu, WebSocket gửi đúng ô nước, reload và từ chối ép seed. Chromium cảm ứng kiểm dọc/ngang, giữ chạm, touchcancel, thoát input, HUD còn trong viewport, không cuộn và một lượt đi tới kết quả cá thoát. Trình duyệt thật của bài test báo `isSecureContext=false` và không có `crypto.randomUUID`. Chưa nghiệm thu trên iPhone Safari/PWA hoặc Android phần cứng. Còn 4 ca hồi quy world controls phù hợp thiết bị đã chạy qua gồm J, hotbar/WASD, gamepad và nút cảm ứng.
+- Typecheck trong production build, lint, production build, production guard và private asset verify đều qua. Lint báo ba cảnh báo Fast Refresh có sẵn. Build còn cảnh báo chunk lớn. Full suite chưa chạy trong đợt tập trung này. Hai suite Canvas/jsdom kế thừa được ghi ở Phase B.
+- Đo nhanh 90 khung Chromium tại cùng khu ao, mỗi cấu hình đo một lần. p95 là **33,4 ms** khi đứng trong world và **33,4 ms** khi hai client cùng câu. Heap client được lấy qua CDP lần lượt **37,0 MiB** và **37,6 MiB**. Số đo phụ thuộc máy, GC và mức tải. Chưa đo độ ổn định bộ nhớ qua nhiều vòng, thiết bị thật hoặc các tổ hợp đông hiệu ứng. Kết nối thêm tối đa khoảng 2,9 checkpoint HTTP mỗi giây trên mỗi người đang câu, cộng sự kiện đổi pha và giao dịch. Không thêm asset.
+
+## C2 — Cloud và nghiệm thu còn lại
+
+- `supabaseBackend.ts` đang dùng `inventory_get` và các RPC tồn kho theo số lượng. Cần adapter `PhysicalInventoryBackend` với slot, instance, condition, quyền sở hữu, dự trữ và overflow tương đương INV.2; các thao tác move/trade/sell/repair phải tra cùng reservation. Chưa có adapter hoặc migration tương ứng trên main.
+- Cần dịch vụ cloud xác thực actor/room theo phiên Supabase, lấy vị trí và collision từ cùng nguồn thẩm quyền multiplayer và snapshot ENV từ giờ, mùa và thời tiết chính thức. Supabase Realtime hiện không cung cấp relay NET.2/2.1 Dev LAN như một runtime cloud cho câu cá.
+- Cần lưu bền active encounter, replay/checkpoint, cast trùng và settlement trong giao dịch cloud. Giao dịch phải khóa hồ sơ người câu và món đang giữ, đảm bảo khóa duy nhất cho cast và receipt, đồng thời áp debit, wear, reward, overflow và collection trước commit. Cần RLS/RPC cho đúng thành viên và bộ kiểm thử concurrency, timeout, restart và hai thiết bị. C1 không tạo thêm database hoặc transport để thay thế.
+- C1 cung cấp bộ cơ bản từ Ba lô và Mồi giun miễn phí. Catalog bán toàn bộ bậc cần, dây, lưỡi, mồi, dịch vụ thay/sửa thiết bị sau khi hỏng và journal mở rộng còn thiếu. Dữ liệu nhật ký hiện lưu số lượng và thời điểm bắt đầu tiên, màn hình nhẹ hiện số lượng theo loài đã bắt. Còn nghiệm thu thực tế luồng mua gear, hành vi partner đến giữa pha, tất cả mode từ UI world, hao mòn qua nhiều lượt và đo bộ nhớ nhiều vòng.
+
+## Sau M3g-C
+
+| Đợt | Phạm vi đã ghi nhận từ R4 |
+| --- | --- |
+| M3g-D1 | Quỹ đạo quăng, bobber và cá vùng theo Tideline Fish; cong cần định hướng theo Tidewater; âm thanh CC0 đã xác minh, cue đọc được và đo mobile. |
+| M3g-D2 | Kỷ lục chiều dài/cân nặng độc lập, lần bắt đầu tiên và habitat trong journal, chuyên hóa dụng cụ, sửa/craft và kinh tế. |
+| M3g-D3 | Thấy đàn cá chung, encounter pool theo ENV, một cá hiếm nhiều pha nổi bật và hành vi versioned. |
+| M3g-D4 | Trưng cá/bể cá tùy chọn, chia sẻ khám phá tự nguyện và tương tác nhẹ hai người. |
+
+Xem [lộ trình R4](../research/fishing/R4_FISHING_ROADMAP.md) để biết căn cứ và thứ tự.
