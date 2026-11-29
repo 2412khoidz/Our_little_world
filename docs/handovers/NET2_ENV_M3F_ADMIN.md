@@ -50,4 +50,4 @@ Mở [bảng điều hành](http://127.0.0.1:5173/?admin=1) đúng origin đã c
 
 - Chủ dự án duyệt bản QA, cảm nhận mùa/ánh sáng trên iPhone Safari/PWA thật, và kiểm tra kết nối thật.
 - Supabase Cloud chưa có runtime NET.2 dùng chung. API điều hành trực tiếp hiện nối với Dev LAN. Trang quản trị có trong bản build thường, còn host tĩnh/Supabase chưa có dịch vụ điều hành nối vào authority Cloud.
-- Save và asset riêng nằm cục bộ. Hai nhánh chờ chủ dự án duyệt và chưa được push.
+- Save và asset riêng nằm cục bộ. Chủ dự án đã duyệt hai nhánh để đưa vào main.
