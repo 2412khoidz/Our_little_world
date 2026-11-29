@@ -102,6 +102,7 @@ export default defineConfig(({ command, mode }) => {
           'spike/**',
           'assets/private-unified/**',
           'assets/private-audio/**',
+          'assets/farm-{spring,fall,winter}-*.png',
           // manifest.webmanifest + PWA icons được inject riêng; glob trùng gây conflicting-entries
           'manifest.webmanifest',
           'icons/pwa-192x192.png',

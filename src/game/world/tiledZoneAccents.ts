@@ -165,6 +165,7 @@ export function applyTiledZoneAccents(
   place: PlaceProp,
   pushLayer: (obj: Phaser.GameObjects.GameObject) => void,
   scene: Phaser.Scene,
+  seasonalAtmosphere = false,
 ): ZoneAccentResult {
   const hasProps = scene.textures.exists(WORLD_PROPS_KEY);
   const chickens: AmbientChickenHandle[] = [];
@@ -306,12 +307,14 @@ export function applyTiledZoneAccents(
       snails,
     );
 
-    pushLayer(placeWarmLight(scene, 13.5 * TILE_SIZE, 5.5 * TILE_SIZE, 36, 0xffd284, 0.22, 860));
-    pushLayer(placeWarmLight(scene, 29.5 * TILE_SIZE, 20 * TILE_SIZE, 44, 0xffd896, 0.22, 860));
+    if (!seasonalAtmosphere) {
+      pushLayer(placeWarmLight(scene, 13.5 * TILE_SIZE, 5.5 * TILE_SIZE, 36, 0xffd284, 0.22, 860));
+      pushLayer(placeWarmLight(scene, 29.5 * TILE_SIZE, 20 * TILE_SIZE, 44, 0xffd896, 0.22, 860));
+    }
 
     const bounds = { x: 16, y: 16, w: worldWidthPx - 32, h: worldHeightPx - 32 };
     return {
-      motes: createAmbientMotes(scene, bounds, 'petal', 16),
+      motes: seasonalAtmosphere ? [] : createAmbientMotes(scene, bounds, 'petal', 16),
       moteBounds: bounds,
       chickens,
       ducks,

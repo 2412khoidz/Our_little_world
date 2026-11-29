@@ -4,6 +4,11 @@
 
 *Cập nhật lần cuối: 29/11/2026*
 
+## ENV.0–1 — Prototype môi trường bốn mùa
+
+- Playtest DEV trên Nông trại với bốn mùa, ánh sáng và thời tiết. Mock cho phép đổi trực tiếp mùa, giờ, thời tiết, cường độ và chất lượng hiệu ứng. Bàn giao tích hợp trạng thái chung chờ NET.2.
+- Kiểm kê nguồn miễn phí, lệnh chạy, phạm vi kiểm thử và các hạng mục art còn thiếu nằm trong [bàn giao ENV.0–1](handovers/SEASONAL_ENVIRONMENT.md).
+
 ## M0.2 — Điều khiển và ruộng cảm ứng
 
 - Cần điều khiển cố định hoặc nổi theo ngón tay. Có thể kéo từng nút, đổi kích thước và độ đậm, đặt vùng chết của cần và lưu riêng cho màn hình dọc/ngang.

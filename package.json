@@ -20,6 +20,7 @@
     "economy:experiments": "node scripts/economy-experiments.ts",
     "catalog:sync": "node scripts/generate-item-catalog-sql.ts --write",
     "assets:generate": "node scripts/generate-starter-assets.mjs",
+    "assets:environment": "python scripts/generate-environment-art.py",
     "assets:atlas": "node scripts/build-unified-atlas.mjs",
     "assets:atlas:private": "node scripts/build-unified-atlas.mjs --private",
     "assets:private:verify": "node scripts/sync-private-assets.mjs --verify",
