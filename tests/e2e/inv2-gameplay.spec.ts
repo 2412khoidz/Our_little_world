@@ -238,29 +238,58 @@ test('two Dev LAN players keep independent encounters across reload and cancella
   }
 });
 
-test('mobile world casts over HTTP and releases touch input on cancellation', async ({ page, request, baseURL }, info) => {
+test('mobile world withdraws the same rod, casts over HTTP, and releases touch input on cancellation', async ({ page, request, baseURL }, info) => {
   test.skip(info.project.name !== 'chromium-iphone-16-pro-max' || process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY !== '1', 'Touch INV.2 world');
   test.setTimeout(45_000);
   expect((await request.post(api + '/reset', { data: {} })).ok()).toBe(true);
   const seed = await request.post(api + '/seed-couple', { data: {} });
   const worldId = (await seed.json()).data.world.id as string;
-  const canvas = await enterExtendedWorldGame(page, baseURL!);
-  if (!['localhost', '127.0.0.1'].includes(new URL(baseURL!).hostname)) {
-    expect(await page.evaluate(() => ({ secure: isSecureContext, uuid: typeof crypto.randomUUID })))
-      .toEqual({ secure: false, uuid: 'undefined' });
+  const onLan = !['localhost', '127.0.0.1'].includes(new URL(baseURL!).hostname);
+  if (!onLan) {
+    // Exercise the same missing browser API even when this suite runs on loopback.
+    await page.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }));
   }
-  const bag = async () => {
-    const response = await request.get(api + '/inventory/physical', { headers, params: { worldId } });
+  const canvas = await enterExtendedWorldGame(page, baseURL!);
+  expect(await page.evaluate(() => typeof crypto.randomUUID)).toBe('undefined');
+  if (onLan) expect(await page.evaluate(() => isSecureContext)).toBe(false);
+  const bag = async (storage = false) => {
+    const response = await request.get(api + '/inventory/physical', { headers, params: storage ? { worldId, storage: 'home' } : { worldId } });
+    expect(response.ok(), await response.text()).toBe(true);
     return (await response.json()).data as PhysicalInventoryView;
   };
   await emitVqgJump(page, 'home', 1, 10);
-  await expect.poll(async () => (await bag()).atHome).toBe(true);
-  const claim = await request.post(api + '/inventory/physical', { headers, data: {
-    worldId, version: (await bag()).version, idempotencyKey: 'touch-m3g-tools',
-    query: INITIAL_PHYSICAL_QUERY, command: { kind: 'claim_starter' },
-  } });
+  await expect.poll(async () => (await bag(true)).storage?.kind).toBe('home');
+  const from = (await bag(true)).storage!.slots.find(({ stack }) => stack?.itemSku === 'rod_basic')!;
+  expect(from.stack).toBeTruthy();
+  const cabinetPrompt = page.getByTestId('main-game-touch-actions').getByTestId('btn-context-primary');
+  await expect(cabinetPrompt).toContainText('Kho nhà');
+  await cabinetPrompt.tap();
+  const cabinet = page.getByTestId('physical-home-storage-modal');
+  const inventoryWrite = (kind: string) => page.waitForResponse((response) => {
+    const sent = response.request();
+    return sent.method() === 'POST' && new URL(sent.url()).pathname === api + '/inventory/physical'
+      && sent.postDataJSON()?.command?.kind === kind;
+  }, { timeout: 5000 });
+  await cabinet.getByTestId('physical-home-' + from.index).tap();
+  const [withdraw] = await Promise.all([
+    inventoryWrite('transfer'),
+    cabinet.getByRole('button', { name: 'Lấy vào ba lô' }).tap(),
+  ]);
+  expect(withdraw.ok(), await withdraw.text()).toBe(true);
+  const withdrawKey = withdraw.request().postDataJSON().idempotencyKey as string;
+  expect(withdrawKey).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+  const stored = await bag(true);
+  expect(stored.storage?.slots.some(({ stack }) => stack?.id === from.stack!.id)).toBe(false);
+  const rod = stored.backpack.find(({ stack }) => stack?.id === from.stack!.id)!;
+  expect(rod.stack?.itemSku).toBe('rod_basic');
+  expect(rod.stack?.metadata?.instanceId).toBe(from.stack?.metadata?.instanceId);
+  const [claim] = await Promise.all([
+    inventoryWrite('claim_starter'),
+    cabinet.getByRole('button', { name: /Nhận dụng cụ cơ bản/ }).tap(),
+  ]);
   expect(claim.ok(), await claim.text()).toBe(true);
-  const rod = (await bag()).backpack.find(({ stack }) => stack?.itemSku === 'rod_basic')!;
+  expect(claim.request().postDataJSON().idempotencyKey).not.toBe(withdrawKey);
+  await cabinet.getByRole('button', { name: 'Đóng' }).tap();
   await vqgJumpMap(page, canvas, 'farm', 51, 11);
   const context = page.getByTestId('main-game-touch-actions').getByTestId('btn-context-primary');
   await expect(context).toContainText(/câu/i);

@@ -102,3 +102,7 @@ Ba crop cần và ảnh cá mập đã được đối chiếu trực quan từ 
 - Typecheck, lint, production build, public production guard và verify private asset đều qua. Có ba cảnh báo Fast Refresh cũ và cảnh báo chunk lớn. Bộ test toàn repo chưa chạy. Còn nghiệm thu độ khó, thử chu kỳ sửa chữa với C1.1, Cloud và đo thực tế trên Android/iPhone.
 
 Để dựng lại bảng, chạy `$env:OLW_M3G_C12_REPORT='1'` rồi `npx vitest run tests/unit/fishingV9Balance.test.ts`.
+
+### Hotfix thao tác Kho nhà trên LAN HTTP
+
+Kho nhà và Ba lô dùng chung khóa gửi giao dịch UUID v4 với luồng câu. Khi trình duyệt không có crypto.randomUUID, helper tạo UUID bằng crypto.getRandomValues. Trước hotfix, yêu cầu chuyển cần hoặc nhận bộ cơ bản dừng trong trình duyệt trước khi gửi lên máy chủ. Bài kiểm tra di động giờ mở Kho nhà, chạm Lấy vào ba lô, xác nhận đúng stack/instance, nhận dây và lưỡi qua nút Nhận dụng cụ cơ bản, rồi quăng cần. Ca này tái hiện lỗi với bản cũ và đạt ở bản sửa trên cả Chromium loopback tắt randomUUID và Chromium qua Wi-Fi HTTP. Save chơi thử ở cổng 4485 được giữ lại.
