@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { farmPlotInspectLabelVi } from '../../src/shared/farming/farmPlotInspect';
 
 describe('farmPlotInspect', () => {
-  it('shows growth percent and ETA for growing crop', () => {
+  it('shows the crop name and condition while the countdown lives in the world widget', () => {
     const label = farmPlotInspectLabelVi(
       {
         plotId: 0,
@@ -14,12 +14,10 @@ describe('farmPlotInspect', () => {
         ready: false,
         harvestReadyAtMs: 60_000,
         growthStage: 1,
+        autoWatered: true,
       },
-      30_000,
     );
-    expect(label).toContain('50%');
-    expect(label).toContain('Lúa mì');
-    expect(label).toMatch(/còn \d+/i);
+    expect(label).toBe('Lúa mì [Tự tưới ẩm]');
   });
 
   it('labels empty and tilled soil', () => {
@@ -36,7 +34,6 @@ describe('farmPlotInspect', () => {
           harvestReadyAtMs: null,
           growthStage: null,
         },
-        0,
       ),
     ).toContain('cuốc');
     expect(
@@ -52,7 +49,6 @@ describe('farmPlotInspect', () => {
           harvestReadyAtMs: null,
           growthStage: 0,
         },
-        0,
       ),
     ).toContain('gieo');
   });

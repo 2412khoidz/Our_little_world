@@ -68,6 +68,16 @@ export interface GameDiagnosticsSnapshot {
   mapId: MapId;
 }
 
+export interface FarmTimerAnchor {
+  plotId: number;
+  canvas: HTMLCanvasElement;
+  /** Positions and avatar bounds normalized to the canvas. */
+  x: number;
+  top: number;
+  bottom: number;
+  avatars: readonly { left: number; top: number; right: number; bottom: number }[];
+}
+
 export interface GameEventMap {
   // React -> Phaser
   'cmd:sync-world': WorldSyncPayload;
@@ -247,6 +257,7 @@ export interface GameEventMap {
   'evt:decorate-rotate-placement': { placementId: string };
   'evt:nearby-interactable': NearbyInteractable | null;
   'evt:interaction-frame': InteractionFramePayload;
+  'evt:farm-timer-anchor': FarmTimerAnchor | null;
   'evt:diagnostics': GameDiagnosticsSnapshot;
   'evt:touch-farm-request': {
     plotId: number;

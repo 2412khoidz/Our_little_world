@@ -60,6 +60,10 @@ BEGIN
     v_now + 1)->>'progress')::numeric = 1;
   ASSERT (public._farm_growth_checkpoint('00000000-0000-4000-8000-000000000001', '{"plots":[]}', jsonb_build_object('plotId',0,'crop',v_crop),
     v_now - 1)->>'progress')::numeric = 1;
+  ASSERT public._farm_growth_ready_at(w, '{"plots":[]}', jsonb_build_object('plotId',0,'crop',v_crop),
+    v_crop->'growth', v_now + 1) = v_now;
+  ASSERT public._farm_growth_ready_at(w, '{"plots":[]}', '{"plotId":120,"crop":{"cropSku":"wheat","waterCount":0}}',
+    '{"version":1,"atMs":800000,"progress":0.5}', 800000) = 950000;
   v_crop := jsonb_set(v_crop, '{growth,progress}', '0.5'::jsonb);
   ASSERT abs((public._farm_growth_checkpoint('00000000-0000-4000-8000-000000000001', '{"plots":[]}', jsonb_build_object('plotId',0,'crop',v_crop),
     v_now + v_next / 4)->>'progress')::numeric - 0.75) < 0.00001;
@@ -67,6 +71,7 @@ BEGIN
   PERFORM public._inventory_adjust_quality(w, 'shared', 'seed_tomato', 1, 'normal');
   res := public.farm_apply(w, 0, 'plant', 'seed_tomato', NULL, 'sql-tomato');
   ASSERT res->'snapshot'->'farm'->'plots'->0->'crop'->>'regrowRemaining' = '3';
+  ASSERT (res->'snapshot'->'plots'->0->>'harvestReadyAtMs')::bigint > (res->'snapshot'->>'serverNowMs')::bigint;
   UPDATE public.world_farm_worlds
     SET farm_json = jsonb_set(farm_json, '{plots,0,crop,growth,progress}', '1'::jsonb)
     WHERE world_id = w;

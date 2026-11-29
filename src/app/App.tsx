@@ -467,6 +467,7 @@ function MainCoupleApp({
   const [farmWalletCoins, setFarmWalletCoins] = useState(0);
   const farmVersionRef = useRef(0);
   const [farmPlotByIndex, setFarmPlotByIndex] = useState<ReadonlyMap<number, FarmPlotView>>(new Map());
+  const [farmPlotSampledAtMs, setFarmPlotSampledAtMs] = useState(0);
   const [farmClockAnchor, setFarmClockAnchor] = useState({ serverNowMs: 0, fetchedAtMs: 0 });
   const [farmServerNowMs, setFarmServerNowMs] = useState(0);
   const [farmBusy, setFarmBusy] = useState(false);
@@ -535,6 +536,7 @@ function MainCoupleApp({
       const fetchedAtMs = Date.now();
       setFarmClockAnchor({ serverNowMs: snap.serverNowMs, fetchedAtMs });
       setFarmServerNowMs(snap.serverNowMs);
+      setFarmPlotSampledAtMs(snap.serverNowMs);
       setFarmPlotByIndex(new Map(snap.plots.map((p) => [p.plotId, p])));
       gameEventBus.emit('cmd:sync-farm', {
         worldId: snap.worldId,
@@ -3232,6 +3234,7 @@ function MainCoupleApp({
         donorLanPlayable={donorLanPlayable}
         farmPlotByIndex={farmPlotByIndex}
         farmServerNowMs={farmServerNowMs}
+        farmPlotSampledAtMs={farmPlotSampledAtMs}
         onNotice={(message, isError) => showToast(message, isError)}
       />
 
