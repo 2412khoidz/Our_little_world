@@ -1,3 +1,4 @@
+import { createWorldAdminApi } from './worldAdminApi.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -289,6 +290,8 @@ export function createDevLanHandler({
   getTryHandleDonorDevLan = () => null,
   getTryHandlePhysicalInventory = () => null,
   getCreateLivingWorld = () => null,
+  getWorldAdminRules = () => null,
+  adminEnvironment = process.env,
   getServerPort = () => 5173,
   wsOptions = {},
   farmAuthority,
@@ -411,8 +414,17 @@ export function createDevLanHandler({
     return Math.floor(lastFarmNow);
   };
 
+  const serverNow = farmAuthority?.nowMs ?? getFarmNowMs;
+  const calendarEpoch = (worldId) => db.v015?.deepFarms?.[worldId]?.weatherEpochMs ??
+    db.v015?.farms?.[worldId]?.farm.weatherEpochMs ?? 0;
+  const worldRulesHistory = (worldId) => db.worldRules?.[worldId] ?? [];
+  const getWorldConditions = (worldId) => {
+    const rules = getWorldAdminRules();
+    return rules?.createWorldConditionSource?.(worldId, calendarEpoch(worldId), worldRulesHistory(worldId));
+  };
+
   const wsHub = createDevLanWsHub({
-    now: farmAuthority?.nowMs ?? getFarmNowMs,
+    now: serverNow,
     isWorldMember,
     getMemberRole,
     getProfile,
@@ -427,13 +439,16 @@ export function createDevLanHandler({
     getLivingWorldInput(worldId, nowMs) {
       if (!db.worlds[worldId]) return null;
       const deep = db.v015?.deepFarms?.[worldId];
+      const conditionsAt = getWorldConditions(worldId);
+      if (worldRulesHistory(worldId).length && !conditionsAt) return null;
       return {
         placements: db.placements[worldId] ?? EMPTY_PLACEMENTS,
         pet: projectPet(db.v015?.pets?.[worldId], nowMs),
         bowl: db.v015?.petBowls?.[worldId],
         petCare: db.petCareSessions?.[worldId]?.physical,
         livestock: deep?.livestock,
-        calendarEpochMs: deep?.weatherEpochMs ?? 0,
+        calendarEpochMs: calendarEpoch(worldId),
+        conditionsAt,
       };
     },
     ...wsOptions,
@@ -706,10 +721,82 @@ export function createDevLanHandler({
     return queued;
   }
 
+  async function worldAdminState(worldId) {
+    const module = await getWorldAdminRules();
+    if (!module) throw new Error('World authority unavailable');
+    const history = worldRulesHistory(worldId);
+    const nowMs = serverNow();
+    return {
+      nowMs,
+      rules: history.at(-1)?.rules ?? module.DEFAULT_WORLD_RULES,
+      revision: history.at(-1)?.version ?? 0,
+      override: history.at(-1)?.weatherOverride?.untilMs > nowMs ? history.at(-1).weatherOverride : null,
+      conditions: module.createWorldConditionSource(worldId, calendarEpoch(worldId), history)(nowMs),
+      history: history.map(({ version, atMs, actor, restoredFrom }) => ({ version, atMs, actor, restoredFrom })).reverse(),
+    };
+  }
+
+  const worldAdmin = createWorldAdminApi({
+    env: adminEnvironment,
+    getRulesModule: getWorldAdminRules,
+    getWorlds: () => Object.values(db.worlds).map(({ id, name }) => ({ id, name })),
+    getState: worldAdminState,
+    getBackup: (worldId) => ({
+      schemaVersion: 1, worldId, calendarEpochMs: calendarEpoch(worldId), revisions: worldRulesHistory(worldId),
+    }),
+    updateState(worldId, actor, change, module) {
+      const queued = physicalQueue.then(async () => {
+        if (!db.worlds[worldId]) return { status: 404, message: 'Không tìm thấy thế giới.' };
+        const history = worldRulesHistory(worldId);
+        const prior = history.at(-1);
+        const version = prior?.version ?? 0;
+        if (version !== change.expectedVersion) return { status: 409, message: 'Cấu hình vừa đổi. Hãy tải lại.' };
+        const nowMs = Math.max(serverNow(), prior?.atMs ?? 0);
+        const backup = history.find((entry) => entry.version === change.version);
+        if (change.action === 'restore' && !backup && change.version !== 0) {
+          return { status: 404, message: 'Không tìm thấy bản sao cấu hình.' };
+        }
+        const weatherOverride = change.action === 'restore'
+          ? backup?.weatherOverride ?? null
+          : change.weather === 'keep'
+            ? prior?.weatherOverride ?? null
+            : change.weather && { id: change.weather.id, intensity: change.weather.intensity,
+              untilMs: nowMs + change.weather.durationMinutes * 60_000 };
+        const epochMs = calendarEpoch(worldId);
+        const revision = module.createWorldRuleRevision({
+          worldId, epochMs, history, nowMs, actor, weatherOverride,
+          rules: change.action === 'restore' ? backup?.rules ?? module.DEFAULT_WORLD_RULES : change.rules,
+          hour: change.hour, season: change.season,
+          restoredFrom: change.action === 'restore' ? change.version : undefined,
+        });
+        const farmRow = db.v015?.farms?.[worldId];
+        const oldStore = db.worldRules;
+        if (farmRow) {
+          const timeScale = process.env.OLW_FARM_DEV_FAST_GROW === '0' ? 1 : 120;
+          const conditionsAt = module.createWorldConditionSource(worldId, epochMs, history);
+          const farm = module.migrateFarmGrowth(farmRow.farm, worldId, nowMs, timeScale);
+          db.v015.farms[worldId] = { ...farmRow, farm: module.checkpointFarmGrowth(farm, nowMs, timeScale,
+            { worldId, worldEpochMs: epochMs, conditionsAt }) };
+        }
+        db.worldRules = { ...oldStore, [worldId]: [...history, revision] };
+        try { saveDb(); } catch (error) {
+          if (farmRow) db.v015.farms[worldId] = farmRow;
+          db.worldRules = oldStore;
+          throw error;
+        }
+        broadcastWorldMutated(worldId, 'farm', 'farm');
+        return { status: 200, data: await worldAdminState(worldId) };
+      });
+      physicalQueue = queued.then(() => {}, () => {});
+      return queued;
+    },
+  });
+
   const getFarmPlayerPosition = (worldId, userId) => wsHub.getActivePlayerPosition(worldId, userId);
 
   async function middleware(req, res, next) {
     const reqUrl = new URL(req.url || '/', 'http://localhost');
+    if (reqUrl.pathname.startsWith('/api/world-admin/') && await worldAdmin(req, res, reqUrl)) return;
     if (!reqUrl.pathname.startsWith('/api/dev-lan')) {
       next?.();
       return;
@@ -1386,6 +1473,13 @@ export function createDevLanHandler({
         sendJson(res, 409, { ok: false, code: 'VALIDATION_ERROR', message: 'Hãy mở save này bằng chế độ túi đồ INV.2.' });
         return;
       }
+      if (route.startsWith('/farm')) {
+        const farmWorldId = typeof body.worldId === 'string' ? body.worldId : reqUrl.searchParams.get('worldId');
+        if (farmWorldId && worldRulesHistory(farmWorldId).length && !await getWorldAdminRules()) {
+          sendJson(res, 503, { ok: false, code: 'UNAVAILABLE', message: 'Đang tải cấu hình nông trại.' });
+          return;
+        }
+      }
       const resolvedFarmDevLan =
         route.startsWith('/farm') ? await Promise.resolve(getTryHandleFarmDevLan()) : getTryHandleFarmDevLan();
       const resolvedDonorDevLan =
@@ -1404,7 +1498,8 @@ export function createDevLanHandler({
         saveDb,
         broadcastEvent,
         bumpWorldStateVersion,
-        getFarmNowMs: farmAuthority?.nowMs ?? getFarmNowMs,
+        getFarmNowMs: serverNow,
+        getWorldConditions,
         getFarmPlayerPosition: farmAuthority?.playerPosition ?? getFarmPlayerPosition,
         tryHandleFarmDevLan: typeof resolvedFarmDevLan === 'function' ? resolvedFarmDevLan : null,
         tryHandleDonorDevLan: typeof resolvedDonorDevLan === 'function' ? resolvedDonorDevLan : null,
@@ -1520,9 +1615,18 @@ export function devLanServerPlugin(options = {}) {
       const physicalRoute = physicalEnabled
         ? server.ssrLoadModule('/src/server/devLanPhysicalInventoryRoute.ts')
         : null;
+      let adminRules = null;
+      const adminRulesReady = server.ssrLoadModule('/src/server/worldAdminRules.ts')
+        .then((module) => { adminRules = module; return module; })
+        .catch((error) => {
+          console.warn('[world-admin] shared world rules unavailable:', error.message);
+          return null;
+        });
       const handler = createDevLanHandler({
         stateFilePath,
         farmAuthority: options.farmAuthority,
+        getWorldAdminRules: () => adminRules ?? adminRulesReady,
+        adminEnvironment: options.adminEnvironment,
         getCreateLivingWorld: () => createLivingWorld,
         getTryHandlePhysicalInventory: () => physicalRoute,
         getTryHandleFarmDevLan: () => tryHandleFarmDevLan ?? farmRoutePromise,

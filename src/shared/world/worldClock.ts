@@ -6,6 +6,7 @@ import {
   type TimeOfDayMode,
 } from '../donor/ai-farm-xay-nha/dayCyclePresentation';
 import { resolveWorldCalendar, type WorldCalendarState } from './worldCalendar';
+import type { WorldConditions } from './worldRules';
 import type { LivingWorldEnvironment } from './livingWorldState';
 import { weatherPresentationForId, weatherPresentationForDay, type WorldWeatherPresentation } from './worldWeatherPresentation';
 
@@ -24,8 +25,13 @@ export interface WorldClockPresentation {
   clockIcon: 'sun' | 'moon';
 }
 
-function formatTimeVi(nowMs: number, sharedTime?: boolean): string {
-  return new Date(nowMs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: sharedTime ? 'Asia/Ho_Chi_Minh' : undefined });
+function formatTimeVi(nowMs: number): string {
+  return new Date(nowMs).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatSharedHour(hour: number): string {
+  const minutes = Math.floor(hour * 60);
+  return [Math.floor(minutes / 60), minutes % 60].map(value => String(value).padStart(2, '0')).join(':');
 }
 
 /**
@@ -38,6 +44,7 @@ export function resolveWorldClockPresentation(input: {
   mode: TimeOfDayMode;
   sharedTime?: boolean;
   environment?: LivingWorldEnvironment;
+  conditions?: WorldConditions;
 }): WorldClockPresentation {
   const shared = input.environment;
   if (shared) {
@@ -47,9 +54,9 @@ export function resolveWorldClockPresentation(input: {
       nowMs: serverNowMs,
       hour,
       lightMode: shared.lightMode ?? 'auto',
-      timeLabelVi: formatTimeVi(serverNowMs, true),
+      timeLabelVi: formatSharedHour(hour),
       calendarDay,
-      calendar: { ...resolveWorldCalendar(serverNowMs, worldEpochMs), totalDay: calendarDay, season, dayOfSeason, year },
+      calendar: shared.calendar ?? { ...resolveWorldCalendar(serverNowMs, worldEpochMs), totalDay: calendarDay, season, dayOfSeason, year },
       lighting: lightingState,
       weather: {
         ...weatherPresentationForId(shared.weatherId),
@@ -59,21 +66,22 @@ export function resolveWorldClockPresentation(input: {
     };
   }
   const vietnamDayMs = (input.nowMs + 7 * 3_600_000) % 86_400_000;
-  const hour = input.sharedTime ? vietnamDayMs / 3_600_000 : hourFromTimestamp(input.nowMs);
+  const hour = input.conditions?.hour ?? (input.sharedTime ? vietnamDayMs / 3_600_000 : hourFromTimestamp(input.nowMs));
   const lightingState = lighting(hour, input.mode);
-  const calendar = resolveWorldCalendar(input.nowMs, input.worldCreatedAtMs);
+  const calendar = input.conditions?.calendar ?? resolveWorldCalendar(input.nowMs, input.worldCreatedAtMs);
   const calendarDay = calendar.totalDay;
-  const weather = weatherPresentationForDay(
+  const weather = input.conditions ? weatherPresentationForId(input.conditions.weather.id) : weatherPresentationForDay(
     input.worldId,
     calendarDay,
     input.nowMs,
     input.worldCreatedAtMs,
   );
+  if (input.conditions?.weatherIntensity !== undefined) weather.intensity = input.conditions.weatherIntensity;
   return {
     nowMs: input.nowMs,
     hour,
     lightMode: input.mode,
-    timeLabelVi: formatTimeVi(input.nowMs, input.sharedTime),
+    timeLabelVi: input.sharedTime ? formatSharedHour(hour) : formatTimeVi(input.nowMs),
     calendarDay,
     calendar,
     lighting: lightingState,

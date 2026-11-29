@@ -1,0 +1,56 @@
+.world-admin {
+  max-inline-size: 56rem;
+  min-block-size: 100dvh;
+  margin: auto;
+  background: var(--surface-warm);
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom));
+  color: #352219;
+}
+
+.world-admin header, .world-admin nav, .world-admin__chooser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-block-end: 1rem;
+}
+
+.world-admin header h1 { flex: 1 1 18rem; margin: 0; }
+.world-admin a { color: #684223; }
+.world-admin__card {
+  display: grid;
+  gap: .8rem;
+  max-inline-size: 48rem;
+  margin-block-end: 1rem;
+  background: #f5e4bf;
+  border: 2px solid #a86f42;
+  border-radius: .65rem;
+  padding: .9rem;
+}
+
+.world-admin fieldset {
+  display: grid;
+  gap: .8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  min-inline-size: 0;
+  border: 1px solid #ae8258;
+  border-radius: .45rem;
+}
+
+.world-admin label { display: grid; gap: .28rem; }
+.world-admin__check { align-content: center; grid-template-columns: auto 1fr; }
+.world-admin :is(input, select):not([type=checkbox]) {
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  border: 1px solid #a2784c;
+  background: #fff3da;
+  border-radius: .35rem;
+  color: inherit;
+  padding-inline: .5rem;
+  font: inherit;
+}
+
+.world-admin button { justify-self: start; }
+.world-admin button[aria-pressed=true] { outline: 2px solid #ac643e; }
+.world-admin__stage { position: relative; min-block-size: 20rem; block-size: min(65dvh, 38rem); }
+.world-admin__stage .stage-area { position: absolute; inset: 0; }

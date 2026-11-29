@@ -220,8 +220,9 @@ export function projectLivestock(
   state: LivestockState,
   nowMs: number,
   worldEpochMs = 0,
+  calendarDay?: number,
 ): ProjectedLivestockAnimal[] {
-  const currentDay = resolveWorldCalendar(nowMs, worldEpochMs, DEFAULT_CALENDAR_DAY_MS).totalDay;
+  const currentDay = calendarDay ?? resolveWorldCalendar(nowMs, worldEpochMs, DEFAULT_CALENDAR_DAY_MS).totalDay;
   return state.animals.map((animal) => {
     const def = LIVESTOCK_SPECIES_BY_ID[animal.speciesId];
     const happiness = effectiveLivestockHappiness(animal, nowMs);
@@ -350,13 +351,14 @@ export function petLivestockAnimal(
   nowMs: number,
   actorId: string,
   worldEpochMs = 0,
+  calendarDay?: number,
 ):
   | { ok: true; state: LivestockState; pairCareBonus: boolean }
   | { ok: false; code: string; messageVi: string } {
   const idx = state.animals.findIndex((a) => a.animalId === animalId);
   if (idx < 0) return { ok: false, code: 'NOT_FOUND', messageVi: 'Không tìm thấy vật nuôi.' };
   const target = state.animals[idx]!;
-  const currentDay = resolveWorldCalendar(nowMs, worldEpochMs, DEFAULT_CALENDAR_DAY_MS).totalDay;
+  const currentDay = calendarDay ?? resolveWorldCalendar(nowMs, worldEpochMs, DEFAULT_CALENDAR_DAY_MS).totalDay;
 
   const sameDay = target.petCalendarDay === currentDay;
   if (sameDay && target.petByActors.includes(actorId)) {

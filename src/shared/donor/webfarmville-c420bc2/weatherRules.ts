@@ -119,6 +119,10 @@ function hashSeed(worldId: string, day: number): number {
   return h >>> 0;
 }
 
+export function weatherRollForWorldDay(worldId: string, totalDay: number): number {
+  return (hashSeed(worldId, totalDay) % 1000) / 1000;
+}
+
 /** Deterministic weather roll adapted from Meadowbrook `weatherAt` by season. */
 export function weatherForWorldDay(
   worldId: string,
@@ -127,7 +131,7 @@ export function weatherForWorldDay(
 ): WeatherDef {
   // Day 1 is always sunny so opening a farm is calm & welcoming.
   if (totalDay <= 1) return WEATHER_DEFS.sunny;
-  const roll = (hashSeed(worldId, totalDay) % 1000) / 1000;
+  const roll = weatherRollForWorldDay(worldId, totalDay);
 
   if (season === 'winter') {
     if (roll < 0.32) return WEATHER_DEFS.snow;

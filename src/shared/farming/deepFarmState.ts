@@ -23,6 +23,7 @@ import {
 } from '../economy/orderBoard.ts';
 import type { InventoryEntry } from '../inventory/inventoryTypes.ts';
 import { createRng } from '../rng.ts';
+import type { WorldConditionSource } from '../world/worldRules';
 import { resolveWorldCalendar, type WorldCalendarState } from '../world/worldCalendar.ts';
 import {
   FLOWER_SPECIES_CATALOG,
@@ -267,9 +268,11 @@ export function projectDeepFarmSnapshot(
   state: DeepFarmState,
   walletCoins: number,
   nowMs: number,
+  conditionsAt?: WorldConditionSource,
 ): DeepFarmSnapshot {
-  const calendar = resolveWorldCalendar(nowMs, state.weatherEpochMs);
-  const weather = weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
+  const conditions = conditionsAt?.(nowMs);
+  const calendar = conditions?.calendar ?? resolveWorldCalendar(nowMs, state.weatherEpochMs);
+  const weather = conditions?.weather ?? weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
   const orderBoard = ensureFreshOrderBoard(state, nowMs);
   return {
     worldId,
@@ -282,7 +285,7 @@ export function projectDeepFarmSnapshot(
     orchard: state.orchard,
     orchardViews: projectOrchard(state.orchard, nowMs),
     livestock: state.livestock,
-    projectedLivestock: projectLivestock(state.livestock, nowMs, state.weatherEpochMs),
+    projectedLivestock: projectLivestock(state.livestock, nowMs, state.weatherEpochMs, calendar.totalDay),
     workshops: state.workshops,
     orderBoard,
   };
@@ -353,6 +356,7 @@ type DeepFarmMutationInput = {
   readonly walletCoins: number;
   readonly nowMs: number;
   readonly params: DeepFarmActionParams;
+  readonly conditionsAt?: WorldConditionSource;
 };
 
 export function applyDeepFarmMutation(input: DeepFarmMutationInput): DeepFarmMutationResult {
@@ -365,7 +369,7 @@ export function applyDeepFarmMutation(input: DeepFarmMutationInput): DeepFarmMut
 }
 
 function computeDeepFarmMutation(input: DeepFarmMutationInput): DeepFarmMutationResult {
-  const { worldId, actorId, state, nowMs, params } = input;
+  const { worldId, actorId, state, nowMs, params, conditionsAt } = input;
   const cleanKey = params.idempotencyKey.trim();
 
   if (cleanKey.length > 0 && state.processedKeys.includes(cleanKey)) {
@@ -391,8 +395,9 @@ function computeDeepFarmMutation(input: DeepFarmMutationInput): DeepFarmMutation
   let walletCoins = input.walletCoins;
   const orderBoard = ensureFreshOrderBoard(state, nowMs);
   const baseState: DeepFarmState = { ...state, orderBoard };
-  const calendar = resolveWorldCalendar(nowMs, state.weatherEpochMs);
-  const weather = weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
+  const conditions = conditionsAt?.(nowMs);
+  const calendar = conditions?.calendar ?? resolveWorldCalendar(nowMs, state.weatherEpochMs);
+  const weather = conditions?.weather ?? weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
 
   const commit = (
     patch: Partial<DeepFarmState>,
@@ -515,6 +520,7 @@ function computeDeepFarmMutation(input: DeepFarmMutationInput): DeepFarmMutation
         weatherId: weather.id,
         hasBasketTool,
         worldEpochMs: state.weatherEpochMs,
+        calendar,
       });
       if (!res.ok) return { ok: false, code: res.code, messageVi: res.messageVi };
       items = creditSharedItem(worldId, nowMs, items, res.sku, res.qty, res.quality);
@@ -574,7 +580,7 @@ function computeDeepFarmMutation(input: DeepFarmMutationInput): DeepFarmMutation
     }
 
     case 'pet_livestock': {
-      const res = petLivestockAnimal(state.livestock, params.animalId, nowMs, actorId, state.weatherEpochMs);
+      const res = petLivestockAnimal(state.livestock, params.animalId, nowMs, actorId, state.weatherEpochMs, calendar.totalDay);
       if (!res.ok) return { ok: false, code: res.code, messageVi: res.messageVi };
       return commit(
         { livestock: res.state },

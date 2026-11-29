@@ -16,6 +16,7 @@ import { MobileHudControl } from './mobile/MobileHudControl';
 import { TouchJoystick } from './mobile/TouchJoystick';
 
 interface GameViewportProps {
+  adminPreview?: boolean;
   worldId: string;
   localUserId: string;
   sessionId: string;
@@ -44,6 +45,7 @@ interface GameViewportProps {
 }
 
 export function GameViewport({
+  adminPreview = false,
   worldId,
   localUserId,
   sessionId,
@@ -121,7 +123,7 @@ export function GameViewport({
     void import('../../game/createGame').then(({ createWorldGame }) => {
       if (destroyed || !hostRef.current) return;
       const el = hostRef.current;
-      gameInstance = createWorldGame(el);
+      gameInstance = createWorldGame(el, adminPreview);
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(syncGameSize);
         resizeObserver.observe(el);
@@ -139,7 +141,7 @@ export function GameViewport({
       unsubPetTel();
       gameInstance?.destroy(true);
     };
-  }, []);
+  }, [adminPreview]);
 
   // Push world state whenever scene becomes ready or state changes
   useEffect(() => {

@@ -200,6 +200,7 @@ export function harvestOrchardTree(
     readonly weatherId?: WeatherId;
     readonly hasBasketTool?: boolean;
     readonly worldEpochMs?: number;
+    readonly calendar?: ReturnType<typeof resolveWorldCalendar>;
   },
 ):
   | {
@@ -221,7 +222,7 @@ export function harvestOrchardTree(
     return { ok: false, code: 'NOT_READY', messageVi: `${def.nameVi} chưa ra trái chín.` };
   }
 
-  const cal = resolveWorldCalendar(nowMs, opts?.worldEpochMs ?? 0);
+  const cal = opts?.calendar ?? resolveWorldCalendar(nowMs, opts?.worldEpochMs ?? 0);
   const inSeason = def.seasons.includes(cal.season);
   const weatherBonus = opts?.weatherId === 'windy' || opts?.weatherId === 'rainbow' ? 1 : 0;
   const basketBonus = opts?.hasBasketTool ? 1 : 0;

@@ -3,7 +3,7 @@ import { BootScene } from './scenes/BootScene';
 import { WorldScene } from './scenes/WorldScene';
 import { PetCareScene } from './pet/care/PetCareScene';
 
-export function createWorldGame(parent: HTMLElement): Phaser.Game {
+export function createWorldGame(parent: HTMLElement, adminPreview = false): Phaser.Game {
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
     parent,
@@ -25,6 +25,7 @@ export function createWorldGame(parent: HTMLElement): Phaser.Game {
       forceSetTimeOut: false,
     },
     scene: [BootScene, WorldScene, PetCareScene],
+    callbacks: { preBoot: (game) => game.registry.set('adminEnvironmentPreview', adminPreview) },
   };
 
   const game = new Phaser.Game(config);

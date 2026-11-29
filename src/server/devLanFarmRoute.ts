@@ -1,3 +1,4 @@
+import type { WorldConditionSource } from '../shared/world/worldRules';
 import { vietnamDayIndex } from '../shared/economy/shippingBin';
 import {
   applyFarmShippingBinSale,
@@ -62,6 +63,7 @@ export async function tryHandleFarmDevLan(ctx: {
   setInventoryList: (worldId: string, items: InventorySnapshot['items']) => void;
   saveDb: () => void;
   getFarmNowMs?: () => number;
+  getWorldConditions?: (worldId: string) => WorldConditionSource | undefined;
   getFarmPlayerPosition?: (worldId: string, userId: string) => { mapId: string; x?: number; y?: number } | null;
   broadcastEvent?: (worldId: string, event: string, data: unknown, excludeSessionId?: string | null) => void;
   bumpWorldStateVersion?: (
@@ -108,6 +110,7 @@ export async function tryHandleFarmDevLan(ctx: {
 
   ensureFarmDb(v015);
   const nowMs = ctx.getFarmNowMs?.() ?? Date.now();
+  const conditionsAt = ctx.getWorldConditions?.(worldId);
   const fastGrow = process.env.OLW_FARM_DEV_FAST_GROW !== '0';
   const timeScale = fastGrow ? 120 : 1;
 
@@ -132,6 +135,7 @@ export async function tryHandleFarmDevLan(ctx: {
       checkV015Idempotency,
       saveV015Idempotency,
       nowMs,
+      conditionsAt,
     });
   }
 
@@ -150,7 +154,7 @@ export async function tryHandleFarmDevLan(ctx: {
     const coins = v015.wallets[worldId]?.coins ?? 0;
     sendJson(res, 200, {
       ok: true,
-      data: buildFarmSnapshot(worldId, row.version, migrated, coins, nowMs, timeScale),
+      data: buildFarmSnapshot(worldId, row.version, migrated, coins, nowMs, timeScale, conditionsAt),
     });
     return true;
   }
@@ -190,7 +194,7 @@ export async function tryHandleFarmDevLan(ctx: {
         ok: false,
         code: 'VERSION_CONFLICT',
         message: 'Nông trại vừa đổi (đồng bộ lại).',
-        data: buildFarmSnapshot(worldId, row.version, row.farm, v015.wallets[worldId]?.coins ?? 0, nowMs, timeScale),
+        data: buildFarmSnapshot(worldId, row.version, row.farm, v015.wallets[worldId]?.coins ?? 0, nowMs, timeScale, conditionsAt),
       });
       return true;
     }
@@ -219,6 +223,7 @@ export async function tryHandleFarmDevLan(ctx: {
       inventoryItems: items,
       nowMs,
       timeScale,
+      conditionsAt,
       params: {
         worldId,
         plotIndex,
@@ -237,7 +242,7 @@ export async function tryHandleFarmDevLan(ctx: {
     }
     const next = { ...row, farm: applied.farm, version: row.version + 1 };
     const responsePayload = {
-      snapshot: buildFarmSnapshot(worldId, next.version, next.farm, applied.walletCoins, nowMs, timeScale),
+      snapshot: buildFarmSnapshot(worldId, next.version, next.farm, applied.walletCoins, nowMs, timeScale, conditionsAt),
       harvested: applied.harvested,
     };
     const wallet = v015.wallets[worldId];

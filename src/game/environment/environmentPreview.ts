@@ -70,8 +70,7 @@ function range(parent: HTMLElement, label: string, max: number, step: number, in
   };
 }
 
-export function createEnvironmentPreview(scene: Phaser.Scene) {
-  if (!import.meta.env.DEV || new URLSearchParams(location.search).get('env-preview') !== '1') return null;
+export function createEnvironmentPreview(scene: Phaser.Scene, mode: 'admin' | 'dev') {
   const renderer = new WorldEnvironmentRenderer(scene);
   let state: WorldEnvironmentPresentation = { season: 'spring', hour: 12, weatherId: 'sunny', weatherIntensity: 0.65 };
   let quality: EnvironmentQuality = window.matchMedia('(pointer: coarse), (max-width: 600px)').matches ? 'low' : 'high';
@@ -87,7 +86,7 @@ export function createEnvironmentPreview(scene: Phaser.Scene) {
   panel.className = 'olw-environment-preview';
   panel.dataset.testid = 'env-preview';
   const title = document.createElement('summary');
-  title.textContent = 'Mùa & thời tiết · DEV';
+  title.textContent = mode === 'admin' ? 'Mùa & thời tiết · Xem thử' : 'Mùa & thời tiết · DEV';
   Object.assign(title.style, { cursor: 'pointer', minHeight: '1.75rem', fontWeight: '600' });
   const fields = document.createElement('div');
   Object.assign(panel.style, {

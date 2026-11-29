@@ -6,6 +6,12 @@
 
 *Cập nhật lần cuối: 29/11/2026*
 
+## NET.2 × ENV × M3f.0b và ADMIN.1 — QA tích hợp
+
+- Nhánh QA `integration/net2-env-m3f` ở `d0fb935` gồm NET.2.1, ENV.1b và M3f.0b có đồng hồ cây. Dev LAN dùng đồng hồ máy chủ và snapshot chung cho cảnh, HUD và lịch nông trại.
+- `integration/net2-env-m3f-admin` thêm tài khoản điều hành riêng, xem thử trong tab và điều hành trực tiếp Dev LAN. Cấu hình có các bản lưu, nhật ký và mốc tăng trưởng cây. Build thường chứa trang điều hành. Runtime NET.2 và API điều hành trên Supabase Cloud vẫn chờ tích hợp.
+- Save QA tốc độ thường, lệnh PowerShell và phạm vi nghiệm thu ở [bàn giao tích hợp](handovers/NET2_ENV_M3F_ADMIN.md). Hai nhánh chờ chủ dự án duyệt. Kiểm chứng Safari/PWA trên iPhone thật vẫn đang chờ.
+
 ## NET.2.1 — Quýt đi cùng người chơi và ánh sáng chung
 
 - Dev LAN giữ người Quýt đang theo khi qua cổng hoặc Khám phá. Nút mèo cạnh nút cảm xúc cho phép gọi Quýt, có thời gian chờ chung và hỗ trợ tùy chỉnh riêng theo chiều màn hình.

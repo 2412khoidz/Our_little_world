@@ -279,10 +279,15 @@ function makeIdempotencyKey(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const WorldAdminConsole = lazy(() => import('../features/worldAdmin/WorldAdminConsole'));
+
 export function App() {
   const appShellRef = useRef<HTMLDivElement | null>(null);
   const initialDevArtDemo = useMemo(() => readDevArtDemoId(), []);
   const initialSandbox = useMemo(() => readDevSandboxKind(), []);
+  if (new URLSearchParams(window.location.search).get('admin') === '1') {
+    return <Suspense fallback={null}><WorldAdminConsole /></Suspense>;
+  }
   if (import.meta.env.DEV && DevArtDemoShowcase && initialDevArtDemo !== null) {
     return (
       <Suspense
@@ -1709,6 +1714,9 @@ function MainCoupleApp({
           if (!previous || previous.worldId !== frame.worldId || previous.epoch !== frame.epoch ||
               previous.environment.calendarDay !== environment.calendarDay || previous.environment.night !== environment.night ||
               previous.environment.weatherId !== environment.weatherId ||
+              previous.environment.rulesVersion !== environment.rulesVersion ||
+              previous.environment.weatherIntensity !== environment.weatherIntensity ||
+              previous.environment.season !== environment.season ||
               previous.environment.lightMode !== environment.lightMode ||
               Math.floor(previous.environment.serverNowMs / 1000) !== Math.floor(environment.serverNowMs / 1000)) {
             setLivingEnvironment({ worldId, value: environment });

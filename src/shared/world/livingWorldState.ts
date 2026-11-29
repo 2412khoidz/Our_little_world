@@ -1,7 +1,7 @@
 import type { PetAnimState } from '../petLiving/petVisualTypes';
 import type { Direction, MapId } from '../types';
 import type { WeatherId } from '../donor/webfarmville-c420bc2/weatherRules';
-import type { CalendarSeason } from './worldCalendar';
+import type { CalendarSeason, WorldCalendarState } from './worldCalendar';
 import type { WorldWeatherKind } from './worldWeatherPresentation';
 
 export const LIVING_WORLD_SNAPSHOT_MS = 250;
@@ -38,12 +38,14 @@ export type LivingWorldEvent =
 export type LivingWorldLightMode = 'auto' | 'day' | 'night';
 
 export interface LivingWorldEnvironment {
+  rulesVersion?: number;
   lightMode?: LivingWorldLightMode;
   serverNowMs: number;
   worldEpochMs: number;
   hour: number;
   night: boolean;
   calendarDay: number;
+  calendar?: WorldCalendarState;
   dayOfSeason: number;
   year: number;
   season: CalendarSeason;

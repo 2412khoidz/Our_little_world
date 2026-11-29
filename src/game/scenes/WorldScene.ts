@@ -490,7 +490,11 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    if (import.meta.env.DEV) this.environmentPreview = createEnvironmentPreview(this);
+    if (this.registry.get('adminEnvironmentPreview') === true) {
+      this.environmentPreview = createEnvironmentPreview(this, 'admin');
+    } else if (import.meta.env.DEV && new URLSearchParams(location.search).get('env-preview') === '1') {
+      this.environmentPreview = createEnvironmentPreview(this, 'dev');
+    }
     this.worldEnvironment = this.environmentPreview ? null : new WorldEnvironmentRenderer(this);
     this.environmentQuality = window.matchMedia('(pointer: coarse), (max-width: 600px)').matches ? 'low' : 'high';
     this.buildMap(this.currentMapId);

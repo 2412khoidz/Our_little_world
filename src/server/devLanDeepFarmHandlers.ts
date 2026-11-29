@@ -12,6 +12,7 @@ import {
   type DeepFarmState,
 } from '../shared/farming/deepFarmState';
 import { FARM_STARTER_COINS } from '../shared/farming/serverApply';
+import type { WorldConditionSource } from '../shared/world/worldRules';
 import type { InventoryEntry } from '../shared/inventory/inventoryTypes';
 
 export interface DevLanDeepFarmDb {
@@ -53,6 +54,7 @@ export function executeDevLanDeepFarmMutation(input: {
   actorId: string;
   seed: number;
   nowMs: number;
+  conditionsAt?: WorldConditionSource;
   getInventoryList: (worldId: string) => InventoryEntry[];
   setInventoryList: (worldId: string, items: InventoryEntry[]) => void;
   params: DeepFarmActionParams;
@@ -68,6 +70,7 @@ export function executeDevLanDeepFarmMutation(input: {
     inventoryItems: items,
     walletCoins,
     nowMs: input.nowMs,
+    conditionsAt: input.conditionsAt,
     params: input.params,
   });
 
@@ -76,7 +79,7 @@ export function executeDevLanDeepFarmMutation(input: {
       ok: false as const,
       code: applied.code,
       messageVi: applied.messageVi,
-      snapshot: projectDeepFarmSnapshot(input.worldId, row, walletCoins, input.nowMs),
+      snapshot: projectDeepFarmSnapshot(input.worldId, row, walletCoins, input.nowMs, input.conditionsAt),
     };
   }
 
@@ -86,7 +89,7 @@ export function executeDevLanDeepFarmMutation(input: {
 
   return {
     ok: true as const,
-    snapshot: projectDeepFarmSnapshot(input.worldId, applied.state, applied.walletCoins, input.nowMs),
+    snapshot: projectDeepFarmSnapshot(input.worldId, applied.state, applied.walletCoins, input.nowMs, input.conditionsAt),
     messageVi: applied.messageVi,
     idempotentReplay: applied.idempotentReplay,
     harvestedItems: applied.harvestedItems,
@@ -123,6 +126,7 @@ export async function handleDeepFarmDevLanRoute(ctx: {
     domain: string,
   ) => { stateVersion: number; domainVersions: Record<string, number> };
   nowMs: number;
+  conditionsAt?: WorldConditionSource;
 } & DeepFarmIdempotency): Promise<boolean> {
   const { req, res, route, body, userId, worldId, v015, isWorldMember, sendJson } = ctx;
   if (route !== '/farm/deep' && route !== '/farm/deep/apply') {
@@ -142,7 +146,7 @@ export async function handleDeepFarmDevLanRoute(ctx: {
     const coins = v015.wallets[worldId]?.coins ?? 0;
     sendJson(res, 200, {
       ok: true,
-      data: projectDeepFarmSnapshot(worldId, row, coins, ctx.nowMs),
+      data: projectDeepFarmSnapshot(worldId, row, coins, ctx.nowMs, ctx.conditionsAt),
     });
     return true;
   }
@@ -168,7 +172,7 @@ export async function handleDeepFarmDevLanRoute(ctx: {
         ok: true,
         data: {
           ...(prior.response as object),
-          snapshot: projectDeepFarmSnapshot(worldId, current, v015.wallets[worldId]?.coins ?? 0, ctx.nowMs),
+          snapshot: projectDeepFarmSnapshot(worldId, current, v015.wallets[worldId]?.coins ?? 0, ctx.nowMs, ctx.conditionsAt),
           idempotentReplay: true,
         },
       });
@@ -181,6 +185,7 @@ export async function handleDeepFarmDevLanRoute(ctx: {
       actorId: userId,
       seed: ctx.seed,
       nowMs: ctx.nowMs,
+      conditionsAt: ctx.conditionsAt,
       getInventoryList: ctx.getInventoryList,
       setInventoryList: ctx.setInventoryList,
       params: payload,

@@ -8,6 +8,7 @@ import { getMapDefinition, getMapTilePixelSize, MAP_IDS, TILE_SIZE } from '../sh
 import { PLAYER_ACTOR_RADIUS_PX } from '../shared/movement/actorCollision';
 import { PetLivingMainGameDriver, pickWalkableFollowTarget } from '../shared/petLiving/mainGame/PetLivingMainGameDriver';
 import { buildMainGameBlockedGrid } from '../shared/petLiving/mainGame/petMainGameAffordances';
+import type { WorldConditionSource } from '../shared/world/worldRules';
 import { resolveWorldCalendar } from '../shared/world/worldCalendar';
 import { getParsedTiledWorld } from '../shared/world/tiledMapRegistry';
 import {
@@ -18,6 +19,7 @@ import {
   buildWalkableNpcWaypoints, createAmbientChickens, createAmbientCrabs, createAmbientDucks,
   createAmbientSheep, createAmbientSnails,
 } from '../shared/world/livingWorldSpawns';
+import { weatherPresentationForId } from '../shared/world/worldWeatherPresentation';
 import { resolveWorldClockPresentation } from '../shared/world/worldClock';
 import type {
   LivingEntity, LivingInteraction, LivingPoint, LivingWorldCheckpoint, LivingWorldEvent, LivingWorldFrame, LivingWorldLightMode,
@@ -42,6 +44,7 @@ interface WorldInput {
   petCare?: SharedPetCareSession['physical'];
   livestock?: LivestockState;
   calendarEpochMs: number;
+  conditionsAt?: WorldConditionSource;
 }
 
 const STEP_MS = 50;
@@ -263,6 +266,7 @@ export class DevLanLivingWorld {
   private petVersion: number | null = null;
   private petReactionAtMs = 0;
   private clock: ReturnType<typeof resolveWorldClockPresentation> | null = null;
+  private clockRulesVersion = 0;
   private calendarEpochMs = 0;
   private environmentEvent: LivingWorldEvent | null = null;
 
@@ -495,13 +499,21 @@ export class DevLanLivingWorld {
       this.blocked.clear();
       this.placements = input.placements;
     }
-    if (!this.clock || this.clockLightMode !== this.lightMode || this.calendarEpochMs !== input.calendarEpochMs || nowMs - this.clock.nowMs >= 1000 ||
-        this.clock.calendarDay !== resolveWorldCalendar(nowMs, input.calendarEpochMs).totalDay) {
+    const conditions = input.conditionsAt?.(nowMs);
+    const day = (conditions?.calendar ?? resolveWorldCalendar(nowMs, input.calendarEpochMs)).totalDay;
+    const rulesVersion = conditions?.rulesVersion ?? 0;
+    const weather = conditions && weatherPresentationForId(conditions.weather.id);
+    const intensity = conditions?.weatherIntensity ?? weather?.intensity;
+    if (!this.clock || this.clockRulesVersion !== rulesVersion || this.clockLightMode !== this.lightMode ||
+        this.calendarEpochMs !== input.calendarEpochMs || this.clock.calendarDay !== day ||
+        (weather && (weather.weatherId !== this.clock.weather.weatherId || intensity !== this.clock.weather.intensity)) ||
+        nowMs - this.clock.nowMs >= 1000) {
+      this.clockRulesVersion = rulesVersion;
       this.calendarEpochMs = input.calendarEpochMs;
       const previous = this.clock;
       this.clockLightMode = this.lightMode;
       this.clock = resolveWorldClockPresentation({
-        nowMs, worldId: this.worldId, worldCreatedAtMs: this.calendarEpochMs, mode: this.lightMode, sharedTime: true,
+        nowMs, worldId: this.worldId, worldCreatedAtMs: this.calendarEpochMs, mode: this.lightMode, sharedTime: true, conditions,
       });
       const night = this.clock.lighting.night >= 0.45;
       if (previous && (previous.calendarDay !== this.clock.calendarDay || previous.weather.weatherId !== this.clock.weather.weatherId ||
@@ -541,7 +553,7 @@ export class DevLanLivingWorld {
   }
 
   private syncRanch(input: WorldInput, nowMs: number, players: Player[]) {
-    const animals = input.livestock ? projectLivestock(input.livestock, nowMs, input.calendarEpochMs) : [];
+    const animals = input.livestock ? projectLivestock(input.livestock, nowMs, input.calendarEpochMs, this.clock?.calendarDay) : [];
     const ids = new Set<string>();
     animals.forEach(({ animal, status }, index) => {
       const tile = DEFAULT_LIVESTOCK_TILES[index];
@@ -649,8 +661,8 @@ export class DevLanLivingWorld {
     return {
       worldId: this.worldId, epoch: this.epoch, sequence: this.sequence, mapId,
       environment: {
-        lightMode: this.clockLightMode ?? 'auto', serverNowMs: this.nowMs, worldEpochMs: this.calendarEpochMs, hour: clock.hour,
-        night: clock.lighting.night >= 0.45, calendarDay: clock.calendarDay, dayOfSeason: clock.calendar.dayOfSeason,
+        rulesVersion: this.clockRulesVersion, lightMode: this.clockLightMode ?? 'auto', serverNowMs: this.nowMs, worldEpochMs: this.calendarEpochMs, hour: clock.hour,
+        night: clock.lighting.night >= 0.45, calendarDay: clock.calendarDay, calendar: clock.calendar, dayOfSeason: clock.calendar.dayOfSeason,
         year: clock.calendar.year, season: clock.calendar.season, weatherId: clock.weather.weatherId ?? 'sunny',
         weatherKind: clock.weather.kind, weatherIntensity: clock.weather.intensity, wet: clock.weather.wet ?? false,
       },

@@ -40,6 +40,7 @@ function durationAt(farm: Farm, plotId: number, crop: PlantedCrop, atMs: number,
 }
 
 function nextGrowthDay(farm: Farm, at: number, env: CropEnvironmentContext): number {
+  if (env.conditionsAt) return env.conditionsAt(at).nextChangeAtMs;
   const epoch = env.worldEpochMs ?? farm.weatherEpochMs ?? 0;
   const dayMs = Math.max(1_000, Math.floor(env.calendarDayMs ?? DEFAULT_CALENDAR_DAY_MS));
   return epoch + (Math.max(0, Math.floor((at - epoch) / dayMs)) + 1) * dayMs;

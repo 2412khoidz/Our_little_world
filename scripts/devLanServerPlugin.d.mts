@@ -15,6 +15,10 @@ export function createDevLanHandler(options?: {
   getTryHandleFarmDevLan?: () => unknown;
   getTryHandleDonorDevLan?: () => unknown;
   getTryHandlePhysicalInventory?: () => unknown;
+  getCreateLivingWorld?: () => unknown;
+  getWorldAdminRules?: () => unknown;
+  adminEnvironment?: NodeJS.ProcessEnv;
+  farmAuthority?: { nowMs?: () => number; playerPosition?: (worldId: string, userId: string) => unknown };
   wsOptions?: {
     heartbeatIntervalMs?: number;
     maxMissedPongs?: number;
@@ -23,4 +27,4 @@ export function createDevLanHandler(options?: {
     sseKeepaliveMs?: number;
   };
 }): DevLanMiddleware;
-export function devLanServerPlugin(options?: { stateFilePath?: string; farmAuthority?: { nowMs?: () => number } }): Plugin;
+export function devLanServerPlugin(options?: { stateFilePath?: string; farmAuthority?: { nowMs?: () => number }; adminEnvironment?: NodeJS.ProcessEnv }): Plugin;

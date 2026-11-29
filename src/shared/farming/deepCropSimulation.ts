@@ -277,6 +277,7 @@ export function getDeepCropDefinition(sku: string): DeepCropDefinition | undefin
 }
 
 export interface CropEnvironmentContext {
+  readonly conditionsAt?: import('../world/worldRules').WorldConditionSource;
   readonly worldId?: string;
   readonly worldEpochMs?: number;
   readonly calendarDayMs?: number;
@@ -320,8 +321,9 @@ export function computeEffectiveCropCycle(
   const worldId = env?.worldId ?? 'olw-world';
   const epochMs = env?.worldEpochMs ?? farm.weatherEpochMs ?? 0;
   const dayMs = env?.calendarDayMs ?? DEFAULT_CALENDAR_DAY_MS;
-  const calendar = resolveWorldCalendar(nowMs, epochMs, dayMs);
-  const weather = weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
+  const conditions = env?.conditionsAt?.(nowMs);
+  const calendar = conditions?.calendar ?? resolveWorldCalendar(nowMs, epochMs, dayMs);
+  const weather = conditions?.weather ?? weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
   const greenhouse = isGreenhousePlot(plotIndex);
   const deepDef = getDeepCropDefinition(crop.cropSku);
   const seasonMatch = greenhouse || !deepDef || deepDef.seasons.includes(calendar.season);

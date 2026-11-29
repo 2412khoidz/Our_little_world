@@ -1,5 +1,8 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import WebSocket from 'ws';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { DEFAULT_WEATHER_WEIGHTS } from '../../src/shared/world/worldRules';
 import type { ClientWsFrame, ServerWsFrame } from '../../src/shared/netcode/protocol';
 import { applyLivingWorldDelta } from '../../src/shared/world/livingWorldDelta';
 import type { LivingWorldFrame } from '../../src/shared/world/livingWorldState';
@@ -413,6 +416,207 @@ test('two clients and farming advance through the same season boundary', async (
     await Promise.all([a?.close(), b?.close()]);
     await request?.dispose();
     await server.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('admin changes reach both clients, preserve farming and inventory, and survive restart', async ({ playwright, browser }) => {
+  test.setTimeout(60_000);
+  const dir = await mkdtemp(join(tmpdir(), 'olw-world-admin-'));
+  const stateFilePath = join(dir, '.dev-lan-state-inv2-admin-test.json');
+  const salt = '61'.repeat(16);
+  const password = 'one-time-test-admin-secret';
+  const { scryptSync } = await import('node:crypto');
+  const hash = scryptSync(password, salt, 64, { N: 65536, maxmem: 96 * 1024 * 1024 });
+  const dayMs = 15 * 60_000;
+  let nowMs = Date.now();
+  let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  let request: APIRequestContext | undefined;
+  let a: Client | undefined;
+  let b: Client | undefined;
+  let url = '';
+
+  async function start(warm = true) {
+    const { createServer: createHttpServer } = await import('node:net');
+    const socket = createHttpServer();
+    const port = await new Promise<number>((resolve, reject) => {
+      socket.once('error', reject);
+      socket.listen(0, '127.0.0.1', () => {
+        const address = socket.address() as { port: number };
+        socket.close(() => resolve(address.port));
+      });
+    });
+    url = 'http://127.0.0.1:' + port;
+    server = await createServer({
+      configFile: false, appType: 'spa',
+      plugins: [react(), VitePWA(), devLanServerPlugin({
+        stateFilePath, farmAuthority: { nowMs: () => nowMs },
+        adminEnvironment: {
+          OLW_ADMIN_ORIGIN: url, OLW_ADMIN_USERNAME: 'test-director',
+          OLW_ADMIN_PASSWORD_HASH: salt + ':' + hash.toString('hex'),
+        },
+      })],
+      server: { host: '127.0.0.1', port, strictPort: true, ws: false }, optimizeDeps: { include: ['page-flip', 'react-pageflip', 'phaser'] },
+    });
+    await server.listen();
+    if (warm) await server.ssrLoadModule('/src/server/devLanLivingWorld.ts');
+    request = await playwright.request.newContext({ baseURL: url });
+  }
+
+  async function stop() {
+    await Promise.all([a?.close(), b?.close()]);
+    await request?.dispose();
+    await server?.close();
+    a = b = undefined;
+    request = server = undefined;
+  }
+
+  async function login() {
+    const result = await request!.post('/api/world-admin/login', {
+      headers: { Origin: url }, data: { username: 'test-director', password },
+    });
+    expect(result.ok(), await result.text()).toBe(true);
+    return { Authorization: 'Bearer ' + (await result.json()).data.token, Origin: url };
+  }
+
+  try {
+    await start();
+    const { world } = await post(request!, '/seed-couple', {});
+    const worldId = world.id;
+    const route = '/api/world-admin/environment?worldId=' + worldId;
+    const player = { 'x-dev-user-id': MAY };
+    const farmRoute = api + '/farm?worldId=' + worldId;
+    const inventoryRoute = api + '/inventory?worldId=' + worldId;
+    const farm = async () => {
+      const response = await request!.get(farmRoute, { headers: player });
+      expect(response.ok(), await response.text()).toBe(true);
+      return (await response.json()).data;
+    };
+    await farm();
+    expect((await request!.get(inventoryRoute, { headers: player })).ok()).toBe(true);
+    await stop();
+
+    const { writeFile } = await import('node:fs/promises');
+    const persisted = JSON.parse(readFileSync(stateFilePath, 'utf8'));
+    Object.assign(persisted.v015.farms[worldId].farm.plots[0], {
+      soil: 'planted',
+      crop: { cropSku: 'wheat', plantedAtMs: nowMs - 120_000, waterCount: 0, regrowRemaining: 0,
+        growth: { version: 1, atMs: nowMs, progress: 0.37 } },
+    });
+    const physical = persisted.v015.physicalInventory[worldId];
+    physical.containers['backpack:' + MAY] = {
+      capacity: 18, locked: {}, slots: { 0: { id: 'test-wheat', itemSku: 'wheat', qty: 12, quality: 'normal' } },
+    };
+    await writeFile(stateFilePath, JSON.stringify(persisted));
+    await start();
+    expect((await request!.post(route, { headers: { Origin: url, ...player }, data: {} })).status()).toBe(401);
+    expect((await request!.get(route, { headers: { ...player, Authorization: 'Bearer player-token' } })).status()).toBe(401);
+    expect((await request!.post('/api/world-admin/login', {
+      headers: { Origin: url }, data: { username: MAY, password },
+    })).status()).toBe(401);
+    const headers = await login();
+    expect((await request!.post(route, { headers: { ...headers, Origin: 'https://example.invalid' }, data: {} })).status()).toBe(403);
+    const getState = async () => (await (await request!.get(route, { headers })).json()).data;
+    const state = await getState();
+    const before = await farm();
+    expect(before.plots[0].growthPermille).toBe(370);
+    const savedBefore = JSON.parse(readFileSync(stateFilePath, 'utf8')).v015;
+    const inventory = async () => {
+      const response = await request!.get(inventoryRoute, { headers: player });
+      expect(response.ok()).toBe(true);
+      const { data } = await response.json();
+      type Item = { itemSku: string; qty: number; ownerScope: string; quality: string };
+      const items = (data.items as Item[]).map(({ itemSku, qty, ownerScope, quality }) => ({ itemSku, qty, ownerScope, quality }));
+      return { items, version: data.physicalVersion };
+    };
+    const originalInventory = await inventory();
+    expect(originalInventory.items).toEqual(expect.arrayContaining([expect.objectContaining({ itemSku: 'wheat', qty: 12 })]));
+    a = new Client(url, worldId, MAY, 'admin-may');
+    b = new Client(url, worldId, NANG, 'admin-nang');
+    a.connect('farm', 155, 226);
+    b.connect('farm', 193, 250);
+    await a.wait(f => f.environment.calendarDay === state.conditions.calendar.totalDay);
+    const adminPage = await browser.newPage();
+    try {
+      const errors: string[] = [];
+      adminPage.on('pageerror', (error) => errors.push(error.message));
+      adminPage.on('response', (response) => {
+        if (response.status() >= 400) errors.push(String(response.status()) + ' ' + new URL(response.url()).pathname);
+      });
+      expect((await adminPage.goto(url + '/?admin=1'))?.ok()).toBe(true);
+      try {
+        await expect(adminPage.getByRole('heading', { name: 'Bảng điều hành thế giới' })).toBeVisible({ timeout: 15_000 });
+      } catch (error) {
+        throw new Error('Admin page load: ' + errors.join(' | '), { cause: error });
+      }
+      await expect(adminPage.getByRole('button', { name: 'Điều hành trực tiếp' })).toHaveCount(0);
+      await adminPage.getByLabel('Tài khoản điều hành').fill('test-director');
+      await adminPage.getByLabel('Mật khẩu').fill(password);
+      await adminPage.getByRole('button', { name: 'Đăng nhập' }).click();
+      const preview = adminPage.getByTestId('env-preview');
+      await preview.locator('summary').click();
+      await preview.getByLabel('Thời tiết').selectOption('storm');
+      await expect(preview).toHaveAttribute('data-weather', 'storm');
+      expect((await getState()).revision).toBe(0);
+      const playerPage = await browser.newPage();
+      try {
+        await playerPage.goto(url);
+        await expect(playerPage.getByRole('heading', { name: 'Bảng điều hành thế giới' })).toHaveCount(0);
+        await expect(playerPage.getByTestId('env-preview')).toHaveCount(0);
+      } finally { await playerPage.close(); }
+    } finally { await adminPage.close(); }
+    const nextWeights = structuredClone(DEFAULT_WEATHER_WEIGHTS);
+    nextWeights.winter = { sunny: 0, cloudy: 0, rain: 0, storm: 0, windy: 0, snow: 100, rainbow: 0 };
+    const update = { action: 'configure', expectedVersion: 0, hour: 22, season: 'winter',
+      rules: { ...state.rules, dayDurationMs: 2 * dayMs, daysPerSeason: 16, speed: 0, weatherWeights: nextWeights },
+      weather: { id: 'rain', intensity: 0.45, durationMinutes: 1 } };
+    const saved = await request!.post(route, { headers, data: update });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    expect((await request!.post(route, { headers, data: update })).status()).toBe(409);
+
+    const frame = await a.wait(f => f.environment.night && f.environment.weatherIntensity === 0.45);
+    await compare(a, b, frame);
+    expect(frame.environment).toMatchObject({ hour: 22, season: 'winter', weatherId: 'rain',
+      calendar: { dayDurationMs: 2 * dayMs, dayOfSeason: 1 } });
+    const after = await farm();
+    expect(after.plots[0].growthPermille).toBe(370);
+    expect(after.weather.id).toBe('rain');
+    expect(after.calendar).toEqual(frame.environment.calendar);
+    expect(await inventory()).toEqual(originalInventory);
+    const savedAfter = JSON.parse(readFileSync(stateFilePath, 'utf8')).v015;
+    expect(savedAfter.wallets).toEqual(savedBefore.wallets);
+    expect(savedAfter.physicalInventory).toEqual(savedBefore.physicalInventory);
+    const backupPath = '/api/world-admin/environment/backup?worldId=' + worldId;
+    expect((await request!.get(backupPath, { headers: player })).status()).toBe(401);
+    const exported = await (await request!.get(backupPath, { headers })).json();
+    expect(exported.data).toMatchObject({ schemaVersion: 1, worldId, revisions: [{ version: 1, actor: 'test-director' }] });
+    expect(Object.keys(exported.data).sort()).toEqual(['calendarEpochMs', 'revisions', 'schemaVersion', 'worldId']);
+    await stop();
+
+    nowMs += 60_001;
+    await start(false);
+    a = new Client(url, worldId, MAY, 'admin-reconnect-may');
+    b = new Client(url, worldId, NANG, 'admin-reconnect-nang');
+    a.connect('farm', 155, 226);
+    b.connect('farm', 193, 250);
+    expect((await request!.get(route, { headers })).status()).toBe(401);
+    const resumed = await login();
+    const restored = await (await request!.get(route, { headers: resumed })).json();
+    expect(restored.data).toMatchObject({ revision: 1, override: null,
+      history: [{ version: 1, actor: 'test-director' }] });
+    const natural = await a.wait(f => f.environment.season === 'winter');
+    await compare(a, b, natural);
+    expect(a.frames.values().next().value?.environment.rulesVersion).toBe(1);
+    expect(b.frames.values().next().value?.environment.rulesVersion).toBe(1);
+    expect(natural.environment.weatherId).toBe('snow');
+    expect(natural.environment.hour).toBe(22);
+    const backup = await request!.post(route, { headers: resumed, data: { action: 'restore', version: 0, expectedVersion: 1 } });
+    expect(backup.ok(), await backup.text()).toBe(true);
+    expect((await backup.json()).data.history[0]).toMatchObject({ version: 2, restoredFrom: 0 });
+    expect((await farm()).plots[0].growthPermille).toBeGreaterThan(370);
+  } finally {
+    await stop();
     await rm(dir, { recursive: true, force: true });
   }
 });

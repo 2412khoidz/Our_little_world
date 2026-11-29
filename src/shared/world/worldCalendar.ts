@@ -55,23 +55,20 @@ export function resolveWorldCalendar(
   const safeDuration = Math.max(1_000, Math.floor(dayDurationMs));
   const elapsed = Math.max(0, Math.floor(nowMs - worldEpochMs));
   const zeroDay = Math.floor(elapsed / safeDuration);
-  const totalDay = zeroDay + 1;
-  const year = Math.floor(zeroDay / DAYS_PER_YEAR) + 1;
-  const dayInYear = zeroDay % DAYS_PER_YEAR;
-  const seasonIndex = Math.floor(dayInYear / DAYS_PER_SEASON);
-  const season = CALENDAR_SEASONS[seasonIndex] ?? 'spring';
-  const dayOfSeason = (dayInYear % DAYS_PER_SEASON) + 1;
-  const dayElapsedMs = elapsed % safeDuration;
+  return describeWorldCalendar(zeroDay + 1, zeroDay, DAYS_PER_SEASON, elapsed % safeDuration, safeDuration);
+}
 
+export function describeWorldCalendar(
+  totalDay: number, seasonalDay: number, daysPerSeason: number, dayElapsedMs: number, dayDurationMs: number,
+): WorldCalendarState {
+  const daysPerYear = daysPerSeason * SEASONS_PER_YEAR;
+  const year = Math.floor(seasonalDay / daysPerYear) + 1;
+  const dayInYear = seasonalDay % daysPerYear;
+  const seasonIndex = Math.floor(dayInYear / daysPerSeason);
+  const season = CALENDAR_SEASONS[seasonIndex] ?? 'spring';
   return {
-    totalDay,
-    year,
-    season,
-    seasonLabelVi: SEASON_LABEL_VI[season],
-    seasonIndex,
-    dayOfSeason,
-    dayElapsedMs,
-    dayDurationMs: safeDuration,
+    totalDay, year, season, seasonLabelVi: SEASON_LABEL_VI[season], seasonIndex,
+    dayOfSeason: dayInYear % daysPerSeason + 1, dayElapsedMs, dayDurationMs,
   };
 }
 

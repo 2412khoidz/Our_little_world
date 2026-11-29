@@ -368,6 +368,7 @@ export async function handleV015Route({
   tryHandleFarmDevLan = null,
   getFarmPlayerPosition,
   getFarmNowMs,
+  getWorldConditions,
   tryHandleDonorDevLan = null,
   physicalGameplay = null,
 }) {
@@ -412,6 +413,7 @@ export async function handleV015Route({
     const handled = await tryHandleFarmDevLan({
       getFarmPlayerPosition,
       getFarmNowMs,
+      getWorldConditions,
       req,
       res,
       route,

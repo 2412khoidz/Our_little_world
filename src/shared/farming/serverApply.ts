@@ -3,6 +3,7 @@ import { QUALITY_MULTIPLIER_BP } from '../economy/types';
 import { canonicalFishItemDefinition } from '../donor/fishing/canonicalFishRegistry';
 import { levelForGreensSkillXp } from '../donor/greens-3f32fd8/skillsData';
 import { weatherForWorldDay } from '../donor/webfarmville-c420bc2/weatherRules';
+import type { WorldConditionSource } from '../world/worldRules';
 import { resolveWorldCalendar } from '../world/worldCalendar';
 import { createRng } from '../rng';
 import { adjustInventoryQuantity, creditInventoryQuantity, InventoryQuantityError } from '../inventory/inventoryLedger.mjs';
@@ -56,11 +57,13 @@ export function buildFarmSnapshot(
   walletCoins: number,
   nowMs: number,
   timeScale = 1,
+  conditionsAt?: WorldConditionSource,
 ): FarmSnapshot {
   const epochMs = farm.weatherEpochMs ?? 0;
-  const calendar = resolveWorldCalendar(nowMs, epochMs);
-  const weather = weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
-  const env = farm.weatherEpochMs !== undefined ? { worldId, worldEpochMs: epochMs, timeScale } : undefined;
+  const conditions = conditionsAt?.(nowMs);
+  const calendar = conditions?.calendar ?? resolveWorldCalendar(nowMs, epochMs);
+  const weather = conditions?.weather ?? weatherForWorldDay(worldId, calendar.totalDay, calendar.season);
+  const env = farm.weatherEpochMs !== undefined ? { worldId, worldEpochMs: epochMs, timeScale, conditionsAt } : undefined;
   return {
     worldId,
     version,
@@ -122,6 +125,7 @@ export interface ApplyFarmActionInput {
   params: FarmApplyParams;
   /** Dev / QA: multiply elapsed growth time (1 = default). */
   timeScale?: number;
+  conditionsAt?: WorldConditionSource;
 }
 
 export function applyFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
@@ -141,7 +145,7 @@ function computeFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
   let items: InventoryEntry[] = input.inventoryItems.map((r) => ({ ...r }));
   const plotIndex = params.plotIndex;
   const useEnv = Boolean(params.useEnvironment || farm.weatherEpochMs !== undefined);
-  const env = useEnv ? { worldId: input.worldId, worldEpochMs: farm.weatherEpochMs ?? 0, timeScale } : undefined;
+  const env = useEnv ? { worldId: input.worldId, worldEpochMs: farm.weatherEpochMs ?? 0, timeScale, conditionsAt: input.conditionsAt } : undefined;
   if (env && farm.weatherEpochMs === undefined) {
     farm = { ...checkpointFarmGrowth(farm, nowMs, timeScale), weatherEpochMs: env.worldEpochMs };
   }
@@ -279,6 +283,7 @@ function computeFarmAction(input: ApplyFarmActionInput): FarmServerMutation {
         const reconciled = computeEffectiveCropCycle(farm, targetIdx, crop, nowMs, {
           worldId: input.worldId,
           worldEpochMs: farm.weatherEpochMs ?? 0,
+          conditionsAt: input.conditionsAt,
           timeScale,
         });
         if (!ready) {
