@@ -3177,6 +3177,7 @@ function MainCoupleApp({
         joystickDeadzone={touchLayout?.deadzone}
         hudLayoutMode={layoutMode}
         petCareActive={petCareMode}
+        sharedLivingWorld={sharedLivingWorld}
         movementConnection={connectionStatus === 'connected' ? movementConnectionVersion : null}
         isModalOpen={isAnyModalOpen}
         animateUnderModal={
