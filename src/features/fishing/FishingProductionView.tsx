@@ -3,7 +3,7 @@ import { FishingModalFrame } from '../donor/FishingModalFrame';
 import { gameAudio } from '../../game/audio/gameAudioManager';
 import { FISHING_LOCATIONS, RODS } from '../../shared/fishing/progression/catalog';
 import { clamp, type FishingEncounter } from '../../shared/fishing/progression/encounter';
-import { isFishingTerminal, STEER_SCALE, type FishingState } from '../../shared/fishing/progression/engine';
+import { fishingSilverCatch, isFishingTerminal, STEER_SCALE, type FishingState } from '../../shared/fishing/progression/engine';
 import type { Facing8 } from '../../shared/movement/facing8';
 import type { AvatarConfig } from '../../shared/types';
 import { fishingHud, fishingSound, modeName } from './fishingHud';
@@ -148,6 +148,7 @@ export function FishingProductionView(props: FishingProductionProps) {
           setText(action, hud.action);
           action.disabled = cancelled || hud.disabled;
           element.dataset.phase = state.phase;
+          element.dataset.maneuver = state.maneuver?.kind ?? '';
           element.dataset.holding = String(state.controls.action);
           action.classList.toggle('is-reeling', state.controls.action && state.phase === 'fight');
           setText(stage, modeName[encounter.stages[state.stageIndex] ?? encounter.mode] +
@@ -157,7 +158,7 @@ export function FishingProductionView(props: FishingProductionProps) {
           pad.hidden = surface.dataset.steer !== 'true';
           element.dataset.steer = surface.dataset.steer;
           catchReveal.hidden = state.phase !== 'landed' || elapsed < 400;
-          if (!catchReveal.hidden) setText(catchReveal, encounter.fish.labelVi + ' · ' + encounter.sizeCm + ' cm');
+          if (!catchReveal.hidden) setText(catchReveal, encounter.fish.labelVi + (fishingSilverCatch(state) ? ' · Cá bạc' : '') + ' · ' + encounter.sizeCm + ' cm');
           meter.hidden = !hud.meter;
           meterCaption.hidden = !hud.meter;
           if (hud.meter) {

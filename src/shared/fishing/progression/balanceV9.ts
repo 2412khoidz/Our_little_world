@@ -30,7 +30,9 @@ export const FISHING_V9_ELIGIBILITY: Readonly<Record<string, Eligibility>> = {
 };
 
 /** Habitat and compatible modes are applied by the caller before checking tackle. */
-export function fishingTackleEligible(fish: ProgressionFish, equipment: FishingLoadout): boolean {
+export type FishingTackle = Pick<FishingLoadout, 'rod' | 'line' | 'hook' | 'bait'>;
+
+export function fishingTackleEligible(fish: ProgressionFish, equipment: FishingTackle, version = 9): boolean {
   if (fish.rarity === 'common' || fish.rarity === 'uncommon') return true;
   const rule = FISHING_V9_ELIGIBILITY[fish.sku];
   if (!rule) return false;
@@ -39,16 +41,22 @@ export function fishingTackleEligible(fish: ProgressionFish, equipment: FishingL
   const hook = HOOKS[equipment.hook];
   return rod.power >= rule.power && rod.range >= (rule.range ?? 0) && line.capacity >= (rule.line ?? 0)
     && hook.grip >= (rule.grip ?? 0) && hook.reach >= (rule.reach ?? 0)
-    && (!rule.bait || rule.bait.includes(equipment.bait));
+    && (!rule.bait || rule.bait.includes(equipment.bait)
+      || (version >= 11 && fish.sku === 'fish_puffer' && equipment.bait === 'bait_dough'));
 }
 
-export function fishingTackleWeight(fish: ProgressionFish, equipment: FishingLoadout): number {
+export function fishingTackleWeight(fish: ProgressionFish, equipment: FishingLoadout, version = 9): number {
   const hook = HOOKS[equipment.hook];
   const rod = RODS[equipment.rod];
   const size = (fish.sizeCm[0] + fish.sizeCm[1]) / 2;
   const fit = 1 - Math.abs(hook.sizeCm - size) / (hook.sizeCm + size);
   const bait = BAITS[equipment.bait];
-  const flavor = bait.flavor === fish.flavor ? (equipment.bait === 'bait_free_worm' ? 1.35 : 2.25)
+  let flavor = bait.flavor === fish.flavor ? (equipment.bait === 'bait_free_worm' ? 1.35 : 2.25)
     : equipment.bait === 'bait_lure' && fish.behavior === 'dart' ? 1.25 : 1;
+  if (version >= 11 && equipment.bait === 'bait_lure') {
+    const special = fish.rarity !== 'common' && fish.rarity !== 'uncommon';
+    flavor = (fish.flavor === 'lure' ? 1.55 : 1) * (special ? .56 : 1);
+  }
+  if (version >= 11 && fish.sku === 'fish_puffer' && equipment.bait === 'bait_dough') flavor = 1.28;
   return flavor * (.82 + .24 * fit) * (fish.rarity === 'common' ? 1 : 1 + rod.luck);
 }

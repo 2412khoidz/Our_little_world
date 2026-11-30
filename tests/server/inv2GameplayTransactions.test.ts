@@ -407,11 +407,12 @@ it('M3g awards one catch after its atomic save fails and the relay restarts', as
     0: stack(0, 'rod_basic', 1, { metadata: { instanceId: 'm3g-rod', durability: 62 } }),
     1: stack(1, 'line_basic'),
     2: stack(2, 'hook_standard'),
+    3: stack(3, 'bait_free_worm', 2),
   }, {}, undefined, true);
   await server.standByFishingPond();
   const cast = { kind: 'cast', castId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', location: 'meadow_pond', depth: 0,
     gear: { rod: { index: 0, stackId: 'fixture-0' }, line: { index: 1, stackId: 'fixture-1' },
-      hook: { index: 2, stackId: 'fixture-2' } } };
+      hook: { index: 2, stackId: 'fixture-2' }, bait: { index: 3, stackId: 'fixture-3' } } };
   const started = await server.fish(cast);
   expect(started.status, JSON.stringify(started.body)).toBe(200);
   const sessionId = started.body.data.encounter.sessionId;
@@ -461,6 +462,7 @@ it('M3g awards one catch after its atomic save fails and the relay restarts', as
   expect(durability).toBeLessThan(62);
   const after = await server.read();
   expect(after.backpack[0]?.stack?.metadata).toEqual({ instanceId: 'm3g-rod', durability });
+  expect(after.backpack[3]?.stack?.qty).toBe(1);
   expect(after.backpack.find(({ stack }) => stack?.itemSku === 'carp_pond')?.stack?.qty).toBe(1);
   await server.restart();
   expect((await server.fish(checkpoint)).body.data.receipt).toEqual(resolved.body.data.receipt);

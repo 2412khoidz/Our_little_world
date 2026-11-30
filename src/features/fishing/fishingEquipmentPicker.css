@@ -11,3 +11,5 @@
 .fishing-journal { padding-inline-start: 0; list-style: none; }
 .fishing-journal li { display: flex; align-items: center; gap: .45rem; min-height: 24px; }
 .fishing-journal__icon { display: inline-block; flex-shrink: 0; }
+
+.fishing-setup-note { display: block; margin-block: .35rem; line-height: 1.4; }

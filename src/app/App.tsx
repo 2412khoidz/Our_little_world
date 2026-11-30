@@ -4045,7 +4045,6 @@ function MainCoupleApp({
 
       {DevLanFishing && donorLanPlayable && backend.inventory?.physical && activeModal === 'donor_fishing' && worldId && (
         <Suspense fallback={null}><DevLanFishing worldId={worldId} spot={donorChillFishingSpot}
-          rod={physicalHeldItem?.itemSku?.startsWith('rod_') ? physicalHeldItem.physicalSource : undefined}
           avatar={localMember?.avatarConfig ?? DEFAULT_AVATAR_PARTNER_A} facing={donorFishingFacing}
           onClose={() => {
             gameEventBus.emit('cmd:fishing-visual', { spotId: donorChillFishingSpot, phase: 'idle' });

@@ -106,3 +106,34 @@ Ba crop cần và ảnh cá mập đã được đối chiếu trực quan từ 
 ### Hotfix thao tác Kho nhà trên LAN HTTP
 
 Kho nhà và Ba lô dùng chung khóa gửi giao dịch UUID v4 với luồng câu. Khi trình duyệt không có crypto.randomUUID, helper tạo UUID bằng crypto.getRandomValues. Trước hotfix, yêu cầu chuyển cần hoặc nhận bộ cơ bản dừng trong trình duyệt trước khi gửi lên máy chủ. Bài kiểm tra di động giờ mở Kho nhà, chạm Lấy vào ba lô, xác nhận đúng stack/instance, nhận dây và lưỡi qua nút Nhận dụng cụ cơ bản, rồi quăng cần. Ca này tái hiện lỗi với bản cũ và đạt ở bản sửa trên cả Chromium loopback tắt randomUUID và Chromium qua Wi-Fi HTTP. Save chơi thử ở cổng 4485 được giữ lại.
+
+### Cập nhật cân bằng v11
+
+Bản v11 phân vùng xanh và tốc độ thu theo nhóm độ hiếm. Cần, dây và lưỡi phù hợp vẫn hỗ trợ điều khiển và giúp gặp cá hiếm. Cần gỗ mặc định gặp cá thường hoặc ít gặp. Mỗi cấu hình sau chạy 64 seed với policy casual, thời gian là trung vị từ lúc quăng đến khi lượt kết thúc.
+
+| Cá | Cơ chế | v9 | v11 cùng bộ đồ |
+| --- | --- | ---: | ---: |
+| Cá bống nhỏ | Bám theo cá | 19,7 s | 6,0 s |
+| Cá bống nhỏ | Ghìm dây | 24,3 s | 8,8 s |
+| Cá trê | Bám theo cá | 28,3 s | 6,8 s |
+| Cá trê | Ghìm dây | 37,2 s | 15,4 s |
+
+Cá hiếm trong hai cơ chế này có cú lao, lặn vào chỗ nấp, nhảy hoặc lắc đầu theo hành vi. Người chơi nhận tín hiệu trước khi giữ, thả hoặc thả rồi giữ. Lỡ nhịp lần đầu tụt tiến độ. Lỡ lần thứ hai có thể tuột cá. Bắt cá sau khi xử lý đúng tất cả các cú phản kháng trong lượt nhận phẩm chất Bạc, được giá bán cao hơn 25%. Phiên đã tạo trên v7–v10 giữ logic của phiên bản đã lưu.
+
+Tỷ lệ dưới đây là xác suất cá cắn câu tại Gull Bay trong fixture trời quang, ban ngày, mùa hè. Bộ trong ảnh gồm cần chắc tay, dây thường, lưỡi nước sâu, mồi bột. Đứng ở vị trí khác có thể đổi độ sâu thực tế.
+
+| Bộ và tầm ném | Cá bống nhỏ | Cá nóc | Cá kiếm | Cá chép vàng |
+| --- | ---: | ---: | ---: | ---: |
+| Bộ trong ảnh, gần bờ trước điều chỉnh | 61,5% | 0% | 0% | 0% |
+| Bộ trong ảnh, gần bờ v11 | 20,0% | 18,9% | 0% | 0% |
+| Bộ trong ảnh, xa bờ v11 | 11,6% | 52,9% | 0% | 0% |
+| Cần nước sâu, dây gia cường, lưỡi nước sâu, mồi sâu, xa bờ | 8,1% | 32,0% | 47,2% | 2,5% |
+
+Mở bảng câu tự chọn món dùng được theo phẩm chất Vàng, Bạc, thường, rồi đến hạng và tình trạng. Dây được chọn trong nhóm tương thích với cần hiện tại. Có thể đổi từng món trước khi quăng. Quầy dụng cụ có hai cần mới cùng hạng và giá 870 xu. Cần rạn san hô thêm 4 điểm phần trăm vùng xanh Ghìm dây, tầm ngắn hơn cần nước sâu. Cần lướt sóng thêm 4 điểm phần trăm vùng xanh Bám theo cá và có tầm xa, đổi lại chịu tải và độ bền thấp hơn cần nước sâu. Hai biểu tượng mới được tạo bằng pipeline OLW đã có.
+
+Mồi giun dùng một lần, nhận 8 con một lần qua nút Nhận dụng cụ cơ bản tại nhà, mua thêm 1 xu/con tại Quầy dụng cụ. Mồi giả giá 16 xu, dùng 4 lượt. Nó hợp cá vược, thời gian chờ cắn lâu hơn mồi tươi và có hệ số thu hút cá hiếm thấp hơn. Mỗi lượt quăng trừ đúng một mồi hoặc một lượt bền, kể cả hủy và hết hạn. Lượt chưa quăng không trừ. Mồi giả cũ trong stack được tách bằng chuẩn hóa túi đồ, mỗi món giữ một bộ lượt bền. Tồn kho riêng và các phiên đang giữ đồ vẫn được đọc khi tải lại.
+
+Đã đọc lại audit Teamobi R3.1 cho mảng biển. Ảnh cá mập Avatar trong shortlist là vật phẩm trang trí, chưa có bộ bơi theo loài và xác nhận quyền đưa vào game. Giữ 11 loài trong đợt cân bằng này. [Shortlist R3.1](http://127.0.0.1:8891/)
+
+Playtest trên [world Dev LAN cổng 4485](http://10.172.185.128:4485/?extended-world=1). Bản này chạy trên nhánh feat/m3g-c1-2-fishing-escape-balance, tiếp nối 6f8fe75. Production Supabase và kiểm tra trên điện thoại thật vẫn cần nghiệm thu riêng.
+Kiểm chứng v11 gồm 102 ca Vitest, 3 ca Playwright world, và chạy lại ca cảm ứng qua IP Wi-Fi với isSecureContext=false và thiếu crypto.randomUUID. Bộ kiểm tra bao gồm chọn dây tương thích, đổi món thủ công, hiển thị hai cần ở quầy, lấy cần từ Kho nhà, hai người câu độc lập, xuống mồi sau hủy, hao bốn lượt mồi giả, hết hạn, lưu lỗi, nhận đúng một phần thưởng và replay. Lint, typecheck trong build, production guard và kiểm tra asset riêng đều qua. Lint giữ ba cảnh báo Fast Refresh cũ. Build giữ cảnh báo chunk lớn. Atlas dụng cụ 128×48 giữ nguyên số texture và tăng 149 byte. Phạm vi xác minh là các suite liên quan đến lần cân bằng này.

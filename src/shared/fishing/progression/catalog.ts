@@ -79,6 +79,7 @@ interface RodStats {
   luck: number;
   price: number;
   rank: number;
+  specialty?: 'tracking' | 'tension';
 }
 
 export const RODS = {
@@ -90,6 +91,8 @@ export const RODS = {
   rod_coastal: { name: 'Cần quăng xa', power: .63, control: .72, reelSpeed: 1.11, maximum: 114, flex: .64, range: .96, sensitivity: .57, luck: .05, price: 620, rank: 10 },
   rod_deep: { name: 'Cần nước sâu', power: .94, control: .61, reelSpeed: 1.17, maximum: 148, flex: .73, range: .87, sensitivity: .68, luck: .04, price: 870, rank: 13 },
   rod_crafted: { name: 'Cần ghép thủ công', power: .86, control: .82, reelSpeed: 1.08, maximum: 128, flex: .91, range: .82, sensitivity: .79, luck: .10, price: 1150, rank: 17 },
+  rod_coral: { name: 'Cần rạn san hô', power: .87, control: .51, reelSpeed: .92, maximum: 154, flex: .72, range: .83, sensitivity: .52, luck: .03, price: 870, rank: 13, specialty: 'tension' },
+  rod_swift: { name: 'Cần lướt sóng', power: .67, control: .91, reelSpeed: 1.12, maximum: 99, flex: .68, range: .96, sensitivity: .82, luck: .05, price: 870, rank: 13, specialty: 'tracking' },
 } as const satisfies Record<string, RodStats>;
 
 export const LINES = {
@@ -107,11 +110,11 @@ export const HOOKS = {
 } as const;
 
 export const BAITS = {
-  bait_free_worm: { name: 'Mồi giun miễn phí', flavor: 'worm', speed: 1, price: 0, consumable: false },
+  bait_free_worm: { name: 'Mồi giun', flavor: 'worm', speed: 1, price: 1, consumable: false },
   bait_insect: { name: 'Mồi côn trùng', flavor: 'insect', speed: .89, price: 3, consumable: true },
   bait_dough: { name: 'Mồi bột', flavor: 'dough', speed: .95, price: 3, consumable: true },
   bait_shrimp: { name: 'Mồi tép', flavor: 'shrimp', speed: .91, price: 6, consumable: true },
-  bait_lure: { name: 'Mồi giả', flavor: 'lure', speed: 1.08, price: 28, consumable: false },
+  bait_lure: { name: 'Mồi giả', flavor: 'lure', speed: 1.08, price: 16, consumable: false },
   bait_deep: { name: 'Mồi nước sâu', flavor: 'deep', speed: .90, price: 8, consumable: true },
 } as const satisfies Record<string, { name: string; flavor: BaitFlavor; speed: number; price: number; consumable: boolean }>;
 

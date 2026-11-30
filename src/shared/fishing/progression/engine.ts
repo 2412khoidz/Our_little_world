@@ -1,10 +1,13 @@
-import { BAITS, RODS } from './catalog';
+import { RODS } from './catalog';
+import { fishingBaitCharge } from './baitUse';
 import { clamp, FISHING_HZ, MAX_FISHING_TICKS, type FishingEncounter } from './encounter';
 import { castMeter, createPrecision, stepPrecision, type PrecisionState } from './precision';
 import { createTension, stepTension, type TensionFailure, type TensionState } from './tension';
 import { createTracking, stepTracking, type TrackingState } from './tracking';
 import { createUnderwater, stepUnderwater, type UnderwaterState } from './underwater';
 import { FISHING_V9 } from './balanceV9';
+import { fishingV10Band } from './balanceV10';
+import { startFishManeuver, tickFishManeuver, type FishManeuver } from './fishManeuver';
 
 export const STEER_SCALE = 255;
 export interface FishingControls {
@@ -15,7 +18,7 @@ export interface FishingControls {
 
 export const NEUTRAL_CONTROLS: FishingControls = { action: false, x: 128, y: 23 };
 export type FishingPhase = 'prepare' | 'cast' | 'waiting' | 'nibble' | 'bite' | 'hook' | 'fight' | 'landed' | 'escaped' | 'equipment_failure';
-type FishingFailure = TensionFailure | 'early_hook' | 'missed_bite' | 'lost_tracking' | 'missed_timing' | 'spooked' | 'timeout';
+type FishingFailure = TensionFailure | 'early_hook' | 'missed_bite' | 'lost_tracking' | 'missed_timing' | 'spooked' | 'maneuver_escape' | 'timeout';
 
 export type FishingActivity =
   | { readonly mode: 'relaxed'; readonly progress: number }
@@ -35,6 +38,11 @@ export interface FishingState {
   readonly missedBites?: number;
   readonly relaxedReadyAt?: number;
   readonly stageIndex: number;
+  readonly maneuver?: FishManeuver;
+  readonly stageManeuvers?: number;
+  readonly counters?: number;
+  readonly slipped?: number;
+  readonly counterCue?: { readonly until: number; readonly success: boolean };
   readonly activity: FishingActivity | null;
   readonly wear: number;
   readonly failure: FishingFailure | null;
@@ -67,7 +75,8 @@ function beginActivity(state: FishingState, encounter: FishingEncounter): Fishin
     case 'underwater': activity = { mode: 'underwater', state: createUnderwater(encounter, state.wear) }; break;
     default: throw new RangeError('Missing fishing encounter stage');
   }
-  return { ...transition(state, 'fight'), activity };
+  return { ...transition(state, 'fight'), activity,
+    ...(encounter.version >= 10 ? { stageManeuvers: 0, maneuver: undefined, counterCue: undefined } : {}) };
 }
 
 function advanceFishingStage(state: FishingState, encounter: FishingEncounter): FishingState {
@@ -82,8 +91,32 @@ function tickActivity(
   const activity = state.activity;
   if (!activity) throw new Error('Fishing fight has no activity');
   const v9 = encounter.version >= 9;
-  if (v9 && state.phaseTicks > FISHING_V9.stageSeconds[activity.mode] * FISHING_HZ) {
-    return transition(state, 'escaped', 'timeout');
+  const v10 = encounter.version >= 10;
+  const inReelFight = activity.mode === 'tracking' || activity.mode === 'tension';
+  const stageSeconds = v10 && inReelFight ? fishingV10Band(encounter).stageSeconds : FISHING_V9.stageSeconds[activity.mode];
+  if (v9 && state.phaseTicks > stageSeconds * FISHING_HZ) return transition(state, 'escaped', 'timeout');
+  if (v10 && inReelFight) {
+    const attempts = state.stageManeuvers ?? 0;
+    const rarity = encounter.fish.rarity;
+    const needsCounter = rarity === 'rare' || rarity === 'epic' || rarity === 'legendary';
+    const progress = activity.state.progress;
+    const secondAttempt = rarity !== 'rare' || (state.slipped ?? 0) > 0;
+    if (state.maneuver) {
+      const { next, success } = tickFishManeuver(state.maneuver, controls.action);
+      if (success === null) return { ...state, maneuver: next };
+      const slipped = (state.slipped ?? 0) + Number(!success);
+      if (!success && slipped >= 2) return transition({ ...state, maneuver: undefined, slipped }, 'escaped', 'maneuver_escape');
+      const earned = clamp(progress + (success ? .115 : -.22), .04, .94);
+      const resumed: FishingActivity = activity.mode === 'tension'
+        ? { mode: 'tension', state: { ...activity.state, progress: earned } }
+        : { mode: 'tracking', state: { ...activity.state, progress: earned } };
+      return { ...state, maneuver: undefined, slipped, counters: (state.counters ?? 0) + Number(success),
+        counterCue: { success, until: state.tick + 46 }, activity: resumed };
+    }
+    if (needsCounter && ((attempts === 0 && progress >= .44) || (attempts === 1 && secondAttempt && progress >= .76))) {
+      return { ...state, stageManeuvers: attempts + 1, maneuver: startFishManeuver(encounter.fish.behavior,
+        attempts === 0 ? 0 : 1, activity.state.fight.direction), counterCue: undefined };
+    }
   }
   const normalWear = Math.min(encounter.equipment.durability, state.wear + (.028 + .050 * encounter.strength) / FISHING_HZ);
   switch (activity.mode) {
@@ -177,12 +210,18 @@ export interface FishingOutcome {
   readonly rodInstanceId: string;
   readonly fishSku: string | null;
   readonly quantity: 0 | 1;
+  readonly quality?: 'silver';
   readonly baitUnits: 0 | 1;
+  readonly baitWear?: 1;
   readonly lineBroken: boolean;
   readonly hookBroken: boolean;
   readonly remainingDurability: number;
   readonly wear: number;
   readonly failure: FishingFailure | null;
+}
+
+export function fishingSilverCatch(state: FishingState): boolean {
+  return state.phase === 'landed' && (state.counters ?? 0) > 0 && !state.slipped;
 }
 
 export function fishingOutcome(state: FishingState, encounter: FishingEncounter): FishingOutcome | null {
@@ -193,7 +232,8 @@ export function fishingOutcome(state: FishingState, encounter: FishingEncounter)
     rodInstanceId: encounter.equipment.rodInstanceId,
     fishSku: landed ? encounter.fish.sku : null,
     quantity: landed ? 1 : 0,
-    baitUnits: state.castCommitted && BAITS[encounter.equipment.bait].consumable ? 1 : 0,
+    ...(fishingSilverCatch(state) ? { quality: 'silver' as const } : {}),
+    ...(state.castCommitted ? fishingBaitCharge(encounter.equipment.bait, encounter.version) : { baitUnits: 0 as const }),
     lineBroken: state.failure === 'line_snap',
     hookBroken: state.failure === 'hook_failure',
     remainingDurability: Math.max(0, encounter.equipment.durability - state.wear),

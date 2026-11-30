@@ -29,7 +29,7 @@ function makeTensionEncounter(
     equipment,
     environment,
   };
-  return createFishingScenarioForDev(context, sku);
+  return createFishingScenarioForDev(context, sku, [], 9);
 }
 
 function advanceToFight(encounter: FishingEncounter): FishingState {
@@ -229,7 +229,7 @@ describe('M3g Phase A.1a — Tension mechanics', () => {
     }, 23);
     const { state, replay } = runEncounter(encounter, anglerPolicy('expert', encounter));
     expect(state.phase).toBe('landed');
-    expect(FISHING_SIM_VERSION).toBe(9);
+    expect(FISHING_SIM_VERSION).toBe(11);
 
     const verified = replayFishing(encounter, JSON.parse(JSON.stringify(replay)), state.tick);
     expect(verified?.state).toEqual(state);

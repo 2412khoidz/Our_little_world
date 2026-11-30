@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { BAITS } from '../../shared/fishing/progression/catalog';
+import { fishingBaitCharge } from '../../shared/fishing/progression/baitUse';
 import {
   clamp, FISHING_HZ, MAX_FISHING_TICKS, generateFishingEncounter, parseFishingCastIntent,
   type FishingCastContext, type FishingEncounter,
@@ -54,7 +54,8 @@ function settle(session: FishingAuthoritySession, reason: SettlementReceipt['rea
         rodInstanceId: encounter.equipment.rodInstanceId,
         fishSku: result?.fishSku ?? null,
         quantity: result?.quantity ?? 0,
-        baitUnits: BAITS[encounter.equipment.bait].consumable ? 1 : 0,
+        ...(result?.quality ? { quality: result.quality } : {}),
+        ...fishingBaitCharge(encounter.equipment.bait, encounter.version),
         lineBroken: result?.lineBroken ?? false,
         hookBroken: result?.hookBroken ?? false,
         wear,

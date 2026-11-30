@@ -555,6 +555,13 @@
   line-height: 1.15;
 }
 
+.nuvora-shop-cell__note {
+  color: #62472e;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
 .nuvora-shop-cell__price {
   display: inline-flex;
   align-items: center;

@@ -346,7 +346,7 @@ export function FarmEconomyPanel({
             cells={[...new Set([...farmShopSkusForKind(shopKind), ...tackle.map(({ sku }) => sku)])]
               .map((itemSku) => {
                 const gear = tackle.length ? findFishingShopItem(itemSku) : undefined;
-                if (gear) return { sku: itemSku, nameVi: gear.nameVi, price: gear.buyPrice,
+                if (gear) return { sku: itemSku, nameVi: gear.nameVi, price: gear.buyPrice, noteVi: gear.shopNote,
                   disabled: walletCoins < gear.buyPrice * buyQty || (gear.purpose === 'tool' && buyQty !== 1) };
                 try {
                   const def = requireItem(itemSku);

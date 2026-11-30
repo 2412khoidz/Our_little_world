@@ -7,6 +7,7 @@ import type { AvatarConfig } from '../../shared/types';
 import type { FishingLoadout, FishingLocation } from '../../shared/fishing/progression/catalog';
 import type { FishingEncounter } from '../../shared/fishing/progression/encounter';
 import type { FishingState } from '../../shared/fishing/progression/engine';
+import { FISH_MANEUVER_RESPONSE, FISH_MANEUVER_WARNING } from '../../shared/fishing/progression/fishManeuver';
 import { castAngles, fishingDirection, fishingGrip, fishingPose } from './fishingAnimation';
 import { loadFishingAtlas, loadFishingAvatar, loadFishingImage } from './fishingAssets';
 
@@ -34,6 +35,8 @@ export const fishingRods: Record<FishingLoadout['rod'], readonly [number, string
   rod_coastal: [36, '#e2b28c', '#437c86'],
   rod_deep: [34, '#80b6bc', '#344d6b'],
   rod_crafted: [32, '#dfae68', '#84506c'],
+  rod_coral: [31, '#ec927e', '#5f485a'],
+  rod_swift: [36, '#9edbe5', '#315f61'],
 };
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -259,9 +262,20 @@ export function createFishingScene(
     const swim = artFrame(art, encounter.fish.sku + '_swim_' + Math.floor(time / frameDuration) % 4);
     const fish = swim ?? artFrame(art, encounter.fish.sku);
     const lift = Math.min(1, terminalMs / 420);
-    const fishX = state.phase === 'landed' ? x + (origin + side * 32 - x) * lift : underwater && dive ? dive.fish.x * SCENE_WIDTH : x;
+    const maneuver = state.maneuver;
+    const activeMove = maneuver && maneuver.elapsed >= FISH_MANEUVER_WARNING ? maneuver : null;
+    const motion = activeMove ? (activeMove.elapsed - FISH_MANEUVER_WARNING) / FISH_MANEUVER_RESPONSE : 0;
+    const arc = Math.sin(Math.PI * motion);
+    const shift = activeMove?.kind === 'dash' ? 28 * arc : activeMove?.kind === 'cover' ? 23 * arc
+      : activeMove?.kind === 'shake' ? 6 * Math.sin(motion * Math.PI * 8) : 0;
+    const liftOrDive = activeMove?.kind === 'jump' ? -56 * arc : activeMove?.kind === 'cover' ? 26 * arc : 0;
+    const baseFishX = state.phase === 'landed' ? x + (origin + side * 32 - x) * lift : underwater && dive ? dive.fish.x * SCENE_WIDTH : x;
+    const fishX = activeMove ? Math.max(8, Math.min(SCENE_WIDTH - 8, baseFishX + shift * activeMove.direction)) : baseFishX;
     const fishY = (state.phase === 'landed' ? y + (feet - 29 - y) * lift : underwater && dive ? dive.fish.y * SCENE_HEIGHT : y + 12)
-      + 1.5 * Math.sin(time / 102);
+      + 1.5 * Math.sin(time / 102) + liftOrDive;
+    if (maneuver?.kind === 'cover' && state.phase === 'fight') {
+      sceneryStamp(art, 'seaweed_rock', x + 24 * maneuver.direction, y + 40);
+    }
     const fishFacing = fishOnLine ? -side : ((track?.direction ?? side) < 0 ? -1 : 1);
     const tilt = struggle * .22;
     const scale = swim ? 1 : 2;
@@ -301,9 +315,11 @@ export function createFishingScene(
       blit(ctx, art.fish.image, fish.frame, -fish.pivot[0] * scale, -fish.pivot[1] * scale, scale);
       ctx.restore();
     }
-    const splash = artFrame(art, 'jump_' + Math.min(3, Math.floor((terminal ? terminalMs : state.phaseTicks * 16.67) / 72)));
-    if (splash && art?.fish && ((pose === 'landing' && !underwater) || pose === 'escape' || pose === 'line-break')) {
-      blit(ctx, art.fish.image, splash.frame, x - splash.pivot[0], y - splash.pivot[1]);
+    const reentry = activeMove?.kind === 'jump' && motion >= .75;
+    const splashMs = reentry ? (motion - .75) * 800 : terminal ? terminalMs : state.phaseTicks * 16.67;
+    const splash = artFrame(art, 'jump_' + Math.min(3, Math.floor(splashMs / 72)));
+    if (splash && art?.fish && ((pose === 'landing' && !underwater) || pose === 'escape' || pose === 'line-break' || reentry)) {
+      blit(ctx, art.fish.image, splash.frame, x - splash.pivot[0], (reentry ? SURFACE + 4 : y) - splash.pivot[1]);
     }
     if (underwater) {
       ctx.strokeStyle = '#e6c695';

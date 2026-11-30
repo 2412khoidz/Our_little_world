@@ -373,7 +373,8 @@ export function normalizePhysicalStacks(previous: PhysicalInventory, catalog: Ph
   for (const [id, original] of Object.entries(previous.containers)) {
     const kind = (id === 'home' ? 'home' : id.slice(0, id.indexOf(':'))) as ContainerKind;
     const owner = id === 'home' ? '' : id.slice(id.indexOf(':') + 1);
-    const oversized = physicalSlots(original).filter(({ stack }) => stack.qty > physicalStackLimit(stack, catalog)
+    // Keep reservations bound to their original stack until settlement.
+    const oversized = physicalSlots(original).filter(({ stack }) => !stack.metadata?.reserved && stack.qty > physicalStackLimit(stack, catalog)
       && !(kind !== 'backpack' && stack.legacyParcel && stack.qty > physicalStackLimit(stack, catalog) * STORAGE_PAGE_SIZE));
     if (!oversized.length) continue;
     const edit = new PhysicalInventoryEdit(state, owner, catalog, true);

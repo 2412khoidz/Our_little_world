@@ -5,7 +5,7 @@ import { fishingEnvironmentAt, resolveFishingSite } from '../../src/server/fishi
 import { runDevLanWorldFishing, type FishingWorldRecord } from '../../src/server/fishing/devLanWorldFishing';
 import type { WorldFishingSnapshot } from '../../src/server/fishing/worldFishingService';
 import { BACKPACK_TIERS, PhysicalInventoryEdit, getPhysicalCatalog, physicalSlots, readPhysicalContainer,
-  type PhysicalInventory, type PhysicalStack } from '../../src/shared/inventory/physicalInventory';
+  normalizePhysicalStacks, type PhysicalInventory, type PhysicalStack } from '../../src/shared/inventory/physicalInventory';
 import { claimStarterTools } from '../../src/server/devLanStarterTools';
 import { editPhysicalInventory } from '../../src/shared/inventory/physicalInventoryLifecycle';
 import { WEATHER_DEFS } from '../../src/shared/donor/webfarmville-c420bc2/weatherRules';
@@ -13,21 +13,23 @@ import { PROGRESSION_FISH } from '../../src/shared/fishing/progression/catalog';
 import { buildFishingEncounter } from '../../src/shared/fishing/progression/encounter';
 import { NEUTRAL_CONTROLS, isFishingTerminal, stepFishing } from '../../src/shared/fishing/progression/engine';
 import { fishingInputChange, type FishingInputChange } from '../../src/shared/fishing/progression/replay';
+import { fishManeuverHold } from '../../src/shared/fishing/progression/fishManeuver';
+import { anglerPolicy } from '../unit/fishingAnglerPolicy';
 import { createWorldConditionSource } from '../../src/shared/world/worldRules';
 import type { FurniturePlacement } from '../../src/shared/types';
 
 const NOW = Date.UTC(2026, 10, 29);
 const POS = { mapId: 'farm', x: 51.5 * 16, y: 11.5 * 16, atMs: NOW };
 const CONDITIONS = createWorldConditionSource('world', NOW)(NOW);
-const ITEMS: InventoryCatalogItem[] = ['rod_basic', 'line_basic', 'hook_standard', 'bait_shrimp', 'seed_wheat', 'carp_pond']
-  .map((sku) => ({ sku, nameVi: sku, descriptionVi: '', purpose: sku === 'carp_pond' ? 'fish' : 'ingredient',
-    tradeable: false, stackLimit: 99 }));
+const ITEMS: InventoryCatalogItem[] = ['rod_basic', 'rod_sturdy', 'line_basic', 'hook_standard', 'bait_free_worm', 'bait_shrimp', 'bait_lure', 'seed_wheat', 'carp_pond', 'koi_pastel']
+  .map((sku) => ({ sku, nameVi: sku, descriptionVi: '', purpose: ['carp_pond', 'koi_pastel'].includes(sku) ? 'fish' : 'ingredient',
+    tradeable: false, stackLimit: sku === 'bait_lure' ? 1 : 99 }));
 const CATALOG = getPhysicalCatalog(ITEMS);
 const GEAR = ['rod_basic', 'line_basic', 'hook_standard', 'bait_shrimp'] as const;
 function backpack(actor: string, full: boolean, paid: boolean) {
   const slots: Record<number, PhysicalStack> = {};
-  for (let index = 0; index < (full ? BACKPACK_TIERS[0] : paid ? 4 : 3); index++) {
-    slots[index] = { id: actor + '-' + index, itemSku: GEAR[index] ?? 'seed_wheat',
+  for (let index = 0; index < (full ? BACKPACK_TIERS[0] : 4); index++) {
+    slots[index] = { id: actor + '-' + index, itemSku: index === 3 && !paid ? 'bait_free_worm' : GEAR[index] ?? 'seed_wheat',
       quality: 'normal', qty: index === 3 ? 2 : 1,
       ...(index === 0 ? { metadata: { instanceId: actor + '-rod', durability: 77 } } : {}) };
   }
@@ -39,15 +41,15 @@ function newInventory(full = false, paid = false): PhysicalInventory {
   } };
 }
 const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
-function cast(actor = 'a', castId = ids[0], paid = false) {
+function cast(actor = 'a', castId = ids[0]) {
   const slot = (index: number) => ({ index, stackId: actor + '-' + index });
   return { kind: 'cast', castId, location: 'meadow_pond', depth: 1,
-    gear: { rod: slot(0), line: slot(1), hook: slot(2), ...(paid ? { bait: slot(3) } : {}) } };
+    gear: { rod: slot(0), line: slot(1), hook: slot(2), bait: slot(3) } };
 }
 function call(body: unknown, options: { userId?: string; record?: FishingWorldRecord; inventory?: PhysicalInventory;
     nowMs?: number; conditions?: () => typeof CONDITIONS } = {}) {
   return runDevLanWorldFishing({ worldId: 'world', userId: 'a', nowMs: NOW, inventory: newInventory(),
-    entries: ITEMS, position: POS, placements: [], conditions: () => CONDITIONS, ...options, body });
+    entries: ITEMS, position: { ...POS, atMs: options.nowMs ?? NOW }, placements: [], conditions: () => CONDITIONS, ...options, body });
 }
 const snapshot = (response: { data: unknown }) => response.data as WorldFishingSnapshot;
 
@@ -73,7 +75,7 @@ describe('M3g-C Dev LAN fishing', () => {
     expect(readPhysicalContainer(moved, 'backpack', 'a').slots[0]).toEqual(starter);
     const prepared = await call(null, { inventory: moved });
     expect(prepared.data).toMatchObject({ equipment: expect.arrayContaining([
-      { index: 9, stackId: 'old-rod', sku: 'rod_basic', qty: 1, durability: 55, reserved: false, protected: false },
+      { index: 9, stackId: 'old-rod', sku: 'rod_basic', qty: 1, quality: 'silver', durability: 55, reserved: false, protected: false },
     ]) });
     const request = cast();
     const started = await call({ ...request, gear: { ...request.gear, rod: { index: 9, stackId: savedRod.id } } }, { inventory: moved });
@@ -93,8 +95,9 @@ describe('M3g-C Dev LAN fishing', () => {
       const found = gear.find(({ stack }) => stack.itemSku === sku)!;
       return { index: found.index, stackId: found.stack.id };
     };
-    const response = await call({ ...cast(), gear: { rod: at('rod_basic'), line: at('line_basic'), hook: at('hook_standard') } },
+    const response = await call({ ...cast(), gear: { rod: at('rod_basic'), line: at('line_basic'), hook: at('hook_standard'), bait: at('bait_free_worm') } },
       { inventory: issued });
+    expect(gear.find(({ stack }) => stack.itemSku === 'bait_free_worm')?.stack.qty).toBe(10);
     expect(snapshot(response).encounter.equipment.bait).toBe('bait_free_worm');
   });
   it('maps all weather and canonical light boundaries independently', () => {
@@ -131,12 +134,13 @@ describe('M3g-C Dev LAN fishing', () => {
 
   it('isolates two actors, locks slots, snapshots ENV and persists cancel and expiry across JSON reloads', async () => {
     const forged = cast();
+    await expect(call({ ...forged, gear: { ...forged.gear, bait: undefined } })).rejects.toThrow('Chưa có mồi');
     await expect(call({ ...forged, gear: { ...forged.gear, rod: { index: 0, stackId: 'b-0' } } })).rejects.toThrow('Trang bị');
     await expect(call({ ...forged, gear: { ...forged.gear, rod: { ...forged.gear.rod, sku: 'rod_deep' } } })).rejects.toThrow();
     await expect(call({ ...forged, version: 8, rarity: 'legendary' })).rejects.toThrow();
     const a = await call(cast(), { conditions: () => ({ ...CONDITIONS, weather: WEATHER_DEFS.snow }) });
     const aSnapshot = snapshot(a);
-    expect(aSnapshot.encounter.version).toBe(9);
+    expect(aSnapshot.encounter.version).toBe(11);
     expect(['common', 'uncommon']).toContain(aSnapshot.encounter.fish.rarity);
     expect(aSnapshot.encounter.environment.weather).toBe('clear');
     expect(aSnapshot.encounter.depth).toBeLessThan(.43);
@@ -144,7 +148,7 @@ describe('M3g-C Dev LAN fishing', () => {
     expect(snapshot(b).encounter.sessionId).not.toBe(aSnapshot.encounter.sessionId);
     expect(snapshot(b).encounter.environment.weather).toBe('rain');
     const edit = new PhysicalInventoryEdit(b.inventory, 'a', CATALOG, true);
-    for (const index of [0, 1, 2]) expect(() => edit.source({ container: 'backpack', index }, 'a-' + index, 1, true)).toThrow();
+    for (const index of [0, 1, 2, 3]) expect(() => edit.source({ container: 'backpack', index }, 'a-' + index, 1, true)).toThrow();
     const durable = JSON.parse(JSON.stringify({ inventory: b.inventory, record: b.record }));
     const resume = await call({ kind: 'resume', sessionId: aSnapshot.encounter.sessionId }, {
       ...durable, conditions: () => { throw new Error('Do not reread weather mid-encounter'); },
@@ -160,10 +164,83 @@ describe('M3g-C Dev LAN fishing', () => {
     const expired = await call(null, { ...canceled, nowMs: NOW + 90000, userId: 'b' });
     expect(expired.record.b?.sessions[snapshot(b).encounter.sessionId]?.receipt?.reason).toBe('expired');
     expect(readPhysicalContainer(expired.inventory, 'backpack', 'b').slots[0]?.metadata?.durability).toBe(76.94);
+    expect(readPhysicalContainer(expired.inventory, 'backpack', 'b').slots[3]?.qty).toBe(1);
+  });
+
+  it.each(['bait_shrimp', 'bait_free_worm'] as const)('settles one %s on cancellation and retry', async (sku) => {
+    const inventory = newInventory(false, true);
+    const bag = readPhysicalContainer(inventory, 'backpack', 'a');
+    const withBait: PhysicalInventory = { ...inventory, containers: { ...inventory.containers,
+      'backpack:a': { ...bag, slots: { ...bag.slots, [3]: { ...bag.slots[3]!, itemSku: sku } } } } };
+    const started = await call(cast('a', ids[0]), { inventory: withBait });
+    const sessionId = snapshot(started).encounter.sessionId;
+    const request = { kind: 'cancel', sessionId };
+    const canceled = await call(request, started);
+    expect(readPhysicalContainer(canceled.inventory, 'backpack', 'a').slots[3]?.qty).toBe(1);
+    const retry = await call(request, canceled);
+    expect(retry.inventory).toEqual(canceled.inventory);
+  });
+
+  it('splits saved lure stacks and spends four uses, including expiry, without double charging', async () => {
+    const inventory = newInventory(false, true);
+    const edit = new PhysicalInventoryEdit(inventory, 'a', CATALOG, true);
+    const bag = edit.edit('backpack');
+    bag.slots[3] = { ...bag.slots[3]!, itemSku: 'bait_lure' };
+    let save: { inventory: PhysicalInventory; record?: FishingWorldRecord } = { inventory: normalizePhysicalStacks(edit.finish(), CATALOG) };
+    expect(physicalSlots(readPhysicalContainer(save.inventory, 'backpack', 'a')).filter(({ stack }) => stack.itemSku === 'bait_lure')
+      .map(({ stack }) => stack.qty)).toEqual([1, 1]);
+    for (let round = 0; round < 4; round++) {
+      const nowMs = NOW + round * 100_000;
+      const castId = `11111111-1111-4111-8111-11111111111${round}`;
+      const started = await call(cast('a', castId), { ...save, nowMs });
+      const request = { kind: 'cancel', sessionId: snapshot(started).encounter.sessionId };
+      const closeAt = round === 1 ? nowMs + 90_000 : nowMs + 100;
+      const durable = JSON.parse(JSON.stringify({ inventory: started.inventory, record: started.record }));
+      const closed = await call(request, { ...durable, nowMs: closeAt });
+      expect(snapshot(closed).receipt).toMatchObject({ reason: round === 1 ? 'expired' : 'canceled',
+        outcome: { baitWear: 1, baitUnits: 0 } });
+      const slots = readPhysicalContainer(closed.inventory, 'backpack', 'a').slots;
+      expect(slots[3]?.metadata?.durability).toBe(round === 3 ? undefined : 3 - round);
+      expect(slots[4]?.itemSku).toBe('bait_lure');
+      expect(slots[4]?.metadata?.durability).toBeUndefined();
+      expect((await call(request, { ...closed, nowMs: closeAt })).inventory).toEqual(closed.inventory);
+      save = closed;
+    }
+    expect(readPhysicalContainer(save.inventory, 'backpack', 'a').slots[3]).toBeUndefined();
+  });
+
+  it('persists a silver counter catch through authoritative input replay and pays it once', async () => {
+    const inventory = newInventory();
+    const bag = readPhysicalContainer(inventory, 'backpack', 'a');
+    const withRod: PhysicalInventory = { ...inventory, containers: { ...inventory.containers,
+      'backpack:a': { ...bag, slots: { ...bag.slots, [0]: { ...bag.slots[0]!, itemSku: 'rod_sturdy' } } } } };
+    const started = await call(cast(), { inventory: withRod });
+    const { sessionId } = snapshot(started).encounter;
+    const persisted = structuredClone(started.record);
+    const stored = persisted.a!.sessions[sessionId]!;
+    const encounter = buildFishingEncounter({ ...stored.encounter, seed: 23 }, stored.encounter.depth,
+      PROGRESSION_FISH.find(({ sku }) => sku === 'koi_pastel')!, ['tracking']);
+    persisted.a!.sessions[sessionId] = { ...stored, encounter };
+    const policy = anglerPolicy('expert', encounter);
+    let state = stored.state;
+    const changes: FishingInputChange[] = [];
+    while (!isFishingTerminal(state)) {
+      const input = state.maneuver ? { ...NEUTRAL_CONTROLS, action: fishManeuverHold(state.maneuver) } : policy(state);
+      const change = fishingInputChange(state.tick + 1, state.controls, input);
+      if (change) changes.push(change);
+      state = stepFishing(state, encounter, input);
+    }
+    const request = { kind: 'checkpoint', sessionId, throughTick: state.tick, changes };
+    const nowMs = NOW + Math.ceil(state.tick * 1000 / 60);
+    const settled = await call(request, { record: persisted, inventory: started.inventory, nowMs });
+    expect(snapshot(settled).receipt?.outcome).toMatchObject({ fishSku: 'koi_pastel', quality: 'silver', quantity: 1 });
+    const catchInBag = physicalSlots(readPhysicalContainer(settled.inventory, 'backpack', 'a')).find(({ stack }) => stack.itemSku === 'koi_pastel');
+    expect(catchInBag?.stack).toMatchObject({ quality: 'silver', qty: 1 });
+    expect((await call(request, { ...settled, nowMs: nowMs + 1 })).inventory).toEqual(settled.inventory);
   });
 
   it('settles a verified replay into overflow, consumes one bait and records the catch exactly once', async () => {
-    const started = await call(cast('a', ids[0], true), { inventory: newInventory(true, true) });
+    const started = await call(cast('a', ids[0]), { inventory: newInventory(true, true) });
     const { sessionId } = snapshot(started).encounter;
     const persisted = structuredClone(started.record);
     const stored = persisted.a!.sessions[sessionId]!;

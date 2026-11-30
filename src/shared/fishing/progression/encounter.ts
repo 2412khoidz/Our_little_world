@@ -5,12 +5,13 @@ import {
 } from './catalog';
 import { chooseFishingStages } from './profiles';
 import { fishingTackleEligible, fishingTackleWeight } from './balanceV9';
+import { fishingTackleProgress, fishingV11RarityWeight } from './balanceV11';
 
 export const FISHING_HZ = 60;
 export const FISHING_DT = 1 / FISHING_HZ;
 export const MAX_FISHING_TICKS = FISHING_HZ * 75;
-export const FISHING_SIM_VERSION = 9;
-export type FishingSimVersion = 7 | 8 | typeof FISHING_SIM_VERSION;
+export const FISHING_SIM_VERSION = 11;
+export type FishingSimVersion = 7 | 8 | 9 | 10 | typeof FISHING_SIM_VERSION;
 export const V8_WINDOW_SCALE = 1.18;
 
 export interface FishingEnvironment {
@@ -87,13 +88,18 @@ export function getFishingSpeciesWeights(
   const rod = RODS[equipment.rod];
   const bait = BAITS[equipment.bait];
   if (!bait) throw new RangeError('Invalid bait');
+  const tackleProgress = version >= 11 ? fishingTackleProgress(equipment) : 0;
   return PROGRESSION_FISH.filter((fish) => fish.habitat.includes(location) && getCompatibleModes(fish, location).length > 0)
     .map((candidate) => {
-      const depthFit = clamp(1 - 2.6 * Math.abs(depth - candidate.depth), candidate.rarity === 'common' ? .43 : .15);
+      const ordinary = candidate.rarity === 'common' || candidate.rarity === 'uncommon';
+      const minimumFit = candidate.rarity === 'common' ? .43 : version >= 11 && !ordinary ? .46 : .15;
+      const depthFit = clamp(1 - 2.6 * Math.abs(depth - candidate.depth), minimumFit);
       const preference = Object.values(environment).includes(candidate.preference ?? 'none') ? 1.28 : 1;
       if (version >= 9) {
-        const weight = fishingTackleEligible(candidate, equipment)
-          ? RARITY_WEIGHT[candidate.rarity] * depthFit ** 1.4 * preference * fishingTackleWeight(candidate, equipment) : 0;
+        const rarityBoost = version >= 11 ? fishingV11RarityWeight(candidate, tackleProgress) : 1;
+        const weight = fishingTackleEligible(candidate, equipment, version)
+          ? RARITY_WEIGHT[candidate.rarity] * depthFit ** 1.4 * preference * fishingTackleWeight(candidate, equipment, version) * rarityBoost
+          : 0;
         return { value: candidate, weight };
       }
       const reachable = candidate.depth <= rod.range + .1;

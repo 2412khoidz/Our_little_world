@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 const rows = [
   ['rod_basic', 'rod_precision', 'rod_sturdy', 'rod_bamboo', 'rod_heavy', 'rod_coastal', 'rod_deep', 'rod_crafted'],
   ['line_basic', 'line_flexible', 'line_reinforced', 'line_heavy', 'hook_small', 'hook_standard', 'hook_large', 'hook_deep'],
-  ['bait_free_worm', 'bait_insect', 'bait_dough', 'bait_shrimp', 'bait_lure', 'bait_deep'],
+  ['bait_free_worm', 'bait_insect', 'bait_dough', 'bait_shrimp', 'bait_lure', 'bait_deep', 'rod_coral', 'rod_swift'],
 ] as const;
 const cells = new Map<string, readonly [number, number]>(
   rows.flatMap((row, y) => row.map((sku, x) => [sku, [x, y]] as const)),

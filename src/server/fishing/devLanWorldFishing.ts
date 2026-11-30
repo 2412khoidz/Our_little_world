@@ -6,6 +6,7 @@ import type { InventoryCatalogItem } from '../../shared/inventory/inventoryTypes
 import type { FurniturePlacement } from '../../shared/types';
 import type { WorldConditions } from '../../shared/world/worldRules';
 import { BAITS, HOOKS, LINES, RODS } from '../../shared/fishing/progression/catalog';
+import { FISHING_LURE_USES } from '../../shared/fishing/progression/baitUse';
 import type { FishingEncounter } from '../../shared/fishing/progression/encounter';
 import { resolvePhysicalFishingLoadout } from './physicalFishingLoadout';
 import { fishingEnvironmentAt, resolveFishingSite, type FishingPosition } from './devLanFishingSite';
@@ -58,7 +59,11 @@ export async function runDevLanWorldFishing(input: {
       const metadata = { ...stack.metadata };
       delete metadata.reserved;
       delete metadata.fishingSessionId;
-      const consume = (type === 'bait' && outcome.baitUnits > 0) || (type === 'line' && outcome.lineBroken) || (type === 'hook' && outcome.hookBroken);
+      let consume = (type === 'bait' && outcome.baitUnits > 0) || (type === 'line' && outcome.lineBroken) || (type === 'hook' && outcome.hookBroken);
+      if (type === 'bait' && outcome.baitWear) {
+        metadata.durability = (metadata.durability ?? FISHING_LURE_USES) - outcome.baitWear;
+        consume = metadata.durability <= 0;
+      }
       if (type === 'rod') {
         if ((metadata.instanceId ?? stack.id) !== outcome.rodInstanceId) throw new Error('Đã thay cần câu trong lượt.');
         metadata.durability = outcome.remainingDurability;
@@ -68,7 +73,7 @@ export async function runDevLanWorldFishing(input: {
       if (consume) edit.take(bag, slot.index, released, 1);
     }
     if (outcome.fishSku && outcome.quantity) {
-      const fish = { id: edit.newId(), itemSku: outcome.fishSku, qty: outcome.quantity, quality: 'normal' as const };
+      const fish = { id: edit.newId(), itemSku: outcome.fishSku, qty: outcome.quantity, quality: outcome.quality ?? 'normal' as const };
       const overflow = creditPhysicalReward(edit, fish);
       if (overflow && edit.insert(edit.edit('overflow'), overflow) !== overflow.qty) throw new Error('Không thể chuyển cá vào Đồ giữ hộ.');
       const previous = angler.journal[outcome.fishSku];
@@ -103,7 +108,7 @@ export async function runDevLanWorldFishing(input: {
       equipment: owned.filter(({ stack }) => [RODS, LINES, HOOKS, BAITS].some((items) => Object.hasOwn(items, stack.itemSku)))
         .map(({ index, stack }) => ({
           index, stackId: stack.id, sku: stack.itemSku, qty: stack.qty,
-          durability: stack.metadata?.durability,
+          durability: stack.metadata?.durability, quality: stack.quality,
           reserved: Boolean(stack.metadata?.reserved),
           protected: Boolean(bag.locked[index] || stack.favorite),
         })) };

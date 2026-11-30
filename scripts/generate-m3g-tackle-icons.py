@@ -8,6 +8,7 @@ PALETTES = [
     ("#8f564a", "#e9a47a"), ("#759a52", "#bbda80"),
     ("#687f96", "#d6dde0"), ("#4778a2", "#90dbef"),
     ("#495879", "#b2a0da"), ("#966f58", "#f5cb83"),
+    ("#a85555", "#ec927e"), ("#315f61", "#9edbe5"),
 ]
 INK = "#28323c"
 
@@ -74,5 +75,10 @@ for row, first, count, paint in [(0, 0, 8, rod), (1, 0, 4, spool), (1, 4, 4, hoo
         icon = Image.new("RGBA", (16, 16))
         paint(ImageDraw.Draw(icon), index)
         sheet.paste(icon, ((first + index) * 16, row * 16))
+
+for column, palette in [(6, 8), (7, 9)]:
+    icon = Image.new("RGBA", (16, 16))
+    rod(ImageDraw.Draw(icon), palette)
+    sheet.paste(icon, (column * 16, 2 * 16))
 
 sheet.save(ROOT / "public/assets/farming/m3g-tackle.png")

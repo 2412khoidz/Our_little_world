@@ -82,11 +82,12 @@ it('resolves authoritative item instances and rejects stale or incompatible phys
     6: stack('line_basic', 'line-1'), 7: stack('hook_standard', 'hook-1'),
     8: stack('rod_basic', 'rod-2', { durability: 40 }),
     9: stack('line_heavy', 'line-heavy'),
+    10: stack('bait_free_worm', 'worm-1'),
   } };
   const inventory: PhysicalInventory = { schemaVersion: 1, version: 1, nextId: 1, players: {}, containers: {
     'backpack:may': bag,
   } };
-  const gear = cast().gear;
+  const gear = { ...cast().gear, bait: { index: 10, stackId: 'worm-1' } };
   const first = resolvePhysicalFishingLoadout(inventory, 'may', gear);
   expect(first.loadout).toMatchObject({ rodInstanceId: 'own-starter-rod', durability: 15, bait: 'bait_free_worm' });
   expect(resolvePhysicalFishingLoadout(inventory, 'may', { ...gear, rod: { index: 8, stackId: 'rod-2' } }).loadout.durability).toBe(40);

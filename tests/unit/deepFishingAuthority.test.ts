@@ -62,17 +62,17 @@ describe('M3g isolated authority boundary', () => {
   });
 
   it('does not allow an instant free reroll and does not accrue wear while disconnected', () => {
-    const freeBait = { ...actor, equipment: STARTER_LOADOUT };
-    const session = startFishingSession(freeBait, cast, null, now);
+    const starter = { ...actor, equipment: STARTER_LOADOUT };
+    const session = startFishingSession(starter, cast, null, now);
     const id = session.encounter.sessionId;
-    const canceled = cancelFishingSession(freeBait, session, id, now + 10);
-    expect(canceled.receipt?.outcome).toMatchObject({ quantity: 0, baitUnits: 0, wear: session.castWear });
-    expect(startFishingSession(freeBait, cast, canceled, now + 2000)).toBe(canceled);
-    const next = startFishingSession({ ...freeBait, equipment: { ...STARTER_LOADOUT,
+    const canceled = cancelFishingSession(starter, session, id, now + 10);
+    expect(canceled.receipt?.outcome).toMatchObject({ quantity: 0, baitUnits: 1, wear: session.castWear });
+    expect(startFishingSession(starter, cast, canceled, now + 2000)).toBe(canceled);
+    const next = startFishingSession({ ...starter, equipment: { ...STARTER_LOADOUT,
       durability: canceled.receipt!.outcome.remainingDurability } }, cast, canceled, now + 4500);
     expect(next.encounter.sessionId).not.toBe(id);
     expect(next.encounter.equipment.durability).toBeLessThan(canceled.receipt!.outcome.remainingDurability);
-    const expired = resumeFishingSession(freeBait, next, next.encounter.sessionId, now + 100_000);
+    const expired = resumeFishingSession(starter, next, next.encounter.sessionId, now + 100_000);
     expect(expired.receipt?.reason).toBe('expired');
     expect(expired.receipt?.outcome.wear).toBe(next.castWear);
   });

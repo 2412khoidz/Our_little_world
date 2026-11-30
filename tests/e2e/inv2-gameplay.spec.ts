@@ -129,6 +129,17 @@ test('J tills, sows and starts fishing from the real equipped slots', async ({ p
   expect(retry.ok(), await retry.text()).toBe(true);
   expect((await readBag()).backpack).toEqual(account.backpack);
   expect((await readBag()).coins).toBe(account.coins);
+  await expect(page.getByTestId('nuvora-shop-cell-rod_coral')).toContainText('Ghìm dây dễ hơn');
+  await expect(page.getByTestId('nuvora-shop-cell-rod_swift')).toContainText('Bám cá dễ hơn');
+  await page.keyboard.press('Escape');
+  await vqgJumpMap(page, canvas, 'farm', 51, 11);
+  await page.keyboard.press('3');
+  await expect(action).toContainText(/câu/i);
+  await page.keyboard.press('j');
+  await expect(fishing.getByRole('button', { name: 'Dây câu: Dây đàn hồi' })).toBeVisible();
+  await fishing.getByRole('button', { name: 'Dây câu: Dây đàn hồi' }).click();
+  await fishing.getByRole('button', { name: 'Dây thường', exact: true }).click();
+  await expect(fishing.getByRole('button', { name: 'Dây câu: Dây thường' })).toBeVisible();
 });
 
 test('two Dev LAN players keep independent encounters across reload and cancellation', async ({ browser, page, request, baseURL }, info) => {
@@ -195,7 +206,7 @@ test('two Dev LAN players keep independent encounters across reload and cancella
     const baseline = profile ? await sampleWorldPerformance(page) : null;
     await startFishing(page);
     const first = await session(headers);
-    expect(first.encounter.version).toBe(9);
+    expect(first.encounter.version).toBe(11);
     expect(['common', 'uncommon']).toContain(first.encounter.fish.rarity);
     await startFishing(other);
     const second = await session(secondHeaders);
@@ -296,6 +307,10 @@ test('mobile world withdraws the same rod, casts over HTTP, and releases touch i
   await context.tap();
   const preparation = page.getByTestId('m3g-world-fishing');
   await expect(preparation.locator('select')).toHaveCount(0);
+  await expect(preparation.getByText(/Mồi giun: còn \d+ · trừ 1 khi lượt kết thúc\./)).toBeVisible();
+  await preparation.getByRole('button', { name: 'Tầm ném: gần bờ' }).tap();
+  await expect(preparation.getByText(/Nhắm vùng nước xa nhất/)).toBeVisible();
+  await preparation.getByRole('button', { name: 'Tầm ném: xa bờ' }).tap();
   await preparation.getByRole('button', { name: /Cần câu: Cần câu gỗ/ }).tap();
   const rodPicker = preparation.getByRole('group', { name: 'Chọn cần câu' });
   await expect(rodPicker.getByText(/Độ bền/)).toBeVisible();

@@ -23,25 +23,26 @@ export function FishingEquipmentPicker({ options, selected, open, onOpen, onSele
       {gearKinds.map((kind) => {
         const item = selected[kind];
         const label = gearLabels[kind];
+        const detail = item && describeGear(item);
         return <div key={kind}>
-          <PixelItemSlot label={`${label}: ${item ? describeGear(item).name : 'Chưa chọn'}`}
+          <PixelItemSlot label={`${label}: ${detail?.name ?? 'Chưa chọn'}`}
             sku={item?.sku} art={gearArt(kind, item)} pressed={open === kind} disabled={busy}
             quantity={item?.qty} onClick={() => onOpen(open === kind ? null : kind)} />
           <strong>{label}</strong>
-          {item && <small>{describeGear(item).stats}</small>}
+          {detail && <small>{[detail.quality, detail.stats, detail.specialty].filter(Boolean).join(' · ')}</small>}
         </div>;
       })}
     </div>
     {open && <div className="fishing-gear__picker" role="group" aria-label={`Chọn ${gearLabels[open].toLowerCase()}`}>
       {options[open].length === 0 && <p>Ba lô chưa có món nào.</p>}
       {options[open].map((item) => {
-        const { name, stats } = describeGear(item);
+        const { name, quality, stats, specialty } = describeGear(item);
         const why = gearUnavailable(item, selected.rod);
         return <div className="fishing-gear__choice" key={item.stackId}>
-          <PixelItemSlot label={`${name}${why ? ' · ' + why : ''}`} sku={item.sku} quantity={item.qty}
+          <PixelItemSlot label={[name, quality, why].filter(Boolean).join(' · ')} sku={item.sku} quantity={item.qty}
             art={gearArt(open, item)} pressed={selected[open]?.stackId === item.stackId}
             disabled={busy || Boolean(why)} onClick={() => onSelect(open, item)} />
-          <span><strong>{name}</strong><small>{why ?? stats}</small></span>
+          <span><strong>{name}</strong><small>{why ?? [quality, stats, specialty].filter(Boolean).join(' · ')}</small></span>
         </div>;
       })}
     </div>}

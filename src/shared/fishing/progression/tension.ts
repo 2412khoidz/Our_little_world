@@ -2,6 +2,7 @@ import { FISH_BEHAVIORS, FISHING_LOCATIONS, HOOKS, LINES, RODS } from './catalog
 import { clamp, FISHING_DT, V8_WINDOW_SCALE, type FishingEncounter } from './encounter';
 import { initialFight, tickFight, type FightState } from './fight';
 import { FISHING_V9 } from './balanceV9';
+import { fishingV10Band, fishingV10Width } from './balanceV10';
 
 export type TensionFailure = 'slack' | 'line_snap' | 'hook_failure' | 'rod_break';
 export type TensionZone = 'slack' | 'safe' | 'overload';
@@ -32,7 +33,7 @@ export interface TensionState {
 
 function tensionSafeBounds(encounter: FishingEncounter) {
   const base = clamp(encounter.safeWidth / 4, V7_WIDTH_MIN, V7_WIDTH_MAX) * (encounter.version === 7 ? 1 : V8_WINDOW_SCALE);
-  const width = encounter.version >= 9 ? Math.max(FISHING_V9.tensionWidthFloor, base * FISHING_V9.tensionWidthScale) : base;
+  const width = encounter.version >= 10 ? fishingV10Width(encounter, 'tension') : encounter.version >= 9 ? Math.max(FISHING_V9.tensionWidthFloor, base * FISHING_V9.tensionWidthScale) : base;
   return { low: .5 - width / 2, high: .5 + width / 2 };
 }
 
@@ -63,7 +64,8 @@ export function stepTension(old: TensionState, encounter: FishingEncounter, hold
   const surgeResist = Math.max(.24, .70 - .28 * rod.flex - .16 * line.elastic);
   const pull = fight.load * encounter.strength * vigor * phaseSurge * (1 + .28 * traits.burst) * surgeResist / line.capacity;
   const rate = holding ? .44 + .11 * rod.reelSpeed : -.48 - .18 * line.elastic;
-  const tension = clamp(old.tension + FISHING_DT * (rate + pull + current * .09 - .07 * (old.tension - .5)));
+  const balance = encounter.version >= 10 ? fishingV10Band(encounter) : undefined;
+  const tension = clamp(old.tension + FISHING_DT * (rate * (balance?.pace ?? 1) + pull * (balance?.pace ?? 1) + current * .09 - .07 * (old.tension - .5)));
   const zone: TensionZone = tension < low ? 'slack' : tension > high ? 'overload' : 'safe';
   const highRun = tension > high ? old.highRun + FISHING_DT : Math.max(0, old.highRun - FISHING_DT * 1.7);
   const slackRun = tension < low ? old.slackRun + FISHING_DT : Math.max(0, old.slackRun - FISHING_DT * 2.3);
@@ -85,10 +87,10 @@ export function stepTension(old: TensionState, encounter: FishingEncounter, hold
   const phaseReelFactor = fight.phase === 'exhaustion' ? 1.45 : fight.phase === 'calm' ? 1.05
     : fight.phase === 'dive' || fight.phase === 'final' ? .55 : fight.phase === 'resistance' ? .72 : .95;
   const net = canReel
-    ? .20 * rod.reelSpeed * phaseReelFactor * (1 + .28 * rod.power) / (1 + .72 * encounter.strength * vigor)
+    ? .20 * rod.reelSpeed * phaseReelFactor * (1 + .28 * rod.power) / (1 + .72 * encounter.strength * vigor) * (balance?.tensionGain ?? 1)
     : slackRun > GRACE_SECONDS ? -(.11 + .09 * encounter.strength) : 0;
   // Leave time to read the final warning even when a fast rod reaches the end early.
-  const limit = fight.final === 'warning' || (encounter.version >= 9 && fight.final === 'active') ? .96 : 1;
+  const limit = encounter.version < 10 && (fight.final === 'warning' || (encounter.version === 9 && fight.final === 'active')) ? .96 : 1;
   const progress = clamp(old.progress + net * FISHING_DT, 0, limit);
   const stressLimit = .59 + .52 * line.wear;
   const slackLimit = Math.max(.65, 1.15 - .32 * traits.hook + .24 * hook.grip * encounter.hookFit);
