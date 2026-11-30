@@ -72,7 +72,7 @@ export default function PhysicalInventoryPilot({
   const [search, setSearch] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [dispose, setDispose] = useState<'discard' | 'sell' | null>(null);
   const [lockedSlot, setLockedSlot] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const sequence = useRef(0);
@@ -84,7 +84,7 @@ export default function PhysicalInventoryPilot({
     setSelection(null);
     setLockedSlot(null);
     setMenuOpen(false);
-    setConfirmDiscard(false);
+    setDispose(null);
   }, []);
 
   useEffect(() => {
@@ -316,7 +316,7 @@ export default function PhysicalInventoryPilot({
   function pick(address: PhysicalSlotAddress, cell: PhysicalSlotView, single: boolean) {
     if (busy) return;
     setMenuOpen(false);
-    setConfirmDiscard(false);
+    setDispose(null);
     if (address.container === 'backpack' && !held && (!cell.stack || cell.locked)) {
       setLockedSlot(lockedSlot === address.index ? null : address.index);
       return;
@@ -382,6 +382,7 @@ export default function PhysicalInventoryPilot({
   const nextCapacity = view ? BACKPACK_TIERS.at(view.player.tier + 1) : undefined;
   const shortcuts = storage?.kind === 'home' && view && !view.player.importedShortcuts ? oldShortcuts(worldId, userId) : [];
   const currentStack = held && source?.stack;
+  const toolDisposal = source?.toolDisposal;
   const title = mode === 'storage' ? 'Kho nhà' : 'Ba lô';
   const occupied = view?.backpack.filter(({ stack }) => stack).length ?? 0;
   const rows = (view?.backpack.length ?? BACKPACK_TIERS[0]) / BACKPACK_ROW_SIZE;
@@ -454,7 +455,7 @@ export default function PhysicalInventoryPilot({
                   <div className="physical-inventory-actions physical-bag-options">
                     {view.overflowUnits > 0 && <span role="status">Đồ giữ hộ: {view.overflowUnits} · mở kho tại tủ lạnh</span>}
                     {view.atHome && view.starterPending > 0 && <button type="button" className="physical-control" disabled={busy}
-                      onClick={() => void apply({ kind: 'claim_starter' })}>Nhận dụng cụ cơ bản ({view.starterPending})</button>}
+                      onClick={() => void apply({ kind: 'claim_starter' })}>Nhận dụng cụ còn thiếu ({view.starterPending})</button>}
                     <button type="button" className="physical-control" disabled={busy}
                       onClick={() => rotate(1)}>Đổi hàng</button>
                     {mode === 'backpack' && view.atHome && upgradeCost !== undefined && nextCapacity !== undefined && (
@@ -569,7 +570,7 @@ export default function PhysicalInventoryPilot({
                     value={held.qty} onChange={(event) => {
                       const qty = Number(event.target.value);
                       if (Number.isInteger(qty) && qty >= 1 && qty <= currentStack.qty) setSelection({ ...held, qty });
-                      setConfirmDiscard(false);
+                      setDispose(null);
                     }} /></label>
                   <button type="button" className="physical-control" disabled={busy}
                     onClick={() => setSelection({ ...held, qty: Math.ceil(currentStack.qty / 2) })}>Tách đôi</button>
@@ -581,7 +582,7 @@ export default function PhysicalInventoryPilot({
                   </button>
                   <button type="button" className="physical-control" disabled={busy}
                     onClick={() => void apply({ kind: 'lock_slot', at: held.address })}>Khóa ô</button>
-                  {!currentStack.favorite && !view.definitions[currentStack.itemSku]?.essential && <>
+                  {!toolDisposal && !currentStack.favorite && !view.definitions[currentStack.itemSku]?.essential && <>
                     {view.saleChannel && (
                       <button type="button" className="physical-control" disabled={busy}
                         onClick={() => void apply({ kind: 'sell', from: held.address, qty: held.qty,
@@ -592,13 +593,39 @@ export default function PhysicalInventoryPilot({
                     <button type="button" className="physical-control" disabled={busy || !view.canDrop}
                       onClick={() => void apply({ kind: 'drop', from: held.address, qty: held.qty, stackId: held.stackId })}>Thả</button>
                     <button type="button" className="physical-control" disabled={busy}
-                      onClick={() => setConfirmDiscard(true)}>Bỏ vĩnh viễn…</button>
-                    {confirmDiscard && <button type="button" className="physical-control physical-control--danger" disabled={busy}
+                      onClick={() => setDispose('discard')}>Bỏ vĩnh viễn…</button>
+                    {dispose === 'discard' && <button type="button" className="physical-control physical-control--danger" disabled={busy}
                       onClick={() => void apply({ kind: 'discard', from: held.address, qty: held.qty, stackId: held.stackId, confirm: true })}>
                       Xác nhận bỏ {held.qty} món
                     </button>}
                   </>}
                 </>}
+                {toolDisposal && (toolDisposal.blocked ? <span>{toolDisposal.blocked}</span> : <>
+                  {held.address.container === 'backpack' && !currentStack.metadata?.starterOwner && !view.definitions[currentStack.itemSku]?.essential && (
+                    <button type="button" className="physical-control" disabled={busy || !view.canDrop}
+                      onClick={() => void apply({ kind: 'drop', from: held.address, qty: held.qty, stackId: held.stackId })}>Thả</button>
+                  )}
+                  {held.address.container === 'backpack' && view.saleChannel === 'market' && (
+                    <button type="button" className="physical-control" disabled={busy} onClick={() => setDispose('sell')}>
+                      Bán dụng cụ ({toolDisposal.resaleCoins * held.qty} xu)…
+                    </button>
+                  )}
+                  <button type="button" className="physical-control" disabled={busy} onClick={() => setDispose('discard')}>
+                    Bỏ vĩnh viễn…
+                  </button>
+                  {dispose === 'sell' && view.saleChannel === 'market' && (
+                    <button type="button" className="physical-control physical-control--danger" disabled={busy}
+                      onClick={() => void apply({ kind: 'sell', from: held.address, qty: held.qty, stackId: held.stackId, channel: 'market', confirm: true })}>
+                      Xác nhận bán {view.definitions[currentStack.itemSku]?.name ?? currentStack.itemSku}
+                    </button>
+                  )}
+                  {dispose === 'discard' && (
+                    <button type="button" className="physical-control physical-control--danger" disabled={busy}
+                      onClick={() => void apply({ kind: 'discard', from: held.address, qty: held.qty, stackId: held.stackId, confirm: true })}>
+                      Xác nhận bỏ {view.definitions[currentStack.itemSku]?.name ?? currentStack.itemSku}
+                    </button>
+                  )}
+                </>)}
               </div>
             )}
           </footer>

@@ -4,7 +4,9 @@
 
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
 
-*Cập nhật lần cuối: 29/11/2026*
+*Cập nhật lần cuối: 30/11/2026*
+
+- INV.2-HF kiểm tra dụng cụ trong kho trước khi cấp thêm. Bán và bỏ món dư dùng xác nhận, giữ lại món cuối còn dùng được. [Điều tra và cách chơi thử](reports/INV2_TOOL_DISPOSAL_HOTFIX.md)
 
 ## ENV.2 — Hotfix đồng hồ và môi trường
 

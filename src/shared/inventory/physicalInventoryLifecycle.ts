@@ -4,6 +4,8 @@ import {
   type PhysicalCommand, type PhysicalDrop, type PhysicalInventoryEdit, type PhysicalPosition, type PhysicalStack,
 } from './physicalInventory';
 
+import { isPhysicalTool, lastToolDisposalReason } from './physicalToolPolicy';
+
 export const MAX_PHYSICAL_DROPS = 64;
 export const DROP_COOLDOWN_MS = 850;
 const PICKUP_RADIUS = 26;
@@ -99,9 +101,19 @@ export function editPhysicalInventory(
     }
     case 'discard':
     case 'drop': {
-      if (command.from.container !== 'backpack') physicalError('FORBIDDEN', 'Hãy chuyển món vào ba lô trước.');
       const { container, stack } = edit.source(command.from, command.stackId, command.qty);
-      if (stack.metadata?.starterOwner || isProtectedPhysicalStack(stack) || edit.catalog.get(stack.itemSku)?.essential) physicalError('PROTECTED', 'Món này đang được bảo vệ.');
+      const tool = isPhysicalTool(stack.itemSku, edit.catalog);
+      if (command.from.container !== 'backpack' && !(tool && command.kind === 'discard')) {
+        physicalError('FORBIDDEN', 'Hãy chuyển món vào ba lô trước.');
+      }
+      if (isProtectedPhysicalStack(stack) || (stack.metadata?.starterOwner && stack.metadata.starterOwner !== edit.userId)
+        || (command.kind === 'drop' && (stack.metadata?.starterOwner || edit.catalog.get(stack.itemSku)?.essential))) {
+        physicalError('PROTECTED', 'Món này đang được bảo vệ.');
+      }
+      if (tool) {
+        const reason = lastToolDisposalReason((kind) => edit.read(kind), edit.userId, command.from, stack, command.qty);
+        if (reason) physicalError('PROTECTED', reason);
+      }
       if (command.kind === 'drop') {
         if (command.qty > physicalStackLimit(stack, edit.catalog)) physicalError('INVALID', 'Số lượng thả vượt giới hạn một chồng.');
         if (!landing) physicalError('UNAVAILABLE', 'Chưa có chỗ trống để thả món đồ.');

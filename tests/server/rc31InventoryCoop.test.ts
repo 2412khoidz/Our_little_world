@@ -144,6 +144,24 @@ it('records independent starter claims once, preserves upgraded tools and leaves
   expect(claimStarterTools(JSON.parse(JSON.stringify(b)), 'b', catalog)).toEqual(b);
 });
 
+it('looks in the shared cabinet and personal overflow, then recovers unavailable starter families', () => {
+  const base = state({
+    4: stack('broken-rod', 'rod_basic', 1, { instanceId: 'broken', durability: 0, starterOwner: 'a' }),
+  }, { 0: stack('partners-hoe', 'tool_hoe', 1, { instanceId: 'other' }) });
+  const initial: PhysicalInventory = { ...base, starterClaims: { a: ['rod_basic'] }, containers: {
+    ...base.containers,
+    home: { capacity: null, slots: { 21: stack('home-hoe', 'tool_hoe_gold', 1, { instanceId: 'in-home' }) }, locked: {} },
+    'overflow:a': { capacity: null, slots: { 10: stack('retained-can', 'tool_watering_can', 1, { instanceId: 'in-overflow' }) }, locked: {} },
+  } };
+  expect(pendingStarterTools(initial, 'a', catalog)).not.toContain('tool_hoe');
+  expect(pendingStarterTools(initial, 'a', catalog)).not.toContain('tool_watering_can');
+  expect(pendingStarterTools(initial, 'a', catalog)).toContain('rod_basic');
+  const recovered = claimStarterTools(initial, 'a', catalog);
+  expect(recovered.containers['backpack:a']?.slots[4]).toEqual(initial.containers['backpack:a']?.slots[4]);
+  expect(recovered.starterClaims?.a?.filter((sku) => sku === 'rod_basic')).toHaveLength(1);
+  expect(claimStarterTools(JSON.parse(JSON.stringify(recovered)), 'a', catalog)).toEqual(recovered);
+});
+
 describe('RC3.1 reward capacity', () => {
   function reconcile(route: string, body: Record<string, string>, slots: Record<number, PhysicalStack>) {
     const initial = state(slots);
