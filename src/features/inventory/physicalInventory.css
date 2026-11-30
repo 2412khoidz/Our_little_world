@@ -450,10 +450,6 @@
   z-index: 1;
 }
 
-.app-shell[data-hud-mode='desktop'] .main-game-interaction-stack[data-physical-inventory='true'] {
-  bottom: calc(130px + var(--safe-bottom));
-}
-
 .app-shell[data-hud-mode='mobile-portrait'] .physical-hotbar {
   --nuvora-slot: clamp(24px, calc((100vw - 52px - var(--safe-left) - var(--safe-right)) / 9), 42px);
   bottom: calc(10px + var(--safe-bottom));

@@ -100,8 +100,8 @@ test.describe('Donor C1 — mill + pond + hollow + stream (two-client Dev LAN)',
     await expect(pageB.getByTestId('game-canvas-host').locator('canvas')).toBeVisible({ timeout: 25_000 });
 
     await pageA.getByTestId('nav-menu').click();
-    await expect(pageA.getByTestId('menu-donor-workshop')).toBeVisible();
-    await pageA.getByTestId('menu-donor-workshop').click();
+    await expect(pageA.getByTestId('menu-workshops')).toBeVisible();
+    await pageA.getByTestId('menu-workshops').click();
     await expect(pageA.getByTestId('donor-queue-bread')).toBeVisible();
     await pageA.getByRole('button', { name: 'Đóng' }).first().click();
 

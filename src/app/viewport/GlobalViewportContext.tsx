@@ -257,10 +257,11 @@ export function GlobalViewportProvider({
   );
 
   const activeMinigameIdsRef = useRef<Set<string>>(new Set());
-  const fullscreenOwnerRef = useRef<FullscreenOwner>(fullscreenOwner);
-  useEffect(() => {
-    fullscreenOwnerRef.current = fullscreenOwner;
-  }, [fullscreenOwner]);
+  const fullscreenOwnerRef = useRef<FullscreenOwner>('none');
+  const setOwner = useCallback((owner: FullscreenOwner) => {
+    fullscreenOwnerRef.current = owner;
+    setFullscreenOwner(owner);
+  }, []);
 
   const canNativeFullscreen = useMemo(() => detectNativeFullscreenSupport(), []);
   const canLockOrientation = useMemo(() => detectOrientationLockSupport(), []);
@@ -316,7 +317,7 @@ export function GlobalViewportProvider({
         }
       } else {
         setIsFocusExpanded(false);
-        setFullscreenOwner('none');
+        setOwner('none');
         activeMinigameIdsRef.current.clear();
         void applyNativeOrientationLock('auto');
       }
@@ -342,7 +343,7 @@ export function GlobalViewportProvider({
       document.removeEventListener('fullscreenchange', onFsChange);
       document.removeEventListener('webkitfullscreenchange', onFsChange);
     };
-  }, [orientationPreference, syncViewportCssVars, writeCssVarsOnly]);
+  }, [orientationPreference, setOwner, syncViewportCssVars, writeCssVarsOnly]);
 
   // Manage body scroll/overscroll behavior cleanly during focus/fullscreen mode
   useEffect(() => {
@@ -407,66 +408,94 @@ export function GlobalViewportProvider({
   }, [joystickEnabled, setJoystickEnabled]);
 
   const enterAppFullscreen = useCallback(() => {
-    const target = rootRef.current ?? (typeof document !== 'undefined' ? document.documentElement : null);
-    setFullscreenOwner((cur) => nextFullscreenOwnerOnEnter(cur, 'app'));
+    const target = rootRef.current;
+    if (!target) return;
+    const expandedFallback = layoutMode !== 'desktop';
+    if (!canNativeFullscreen && !expandedFallback) return;
+    setOwner(nextFullscreenOwnerOnEnter(fullscreenOwnerRef.current, 'app'));
     setIsFocusExpanded(true);
-    if (canNativeFullscreen && target) {
-      void requestElementFullscreen(target)
-        .then((ok) => {
-          if (ok && orientationPreference !== 'auto') {
-            void applyNativeOrientationLock(orientationPreference);
-          }
-        })
-        .catch(() => {
-          // Graceful Safari/webview fallback keeps isFocusExpanded = true
-        });
-    }
-  }, [canNativeFullscreen, orientationPreference, rootRef]);
+    if (getFullscreenElement() === target) return;
+    if (!canNativeFullscreen) return;
+
+    const restoreAfterFailedRequest = () => {
+      if (!expandedFallback && fullscreenOwnerRef.current === 'app' && !getFullscreenElement()) {
+        setIsFocusExpanded(false);
+        setOwner('none');
+      }
+    };
+    void requestElementFullscreen(target).then((ok) => {
+      if (!ok) restoreAfterFailedRequest();
+      else if (fullscreenOwnerRef.current === 'none' && getFullscreenElement() === target) {
+        return exitDocumentFullscreen();
+      }
+    }).catch(restoreAfterFailedRequest);
+  }, [canNativeFullscreen, layoutMode, rootRef, setOwner]);
 
   const exitAppFullscreen = useCallback(() => {
     setIsFocusExpanded(false);
-    setFullscreenOwner((cur) => nextFullscreenOwnerOnExit(cur, 'app'));
+    setOwner(nextFullscreenOwnerOnExit(fullscreenOwnerRef.current, 'app'));
     activeMinigameIdsRef.current.clear();
     void applyNativeOrientationLock('auto');
     if (getFullscreenElement()) {
       void exitDocumentFullscreen().catch(() => undefined);
     }
-  }, []);
+  }, [setOwner]);
 
   const toggleAppFullscreen = useCallback(() => {
-    if (getFullscreenElement() || isFocusExpanded) {
+    if (getFullscreenElement() || fullscreenOwnerRef.current !== 'none') {
       exitAppFullscreen();
     } else {
       enterAppFullscreen();
     }
-  }, [enterAppFullscreen, exitAppFullscreen, isFocusExpanded]);
+  }, [enterAppFullscreen, exitAppFullscreen]);
+
+  useEffect(() => {
+    if (layoutMode !== 'desktop') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!rootRef.current || event.defaultPrevented) return;
+      if (event.key === 'F11' && canNativeFullscreen && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) toggleAppFullscreen();
+      } else if (event.key === 'Escape' && fullscreenOwnerRef.current === 'app') {
+        // Native fullscreen may consume Escape before it reaches the page.
+        event.preventDefault();
+        exitAppFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [canNativeFullscreen, exitAppFullscreen, layoutMode, rootRef, toggleAppFullscreen]);
 
   const requestMinigameFocus = useCallback(
     (minigameId: string, targetEl?: HTMLElement | null) => {
       activeMinigameIdsRef.current.add(minigameId);
-      setFullscreenOwner((cur) => nextFullscreenOwnerOnEnter(cur, 'minigame'));
+      setOwner(nextFullscreenOwnerOnEnter(fullscreenOwnerRef.current, 'minigame'));
       setIsFocusExpanded(true);
-      if (getFullscreenElement()) return;
+      if (getFullscreenElement() || fullscreenOwnerRef.current === 'app') return;
       const el = targetEl ?? rootRef.current ?? document.documentElement;
       if (canNativeFullscreen && el) {
-        void requestElementFullscreen(el).catch(() => undefined);
+        void requestElementFullscreen(el).then((ok) => {
+          if (ok && fullscreenOwnerRef.current === 'none' && getFullscreenElement() === el) {
+            return exitDocumentFullscreen();
+          }
+        }).catch(() => undefined);
       }
     },
-    [canNativeFullscreen, rootRef],
+    [canNativeFullscreen, rootRef, setOwner],
   );
 
   const releaseMinigameFocus = useCallback((minigameId: string) => {
-    activeMinigameIdsRef.current.delete(minigameId);
-    if (activeMinigameIdsRef.current.size > 0) return;
+    const activeMinigames = activeMinigameIdsRef.current;
+    if (!activeMinigames.delete(minigameId) || activeMinigames.size > 0) return;
     if (shouldExitFullscreenOnMinigameClose(fullscreenOwnerRef.current)) {
       setIsFocusExpanded(false);
-      setFullscreenOwner('none');
+      setOwner('none');
       void applyNativeOrientationLock('auto');
       if (getFullscreenElement()) {
         void exitDocumentFullscreen().catch(() => undefined);
       }
     }
-  }, []);
+  }, [setOwner]);
 
   const hotbarStrategy = useMemo(
     () => computeHotbarDisplayStrategy(layoutMode, metrics.width),
@@ -562,12 +591,8 @@ export function useSharedFocusMode(
 ): FocusModeState {
   const ctx = useContext(GlobalViewportContext);
 
-  useEffect(() => {
-    if (!ctx) return;
-    return () => {
-      ctx.releaseMinigameFocus(minigameId);
-    };
-  }, [ctx, minigameId]);
+  const releaseMinigameFocus = ctx?.releaseMinigameFocus;
+  useEffect(() => () => releaseMinigameFocus?.(minigameId), [releaseMinigameFocus, minigameId]);
 
   const toggleFocusOrFullscreen = useCallback(() => {
     if (!ctx) return;

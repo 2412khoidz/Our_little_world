@@ -57,9 +57,10 @@ import { MobileNavDrawer } from '../features/home/mobile/MobileNavDrawer';
 import { MobileHudEditor } from '../features/home/mobile/MobileHudEditor';
 import { MobileHudFrame } from '../features/home/mobile/MobileHudFrame';
 import { MobileTopHud } from '../features/home/mobile/MobileTopHud';
-import { QuickNavBar } from '../features/home/QuickNavBar';
-import { TopStatusBar } from '../features/home/TopStatusBar';
-import { WorldClockHud } from '../features/home/WorldClockHud';
+import { DesktopHud } from '../features/home/DesktopHud';
+import { DesktopSettingsModal } from '../features/home/DesktopSettingsModal';
+import { useDesktopHotbarPosition } from '../features/home/useDesktopHotbarPosition';
+import { DESKTOP_HOTBAR_INSET, DESKTOP_HUD_STORAGE_KEY, normalizeDesktopHud, type DesktopHudPreferences } from '../shared/viewport/desktopHud';
 import { GlobalViewportProvider, useGlobalViewport } from './viewport/GlobalViewportContext';
 import { resolveWorldClockPresentation } from '../shared/world/worldClock';
 import { FarmEconomyPanel } from '../features/farming/FarmEconomyPanel';
@@ -149,6 +150,10 @@ import { getIslandZoneMeta } from '../shared/world/worldGraph';
 const PhysicalTrade = import.meta.env.DEV ? lazy(() => import('../features/inventory/PhysicalTrade')) : null;
 const PhysicalInventoryPilot = import.meta.env.DEV
   ? lazy(() => import('../features/inventory/PhysicalInventoryPilot'))
+  : null;
+
+const DeveloperToolsModal = import.meta.env.DEV
+  ? lazy(() => import('../features/home/DeveloperToolsModal'))
   : null;
 
 const DevSpikeLabModal = import.meta.env.DEV
@@ -393,6 +398,8 @@ function MainCoupleApp({
     | 'avatar'
     | 'menu'
     | 'mobile_hud'
+    | 'desktop_settings'
+    | 'developer_tools'
     | 'pwa'
     | 'spike'
     | 'inventory'
@@ -413,6 +420,21 @@ function MainCoupleApp({
     | 'v03_proto'
     | 'remote_share'
   >(null);
+  const [desktopHud, setDesktopHud] = useState(() => {
+    try {
+      return normalizeDesktopHud(JSON.parse(window.localStorage.getItem(DESKTOP_HUD_STORAGE_KEY) ?? 'null'));
+    } catch {
+      return normalizeDesktopHud();
+    }
+  });
+  const saveDesktopHud = (settings: DesktopHudPreferences) => {
+    setDesktopHud(settings);
+    try {
+      window.localStorage.setItem(DESKTOP_HUD_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Preferences still apply for this session.
+    }
+  };
   const [inventoryEntry, setInventoryEntry] = useState<{ key: string; snapshot: InventorySnapshot } | null>(null);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [physicalHeldItem, setPhysicalHeldItem] = useState<HeldItemState | null>(null);
@@ -2483,20 +2505,35 @@ function MainCoupleApp({
     };
   }, [backend.mode, currentUser, sessionId, sharedLivingWorld]);
 
+  const hasBaseModal = activeModal !== null || previewNotice !== null || activeNpcDialogue !== null;
+  const isAnyModalOpen = hasBaseModal || tradeOpen || outdoorNavOpen;
+  const isMobileHud = layoutMode !== 'desktop';
+  const desktopHotbarPosition = useDesktopHotbarPosition(
+    appShellRef, !isMobileHud && Boolean(worldId && currentUser && backend.inventory),
+    isAnyModalOpen || petCareMode || decorateActive, currentMapId, desktopHud.hotbar, desktopHud.scale,
+  );
+  const canUseDeveloperTools = import.meta.env.DEV && !isRemoteClient;
+  const showDeveloperEntry = canUseDeveloperTools && new URLSearchParams(window.location.search).get('dev-tools') === '1';
+
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
+    if (!canUseDeveloperTools || !worldId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || !event.shiftKey || event.repeat) return;
+      const key = event.key.toLowerCase();
+      if (key === 'd' && backend.devConsole) {
+        event.preventDefault();
         setActiveModal((cur) => (cur === 'dev_console' ? null : 'dev_console'));
-      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'n') {
-        e.preventDefault();
+      } else if (key === 'n') {
+        event.preventDefault();
         setDiagnosticsOpen((cur) => !cur);
+      } else if (key === 'k') {
+        event.preventDefault();
+        setActiveModal((cur) => (cur === 'developer_tools' ? null : 'developer_tools'));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [backend.devConsole, canUseDeveloperTools, worldId]);
 
   /** Dev-only stable camera jumps for Visual Quality Gate capture scripts (`?vqg-capture=1`). */
   useEffect(() => {
@@ -3011,8 +3048,6 @@ function MainCoupleApp({
     );
   }
 
-  const hasBaseModal = activeModal !== null || previewNotice !== null || activeNpcDialogue !== null;
-  const isAnyModalOpen = hasBaseModal || tradeOpen || outdoorNavOpen;
   const kibbleCount = getSharedKibbleQty(inventorySnapshot?.items ?? []);
   const petFeedCooldownMs = petSnapshot
     ? getPetActionCooldownRemainingMs('feed', petSnapshot.lastFedAtMs, coupleClockNowMs)
@@ -3022,7 +3057,20 @@ function MainCoupleApp({
   const partnerMember =
     worldSnapshot.members.find((m) => m.userId !== currentUser.userId) ?? null;
 
-  const isMobileHud = layoutMode !== 'desktop';
+  const openDecorate = () => {
+    const target = defaultDecorateMapId(currentMapId);
+    setDecorateActive(true);
+    setActiveSku(null);
+    setSelectedPlacementId(null);
+    setDecoratePreviewRotated(false);
+    if (currentMapId !== target) {
+      setCurrentMapId(target);
+      announceZoneEntry(target);
+      const def = getMapDefinition(target);
+      gameEventBus.emit('cmd:set-map', { mapId: target, spawnTile: def.defaultSpawn });
+    }
+  };
+
   const hudOrientation = layoutMode === 'mobile-landscape' ? 'landscape' : 'portrait';
   const touchLayout = isMobileHud && !petCareMode && !decorateActive ? mobileHud[hudOrientation] : null;
 
@@ -3033,46 +3081,38 @@ function MainCoupleApp({
       data-ui-variant="warm-pixel-cottage"
       data-hud-mode={layoutMode}
       data-focus-expanded={isFocusExpanded ? '1' : '0'}
+      data-hotbar-position={isMobileHud ? undefined : desktopHotbarPosition}
+      style={isMobileHud ? undefined : ({
+        '--olw-desktop-hud-scale': desktopHud.scale,
+        '--olw-desktop-hotbar-inset': `${DESKTOP_HOTBAR_INSET}px`,
+      } as React.CSSProperties)}
     >
       <MobileHudFrame layout={touchLayout} orientation={hudOrientation}>
       <div id="olw-gameplay-modal-root" />
       <PwaStatusBanner />
 
       {!isMobileHud ? (
-        <>
-          <TopStatusBar
-            worldName={worldSnapshot.world.name}
+        !petCareMode && !isAnyModalOpen && !decorateActive && (
+          <DesktopHud
             currentMapId={currentMapId}
-            backendMode={backend.mode}
             connectionStatus={connectionStatus}
-            members={worldSnapshot.members}
-            localUserId={currentUser.userId}
+            partner={partnerMember}
             presences={presences}
+            localUserId={currentUser.userId}
+            clock={worldClockPresentation}
+            walletCoins={backend.farm ? farmWalletCoins : null}
             onOpenInvite={() => setActiveModal('invite')}
-            isRemoteClient={isRemoteClient}
-            onOpenRemoteShare={
-              import.meta.env.DEV && backend.mode === 'dev-lan' && !isRemoteClient
-                ? () => setActiveModal('remote_share')
-                : undefined
-            }
-            onToggleDiagnostics={
-              import.meta.env.DEV ? () => setDiagnosticsOpen((cur) => !cur) : undefined
-            }
+            onSelectMap={handleSelectMap}
+            onOpenOutdoorNav={() => setOutdoorNavOpen(true)}
+            onToggleDecorate={openDecorate}
+            onOpenAvatar={() => setActiveModal('avatar')}
+            onOpenMenu={() => setActiveModal('menu')}
           />
-
-          {worldClockPresentation ? (
-            <WorldClockHud
-              presentation={worldClockPresentation}
-              hidden={petCareMode || isAnyModalOpen || decorateActive}
-              walletCoins={backend.farm ? farmWalletCoins : null}
-            />
-          ) : null}
-        </>
+        )
       ) : (
         <MobileTopHud
           worldName={worldSnapshot.world.name}
           currentMapId={currentMapId}
-          backendMode={backend.mode}
           connectionStatus={connectionStatus}
           members={worldSnapshot.members}
           localUserId={currentUser.userId}
@@ -3080,19 +3120,17 @@ function MainCoupleApp({
           clockPresentation={worldClockPresentation}
           walletCoins={backend.farm ? farmWalletCoins : null}
           hidden={petCareMode || isAnyModalOpen || decorateActive}
-          isRemoteClient={isRemoteClient}
           onOpenMenu={() => setActiveModal('menu')}
           onOpenInvite={() => setActiveModal('invite')}
           onOpenOutdoorNav={() => setOutdoorNavOpen(true)}
-          onOpenRemoteShare={
-            import.meta.env.DEV && backend.mode === 'dev-lan' && !isRemoteClient
-              ? () => setActiveModal('remote_share')
-              : undefined
-          }
-          onToggleDiagnostics={
-            import.meta.env.DEV ? () => setDiagnosticsOpen((cur) => !cur) : undefined
-          }
         />
+      )}
+
+      {import.meta.env.DEV && showDeveloperEntry && !isAnyModalOpen && !petCareMode && !decorateActive && (
+        <button type="button" className="btn btn--secondary btn--sm olw-dev-tools-entry"
+          data-testid="nav-dev-tools" onClick={() => setActiveModal('developer_tools')}>
+          Công cụ phát triển
+        </button>
       )}
 
       {import.meta.env.DEV && DevNetworkDiagnosticsOverlay && diagnosticsOpen && (
@@ -3135,8 +3173,8 @@ function MainCoupleApp({
         </div>
       ) : null}
 
-      {!petCareMode && <LivingPetDevBanner />}
-      {!petCareMode && <ExtendedWorldDevBanner />}
+      {import.meta.env.DEV && canUseDeveloperTools && !petCareMode && <LivingPetDevBanner />}
+      {import.meta.env.DEV && canUseDeveloperTools && !petCareMode && <ExtendedWorldDevBanner />}
 
       <PetCareTouchOverlay
         active={petCareMode}
@@ -3403,29 +3441,6 @@ function MainCoupleApp({
             setDecoratePreviewRotated(false);
           }}
         />
-      ) : !isMobileHud ? (
-        <QuickNavBar
-          hidden={petCareMode || isAnyModalOpen}
-          currentMapId={currentMapId}
-          decorateActive={decorateActive}
-          onSelectMap={handleSelectMap}
-          onOpenOutdoorNav={() => setOutdoorNavOpen(true)}
-          onToggleDecorate={() => {
-            const target = defaultDecorateMapId(currentMapId);
-            setDecorateActive(true);
-            setActiveSku(null);
-            setSelectedPlacementId(null);
-            setDecoratePreviewRotated(false);
-            if (currentMapId !== target) {
-              setCurrentMapId(target);
-              announceZoneEntry(target);
-              const def = getMapDefinition(target);
-              gameEventBus.emit('cmd:set-map', { mapId: target, spawnTile: def.defaultSpawn });
-            }
-          }}
-          onOpenAvatar={() => setActiveModal('avatar')}
-          onOpenMenu={() => setActiveModal('menu')}
-        />
       ) : null}
 
       <OutdoorWorldNavSheet
@@ -3459,24 +3474,10 @@ function MainCoupleApp({
           worldName={worldSnapshot.world.name}
           currentMapId={currentMapId}
           decorateActive={decorateActive}
-          backendMode={backend.mode}
           mailboxUnreadCount={mailboxSnapshot?.unreadCount ?? 0}
-          isRemoteClient={isRemoteClient}
           onSelectMap={handleSelectMap}
           onOpenOutdoorNav={() => setOutdoorNavOpen(true)}
-          onToggleDecorate={() => {
-            const target = defaultDecorateMapId(currentMapId);
-            setDecorateActive(true);
-            setActiveSku(null);
-            setSelectedPlacementId(null);
-            setDecoratePreviewRotated(false);
-            if (currentMapId !== target) {
-              setCurrentMapId(target);
-              announceZoneEntry(target);
-              const def = getMapDefinition(target);
-              gameEventBus.emit('cmd:set-map', { mapId: target, spawnTile: def.defaultSpawn });
-            }
-          }}
+          onToggleDecorate={openDecorate}
           onOpenAvatar={() => setActiveModal('avatar')}
           onOpenInvite={() => setActiveModal('invite')}
           onOpenInventory={
@@ -3553,37 +3554,6 @@ function MainCoupleApp({
           }
           onOpenHudEditor={() => setActiveModal('mobile_hud')}
           onOpenPwaGuide={() => setActiveModal('pwa')}
-          onOpenSpikeLab={
-            import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('spike') : undefined
-          }
-          onOpenDevConsole={
-            import.meta.env.DEV && !isRemoteClient && backend.devConsole
-              ? () => setActiveModal('dev_console')
-              : undefined
-          }
-          onOpenV03Prototypes={
-            import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('v03_proto') : undefined
-          }
-          onOpenDonorFishing={
-            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId
-              ? () => setActiveModal('donor_fishing')
-              : undefined
-          }
-          onQuickSwitchDev={
-            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
-              ? (preset) => void handleQuickSwitchDev(preset)
-              : undefined
-          }
-          onResetDevWorld={
-            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
-              ? () => void handleResetDevWorld()
-              : undefined
-          }
-          onOpenRemoteShare={
-            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
-              ? () => setActiveModal('remote_share')
-              : undefined
-          }
           onSignOut={() => {
             setActiveModal(null);
             void backend.signOut();
@@ -3594,8 +3564,8 @@ function MainCoupleApp({
 
       {activeModal === 'menu' && !isMobileHud && (
         <MenuModal
+          onOpenSettings={() => setActiveModal('desktop_settings')}
           worldName={worldSnapshot.world.name}
-          backendMode={backend.mode}
           showJoystick={showJoystick}
           onToggleJoystick={toggleJoystickEnabled}
           onOpenHudEditor={() => setActiveModal('mobile_hud')}
@@ -3636,33 +3606,6 @@ function MainCoupleApp({
           }
           mailboxUnreadCount={mailboxSnapshot?.unreadCount ?? 0}
           onOpenPwaGuide={() => setActiveModal('pwa')}
-          onOpenSpikeLab={() => {
-            if (import.meta.env.DEV && !isRemoteClient) setActiveModal('spike');
-          }}
-          onOpenDevConsole={
-            import.meta.env.DEV && !isRemoteClient && backend.devConsole
-              ? () => setActiveModal('dev_console')
-              : undefined
-          }
-          onOpenV03Prototypes={
-            import.meta.env.DEV && !isRemoteClient ? () => setActiveModal('v03_proto') : undefined
-          }
-          onQuickSwitchDev={
-            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
-              ? (preset) => void handleQuickSwitchDev(preset)
-              : undefined
-          }
-          onResetDevWorld={
-            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
-              ? () => void handleResetDevWorld()
-              : undefined
-          }
-          onOpenRemoteShare={
-            import.meta.env.DEV && !isRemoteClient && backend.mode === 'dev-lan'
-              ? () => setActiveModal('remote_share')
-              : undefined
-          }
-          isRemoteClient={isRemoteClient}
           onOpenDonorWorkshop={
             backend.farm && worldId
               ? () => {
@@ -3701,17 +3644,58 @@ function MainCoupleApp({
               : undefined
           }
           onOpenBilliards={handleOpenBilliards}
-          onOpenDonorFishing={
-            import.meta.env.DEV && backend.mode === 'dev-lan' && worldId
-              ? () => setActiveModal('donor_fishing')
-              : undefined
-          }
           onSignOut={() => {
             setActiveModal(null);
             void backend.signOut();
           }}
           onClose={() => setActiveModal(null)}
         />
+      )}
+
+      {activeModal === 'desktop_settings' && (
+        <DesktopSettingsModal preferences={desktopHud} onChange={saveDesktopHud} onClose={() => setActiveModal('menu')} />
+      )}
+
+      {import.meta.env.DEV && canUseDeveloperTools && DeveloperToolsModal && activeModal === 'developer_tools' && (
+        <Suspense fallback={null}>
+          <DeveloperToolsModal onClose={() => setActiveModal(null)} actions={[
+            { id: 'menu-spike-lab', label: 'Spike 0 Lab', run: () => setActiveModal('spike') },
+            { id: 'menu-v03-prototypes', label: 'Prototype UI V0.3', run: () => setActiveModal('v03_proto') },
+            { id: 'menu-dev-diagnostics', label: 'Chẩn đoán mạng (Ctrl+Shift+N)', run: () => {
+              setActiveModal(null);
+              setDiagnosticsOpen(true);
+            } },
+            ...(backend.devConsole ? [{
+              id: 'menu-dev-console', label: 'Dev Console K6 (Ctrl+Shift+D)', run: () => setActiveModal('dev_console'),
+            }] : []),
+            ...(backend.mode === 'dev-lan' ? [
+              { id: 'btn-remote-share', label: 'Chia sẻ phiên thử nghiệm', run: () => setActiveModal('remote_share') },
+              { id: 'menu-dev-workshop', label: 'Thử xưởng chế biến', run: () => {
+                setInitialWorkshopId(undefined);
+                setDonorWorkshopFocus(undefined);
+                void refreshDeepFarmSnapshot(worldSnapshot.world.id);
+                setActiveModal('donor_workshop');
+              } },
+              { id: 'menu-donor-fishing', label: 'Thử câu cá', run: () => {
+                setDonorChillFishingSpot('meadow_pond');
+                setActiveModal('donor_fishing');
+              } },
+              { id: 'menu-dev-may', label: 'Chuyển vai Mây', run: () => {
+                setActiveModal(null);
+                void handleQuickSwitchDev('partner-a');
+              } },
+              { id: 'menu-dev-nang', label: 'Chuyển vai Nắng', run: () => {
+                setActiveModal(null);
+                void handleQuickSwitchDev('partner-b');
+              } },
+              { id: 'menu-dev-reset', label: 'Đặt lại thế giới Dev', run: () => {
+                if (!window.confirm('Xóa toàn bộ tiến trình của thế giới Dev này?')) return;
+                setActiveModal(null);
+                void handleResetDevWorld();
+              } },
+            ] : []),
+          ]} />
+        </Suspense>
       )}
 
       {activeModal === 'mobile_hud' && (

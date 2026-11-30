@@ -153,8 +153,7 @@ test.describe('V0.1.5 Living Home — Multi-Device E2E & Visual QA', () => {
     }
 
     // 8. Dev Console K6 sanitized snapshot export verification (OLW-015-08)
-    await pageA.getByTestId('nav-menu').click();
-    await pageA.getByTestId('menu-dev-console').click();
+    await pageA.keyboard.press('Control+Shift+D');
     await expect(pageA.getByTestId('dev-console-drawer')).toBeVisible();
     await pageA.getByTestId('dev-snapshot-export').click();
     await expect(pageA.getByTestId('dev-snapshot-textarea')).toHaveValue(/"schemaVersion":\s*1/);

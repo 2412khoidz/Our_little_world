@@ -117,6 +117,9 @@ export function GameViewport({
       window.setTimeout(syncGameSize, 260);
     };
 
+    const onFullscreenResize = () => window.requestAnimationFrame(syncGameSize);
+    document.addEventListener('fullscreenchange', onFullscreenResize);
+    document.addEventListener('webkitfullscreenchange', onFullscreenResize);
     window.visualViewport?.addEventListener('resize', syncGameSize);
     window.addEventListener('orientationchange', onOrientationResize);
 
@@ -133,6 +136,8 @@ export function GameViewport({
 
     return () => {
       destroyed = true;
+      document.removeEventListener('fullscreenchange', onFullscreenResize);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenResize);
       window.visualViewport?.removeEventListener('resize', syncGameSize);
       window.removeEventListener('orientationchange', onOrientationResize);
       resizeObserver?.disconnect();

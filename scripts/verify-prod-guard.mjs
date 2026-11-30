@@ -21,6 +21,8 @@ const FORBIDDEN_PROD_MARKERS = [
   'partner-b.dev@ourlittleworld.test',
   'btn-dev-seed-couple',
   'menu-spike-lab',
+  'nav-dev-tools',
+  'menu-dev-workshop',
   'dev-identity-picker',
   'dev-console-drawer',
   'dev-console-k6',

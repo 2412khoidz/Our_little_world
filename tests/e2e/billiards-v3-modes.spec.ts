@@ -44,7 +44,7 @@ test.describe('Billiards V3 — Entry Menu, Modes, Controls, 3D Edition & Mobile
     const worldCanvas = await joinSingleClient(page, 'preset-partner-a');
 
     // Verify partner does NOT need to be online for local/bot modes
-    await expect(page.getByTestId('partner-presence-pill')).not.toHaveClass(/pill--partner-online/);
+    await expect(page.getByTestId('partner-presence-pill')).not.toHaveAttribute('data-online', '1');
 
     const tileX0 = Number((await worldCanvas.getAttribute('data-player-tile-x')) ?? '0');
     const tileY0 = Number((await worldCanvas.getAttribute('data-player-tile-y')) ?? '0');

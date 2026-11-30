@@ -34,13 +34,8 @@ export function useFocusMode(
     typeof HTMLElement !== 'undefined' &&
     typeof HTMLElement.prototype.requestFullscreen === 'function';
 
-  useEffect(() => {
-    if (!globalViewport) return;
-    const { releaseMinigameFocus } = globalViewport;
-    return () => {
-      releaseMinigameFocus(minigameId);
-    };
-  }, [globalViewport, minigameId]);
+  const releaseMinigameFocus = globalViewport?.releaseMinigameFocus;
+  useEffect(() => () => releaseMinigameFocus?.(minigameId), [releaseMinigameFocus, minigameId]);
 
   useEffect(() => {
     if (!globalViewport || !containerRef.current) return;

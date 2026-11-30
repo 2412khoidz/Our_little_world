@@ -6,11 +6,7 @@ const DEV_LAN = `${BASE}/api/dev-lan`;
 const MAY_ID = '11111111-1111-4111-8111-111111111111';
 
 async function openDiagnostics(page: import('@playwright/test').Page) {
-  await page.getByTestId('connection-pill').click();
-  const mobileDiagBtn = page.getByTestId('btn-mobile-diagnostics');
-  if (await mobileDiagBtn.isVisible().catch(() => false)) {
-    await mobileDiagBtn.click();
-  }
+  await page.keyboard.press('Control+Shift+N');
 }
 
 test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics & recovery', () => {
@@ -131,6 +127,7 @@ test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics &
       await expect(pageHost.getByTestId('btn-top-invite')).toBeVisible();
 
       // 2. Host opens "Chơi cùng người thương" and waits for the single durable HTTPS tunnel link (never temporary 192.168 LAN IP)
+      await pageHost.keyboard.press('Control+Shift+K');
       await pageHost.getByTestId('btn-remote-share').click();
       await expect(pageHost.getByTestId('remote-share-modal')).toBeVisible();
       await pageHost.getByTestId('remote-share-start-btn').click();

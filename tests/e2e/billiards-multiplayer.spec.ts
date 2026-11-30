@@ -917,7 +917,7 @@ test.describe('Billiards V2 multiplayer integration — two independent clients'
     const canvasA = await joinWorldPreset(pageA, 'preset-partner-a');
     const canvasB = await joinWorldPreset(pageB, 'preset-partner-b');
 
-    await expect(pageA.getByTestId('partner-presence-pill')).toHaveClass(/pill--partner-online/, {
+    await expect(pageA.getByTestId('partner-presence-pill')).toHaveAttribute('data-online', '1', {
       timeout: 15_000,
     });
 
@@ -949,7 +949,7 @@ test.describe('Billiards V2 multiplayer integration — two independent clients'
         await pageB.waitForTimeout(350);
         await pageB.keyboard.up('ArrowRight');
         expect(await canvasB.getAttribute('data-render-suspended')).toBe('0');
-        await expect(pageA.getByTestId('partner-presence-pill')).toHaveClass(/pill--partner-online/);
+        await expect(modal.getByTestId('billiards-mode-online')).toHaveAccessibleName(/Nắng đang online/);
       }
 
       await pageA.getByTestId('billiards-close').click();
