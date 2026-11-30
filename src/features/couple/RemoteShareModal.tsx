@@ -41,7 +41,7 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
         setError(json.message);
       }
     } catch {
-      setError('Không kết nối được tới máy chủ dev.');
+      setError('Không kết nối được với máy chủ chia sẻ.');
     }
   }, []);
 
@@ -58,7 +58,7 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
         }
       })
       .catch(() => {
-        if (!cancelled) setError('Không kết nối được tới máy chủ dev.');
+        if (!cancelled) setError('Không kết nối được với máy chủ chia sẻ.');
       });
     return () => {
       cancelled = true;
@@ -102,7 +102,7 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
         setStatus(json.data);
       }
     } catch {
-      setError('Không kết nối được tới máy chủ dev.');
+      setError('Không kết nối được với máy chủ chia sẻ.');
     } finally {
       setBusy(false);
     }

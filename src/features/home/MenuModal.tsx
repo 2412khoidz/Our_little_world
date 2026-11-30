@@ -84,7 +84,7 @@ export function MenuModal({
             onOpenInvite();
           }}
         >
-          <UserPlus size={17} /> Ghép cặp &amp; Mã mời
+          <UserPlus size={17} /> Mời người thương
         </button>
 
         {onOpenInventory && (

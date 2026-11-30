@@ -5,7 +5,7 @@ Nhánh `feat/m03-desktop-world-first` tách từ `origin/main` ở `67cf29c`. Ch
 - Canvas chiếm toàn bộ khung chơi. Góc trái có vị trí, người thương và các nút nhỏ. Góc phải gom ngày, mùa, năm, giờ, thời tiết và xu chung bằng biểu tượng pixel có sẵn. Thẻ lịch dùng viền nâu và nền giấy lấy cảm hứng từ bộ giao diện Hải Tặc Tí Hon trong thư viện tham khảo Team Mobi, dựng bằng CSS của OLW.
 - **Menu → Cài đặt** lưu kích thước HUD (85–130%), vị trí thanh vật phẩm và âm lượng trên trình duyệt. Chế độ **Tự động** dùng vùng thật của thanh dưới và vị trí nhân vật sau khi camera render. Thanh chờ 180 ms trước khi đổi vị trí và cần khoảng cách xa hơn để quay xuống. Nhấn phím chọn ô, giữ chuột, kéo đồ, mở hộp thoại, trang trí và chăm Quýt đều giữ vị trí đang dùng.
 - Biểu tượng toàn màn hình và F11 dùng quyền sở hữu của màn chơi khi trình duyệt hỗ trợ. Escape hoặc bấm lại để trở về cửa sổ. Nếu trình duyệt giữ phím F11, trình duyệt tự xử lý phím đó.
-- **Mời người thương** ở góc HUD khi nhà còn chỗ và luôn có trong Menu. Trong bản DEV, `Ctrl+Shift+K` hoặc `?dev-tools=1` mở công cụ cho host. Trong đó có Spike 0 Lab, K6, thử xưởng/câu cá, V0.3, chẩn đoán, link phiên thử, đổi vai và đặt lại save DEV. `Ctrl+Shift+D` mở K6 và `Ctrl+Shift+N` mở chẩn đoán trực tiếp.
+- **Mời người thương** ở góc HUD khi nhà còn chỗ và luôn có trong Menu. Trên máy host, chọn **Mời người thương → Link mời từ xa và mã QR** để mở luồng chia sẻ HTTPS hiện có, kể cả khi nhà đã có đủ hai người. Trong bản DEV, `Ctrl+Shift+K` hoặc `?dev-tools=1` mở công cụ cho host. Trong đó có Spike 0 Lab, K6, thử xưởng/câu cá, V0.3, chẩn đoán, đổi vai và đặt lại save DEV. `Ctrl+Shift+D` mở K6 và `Ctrl+Shift+N` mở chẩn đoán trực tiếp.
 
 ## Kiểm kê lối vào gameplay
 

@@ -364,7 +364,7 @@ export function MobileNavDrawer({
                   onOpenInvite();
                 }}
               >
-                <UserPlus size={16} /> <span>Ghép cặp &amp; Mời</span>
+                <UserPlus size={16} /> <span>Mời người thương</span>
               </button>
             </div>
           </section>

@@ -2513,6 +2513,7 @@ function MainCoupleApp({
     isAnyModalOpen || petCareMode || decorateActive, currentMapId, desktopHud.hotbar, desktopHud.scale,
   );
   const canUseDeveloperTools = import.meta.env.DEV && !isRemoteClient;
+  const canShareRemotely = import.meta.env.DEV && backend.mode === 'dev-lan' && !isRemoteClient;
   const showDeveloperEntry = canUseDeveloperTools && new URLSearchParams(window.location.search).get('dev-tools') === '1';
 
   useEffect(() => {
@@ -3455,6 +3456,7 @@ function MainCoupleApp({
           backend={backend}
           worldId={worldSnapshot.world.id}
           members={worldSnapshot.members}
+          onOpenRemoteShare={canShareRemotely ? () => setActiveModal('remote_share') : undefined}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -3669,7 +3671,6 @@ function MainCoupleApp({
               id: 'menu-dev-console', label: 'Dev Console K6 (Ctrl+Shift+D)', run: () => setActiveModal('dev_console'),
             }] : []),
             ...(backend.mode === 'dev-lan' ? [
-              { id: 'btn-remote-share', label: 'Chia sẻ phiên thử nghiệm', run: () => setActiveModal('remote_share') },
               { id: 'menu-dev-workshop', label: 'Thử xưởng chế biến', run: () => {
                 setInitialWorkshopId(undefined);
                 setDonorWorkshopFocus(undefined);
@@ -4249,7 +4250,7 @@ function MainCoupleApp({
         </Suspense>
       )}
 
-      {import.meta.env.DEV && DevRemoteShareModal && activeModal === 'remote_share' && !isRemoteClient && (
+      {import.meta.env.DEV && DevRemoteShareModal && activeModal === 'remote_share' && canShareRemotely && (
         <Suspense fallback={null}>
           <DevRemoteShareModal onClose={() => setActiveModal(null)} />
         </Suspense>
