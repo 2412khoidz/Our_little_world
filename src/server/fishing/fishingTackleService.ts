@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { TILE_SIZE } from '../../shared/maps';
+import { buildWalkableNpcWaypoints } from '../../shared/world/livingWorldSpawns';
+import { getParsedTiledWorld } from '../../shared/world/tiledMapRegistry';
 import { buildTiledWorldInteractableTargets } from '../../shared/world/tiledWorldInteractables';
 import { BAITS, RODS } from '../../shared/fishing/progression/catalog';
 import {
@@ -17,9 +20,20 @@ export const fishingTackleCommand = z.discriminatedUnion('kind', [
 type TackleCommand = z.output<typeof fishingTackleCommand>;
 
 export function nearFishingCounter(position: FishingPosition | null): boolean {
-  if (position?.mapId !== 'shop_tool' || position.x === undefined || position.y === undefined) return false;
-  const counter = buildTiledWorldInteractableTargets('shop_tool', true).find(({ id }) => id === 'cabacos_interior_tool_shop_counter');
-  return Boolean(counter && Math.hypot(position.x - counter.x, position.y - counter.y) <= counter.maxRadiusPx);
+  if (!position || position.x === undefined || position.y === undefined) return false;
+  if (position.mapId === 'shop_tool') {
+    const counter = buildTiledWorldInteractableTargets('shop_tool', true).find(({ id }) => id === 'cabacos_interior_tool_shop_counter');
+    if (counter && Math.hypot(position.x - counter.x, position.y - counter.y) <= counter.maxRadiusPx) return true;
+  }
+  if (position.mapId === 'shop_tool' || position.mapId === 'village') {
+    const npc = getParsedTiledWorld(position.mapId)?.npcSpawns.find(({ id }) => id === 'chu_tu');
+    if (!npc) return false;
+    const homeX = (npc.tileX + 0.5) * TILE_SIZE;
+    const homeY = (npc.tileY + 0.85) * TILE_SIZE;
+    const waypoints = buildWalkableNpcWaypoints(position.mapId, npc.tileX, npc.tileY, homeX, homeY);
+    return waypoints.some((pt) => Math.hypot(position.x! - pt.x, position.y! - pt.y) <= 56);
+  }
+  return false;
 }
 
 interface TackleContext {

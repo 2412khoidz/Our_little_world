@@ -5,3 +5,5 @@
 .fishing-tackle-shop__items header { display: flex; gap: 6px; align-items: center; font-size: .87rem; }
 .fishing-tackle-shop__items small { display: block; }
 .fishing-tackle-shop__items ul { margin: 2px 0; padding-inline-start: 16px; font-size: .77rem; }
+.fishing-tackle-shop__status { position: sticky; top: 0; z-index: 2; padding: 6px 10px; border-radius: 5px; font-weight: 600; background: #e8f3dc; border: 1px solid #6a994e; color: #264d1a; }
+.fishing-tackle-shop__status--error { background: #fde8e8; border-color: #c95151; color: #7f1d1d; }

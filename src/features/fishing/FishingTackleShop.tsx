@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { gameEventBus } from '../../game/eventBus';
 import { CatalogSkuIcon } from '../../ui/components/CatalogSkuIcon';
 import { devLanRequestHeaders } from '../../lib/backend/devLanSessionHeaders';
 import { createFishingCastId } from '../../shared/fishing/fishingCastId';
@@ -22,12 +23,13 @@ export default function FishingTackleShop({ worldId, onChanged }: {
 }) {
   const [data, setData] = useState<FishingTackleStatus>();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [status, setStatus] = useState<{ text: string; isError?: boolean } | null>(null);
   const attempt = useRef<{ key: string; requestId: string } | undefined>(undefined);
   useEffect(() => {
     let active = true;
+    gameEventBus.emit('cmd:fishing-position');
     void request(worldId).then((result) => { if (active) setData(result); })
-      .catch((reason: unknown) => { if (active) setMessage(reason instanceof Error ? reason.message : 'Chưa tải được đồ câu.'); });
+      .catch((reason: unknown) => { if (active) setStatus({ text: reason instanceof Error ? reason.message : 'Chưa tải được đồ câu.', isError: true }); });
     return () => { active = false; };
   }, [worldId]);
 
@@ -35,22 +37,23 @@ export default function FishingTackleShop({ worldId, onChanged }: {
     const key = JSON.stringify(body);
     if (attempt.current?.key !== key) attempt.current = { key, requestId: createFishingCastId() };
     setBusy(true);
-    setMessage('');
+    setStatus(null);
+    gameEventBus.emit('cmd:fishing-position');
     try {
       const updated = await request(worldId, { ...body, requestId: attempt.current?.requestId });
       setData(updated);
       onChanged(updated.coins);
       attempt.current = undefined;
-      setMessage('Đã cập nhật đồ câu.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Chưa đổi được đồ câu.'); }
+      setStatus({ text: 'Đã cập nhật đồ câu.' });
+    } catch (error) { setStatus({ text: error instanceof Error ? error.message : 'Chưa đổi được đồ câu.', isError: true }); }
     finally { setBusy(false); }
   }
-  if (!data) return <p role="status">{message || 'Đang tải đồ câu…'}</p>;
+  if (!data) return <p role="status">{status?.text || 'Đang tải đồ câu…'}</p>;
   return <section className="fishing-tackle-shop" aria-label="Cửa hàng đồ câu">
     <h3>Đồ câu <small>{data.coins.toLocaleString('vi')} xu</small></h3>
     <p>Cấp {data.level} · {data.xp.toLocaleString('vi')} XP{FISHING_XP[data.level] !== undefined
       ? ' · Cấp sau ở ' + FISHING_XP[data.level]?.toLocaleString('vi') + ' XP' : ' · Cấp tối đa'}</p>
-    <p role="status">{message}</p>
+    {status && <p className={status.isError ? 'fishing-tackle-shop__status fishing-tackle-shop__status--error' : 'fishing-tackle-shop__status'} role="status">{status.text}</p>}
     <div className="fishing-tackle-shop__items">{data.items.map((item) => {
       const product = findFishingShopItem(item.sku);
       const title = product?.nameVi ?? item.sku;

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryCatalogItem } from '../../src/shared/inventory/inventoryTypes';
 import { fishingEnvironmentAt, resolveFishingSite } from '../../src/server/fishing/devLanFishingSite';
+import { nearFishingCounter } from '../../src/server/fishing/fishingTackleService';
 import { runDevLanWorldFishing, type FishingWorldRecord } from '../../src/server/fishing/devLanWorldFishing';
 import type { WorldFishingSnapshot } from '../../src/server/fishing/worldFishingService';
 import { BACKPACK_TIERS, PhysicalInventoryEdit, getPhysicalCatalog, physicalSlots, readPhysicalContainer,
@@ -21,7 +22,7 @@ import type { FurniturePlacement } from '../../src/shared/types';
 const NOW = Date.UTC(2026, 10, 29);
 const POS = { mapId: 'farm', x: 51.5 * 16, y: 11.5 * 16, atMs: NOW };
 const CONDITIONS = createWorldConditionSource('world', NOW)(NOW);
-const ITEMS: InventoryCatalogItem[] = ['rod_basic', 'rod_sturdy', 'line_basic', 'hook_standard', 'bait_free_worm', 'bait_shrimp', 'bait_lure', 'seed_wheat', 'carp_pond', 'koi_pastel']
+const ITEMS: InventoryCatalogItem[] = ['rod_basic', 'rod_sturdy', 'line_basic', 'hook_standard', 'hook_small', 'bait_free_worm', 'bait_shrimp', 'bait_lure', 'seed_wheat', 'carp_pond', 'koi_pastel']
   .map((sku) => ({ sku, nameVi: sku, descriptionVi: '', purpose: ['carp_pond', 'koi_pastel'].includes(sku) ? 'fish' : 'ingredient',
     tradeable: false, stackLimit: sku === 'bait_lure' ? 1 : 99 }));
 const CATALOG = getPhysicalCatalog(ITEMS);
@@ -277,5 +278,23 @@ describe('M3g-C Dev LAN fishing', () => {
     expect(duplicate.inventory).toEqual(settled.inventory);
     expect(duplicate.record).toEqual(settled.record);
     expect(snapshot(duplicate).receipt).toEqual(snapshot(settled).receipt);
+  });
+
+  it('allows buying tackle near Chú Tư in village and shop_tool while rejecting distant maps', async () => {
+    expect(nearFishingCounter({ mapId: 'village', x: 29.5 * 16, y: 36.85 * 16 })).toBe(true);
+    expect(nearFishingCounter({ mapId: 'shop_tool', x: 13.5 * 16, y: 10.5 * 16 })).toBe(true);
+    expect(nearFishingCounter({ mapId: 'shop_tool', x: 8.5 * 16, y: 8.5 * 16 })).toBe(true);
+    expect(nearFishingCounter({ mapId: 'village', x: 100, y: 100 })).toBe(false);
+    expect(nearFishingCounter({ mapId: 'home', x: 5 * 16, y: 5 * 16 })).toBe(false);
+
+    const bought = await runDevLanWorldFishing({
+      worldId: 'world', userId: 'a', nowMs: NOW, tackleShop: true, walletCoins: 388,
+      inventory: newInventory(false, false), entries: ITEMS,
+      position: { mapId: 'village', x: 29.5 * 16, y: 36.85 * 16, atMs: NOW }, placements: [],
+      conditions: () => CONDITIONS,
+      body: { kind: 'tackle_buy', sku: 'hook_small', requestId: '11111111-1111-4111-8111-111111111111' },
+    });
+    expect(bought.coins).toBe(368);
+    expect(physicalSlots(readPhysicalContainer(bought.inventory, 'backpack', 'a')).some(({ stack }) => stack.itemSku === 'hook_small')).toBe(true);
   });
 });
