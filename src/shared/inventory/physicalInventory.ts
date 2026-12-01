@@ -122,7 +122,7 @@ export type PhysicalCommand =
   | { readonly kind: 'arm_pickup'; readonly dropId: string }
   | { readonly kind: 'claim_starter' }
   | { readonly kind: 'upgrade_backpack' }
-  | { readonly kind: 'sell'; readonly from: PhysicalSlotAddress; readonly qty: number; readonly stackId: string; readonly channel: 'market' | 'shipping' }
+  | { readonly kind: 'sell'; readonly from: PhysicalSlotAddress; readonly qty: number; readonly stackId: string; readonly channel: 'market' | 'shipping'; readonly confirm?: true }
   | { readonly kind: 'discard'; readonly from: PhysicalSlotAddress; readonly qty: number; readonly stackId: string; readonly confirm: true };
 
 export type PhysicalErrorCode = 'FORBIDDEN' | 'NOT_FOUND' | 'VERSION_CONFLICT' | 'FULL' | 'PROTECTED'

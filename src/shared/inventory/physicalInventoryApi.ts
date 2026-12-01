@@ -14,6 +14,7 @@ export interface PhysicalSlotView {
   readonly index: number;
   readonly stack: PhysicalStack | null;
   readonly locked: boolean;
+  readonly toolDisposal?: { readonly blocked?: string; readonly resaleCoins: number };
 }
 
 export interface PhysicalInventoryView {

@@ -8,6 +8,7 @@ import type { InventoryCatalogItem } from '../../src/shared/inventory/inventoryT
 
 const worldId = 'house';
 const catalog: InventoryCatalogItem[] = [
+  { sku: 'tool_hoe', nameVi: 'Cuốc', descriptionVi: '', stackLimit: 1, purpose: 'tool', tradeable: false },
   { sku: 'apple', nameVi: 'Tao', descriptionVi: '', stackLimit: 99, purpose: 'fruit', tradeable: true },
   { sku: 'wheat', nameVi: 'Lua', descriptionVi: '', stackLimit: 99, purpose: 'crop', tradeable: true },
 ];
@@ -64,6 +65,43 @@ describe('Physical wallet and save authority', () => {
     host.location.value = { ...host.location.value, mapId: 'garden' };
     expect(host.call(undefined, 'may', true).view?.storage).toBeNull();
     expect(host.mutate(start.version, 'nearby', deposit).view?.storage).toBeNull();
+  });
+
+  it('requires confirmation to sell a spare tool and protects the last usable one', () => {
+    const host = fixture();
+    host.db.v015.inventory[worldId]!.push(
+      { worldId, ownerScope: 'user:may', itemSku: 'tool_hoe', qty: 2 },
+      { worldId, ownerScope: 'user:nang', itemSku: 'rod_basic', qty: 1 },
+    );
+    host.location.value = { mapId: 'shop_crop_market' };
+    const start = host.call().view!;
+    const [first, other] = start.backpack.filter(({ stack }) => stack?.itemSku === 'tool_hoe');
+    expect(first?.toolDisposal?.resaleCoins).toBeGreaterThan(0);
+    const sell = { kind: 'sell', from: { container: 'backpack', index: first!.index }, stackId: first!.stack!.id,
+      qty: 1, channel: 'market' } as const;
+    expect(host.mutate(start.version, 'need-confirm', sell).payload.code).toBe('INVALID');
+    const accepted = { ...sell, confirm: true } as const;
+    const after = host.mutate(start.version, 'sale', accepted).view!;
+    expect(after.coins).toBe(start.coins + first!.toolDisposal!.resaleCoins);
+    expect(after.backpack[other!.index]?.stack).toEqual(other!.stack);
+    expect(host.mutate(start.version, 'sale', accepted).view?.coins).toBe(after.coins);
+    const last = { ...accepted, from: { ...accepted.from, index: other!.index }, stackId: other!.stack!.id };
+    expect(host.mutate(after.version, 'last-sale', last).payload.code).toBe('PROTECTED');
+  });
+
+  it('serializes cleanup from shared storage and refuses to dispose of the remaining instance', () => {
+    const host = fixture();
+    host.db.v015.inventory[worldId]!.push({ worldId, ownerScope: 'shared', itemSku: 'tool_hoe', qty: 2 });
+    host.location.value = { mapId: 'home', x: HOME_STORAGE_ANCHOR.x, y: HOME_STORAGE_ANCHOR.y };
+    const start = host.call(undefined, 'may', true).view!;
+    const [first, other] = start.storage!.slots.filter(({ stack }) => stack?.itemSku === 'tool_hoe');
+    const discard = (slot: NonNullable<typeof first>) => ({ kind: 'discard', qty: 1, confirm: true,
+      from: { container: 'home', index: slot.index }, stackId: slot.stack!.id } as const);
+    const accepted = host.mutate(start.version, 'discard-a', discard(first!));
+    expect(accepted.status).toBe(200);
+    expect(host.mutate(start.version, 'discard-b', discard(other!), 'nang').payload.code).toBe('VERSION_CONFLICT');
+    expect(host.mutate(accepted.view!.version, 'discard-b', discard(other!), 'nang').payload.code).toBe('PROTECTED');
+    expect(host.call(undefined, 'nang', true).view!.storage!.slots[other!.index]?.stack).toEqual(other!.stack);
   });
 
   it('charges an upgrade once, preserves existing slots and rejects a stale command', () => {

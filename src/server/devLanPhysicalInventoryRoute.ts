@@ -1,3 +1,4 @@
+import { isPhysicalTool, lastToolDisposalReason } from '../shared/inventory/physicalToolPolicy';
 import { claimStarterTools, pendingStarterTools } from './devLanStarterTools';
 import type { OrchardState } from '../shared/farming/orchard';
 import { DEFAULT_ORCHARD_SLOT_TILES } from '../shared/farming/farmEntityTiles';
@@ -9,13 +10,13 @@ import { physicalHasKibble } from './devLanPhysicalGameplay';
 export { isPhysicalGameplayRoute, preparePhysicalGameplay } from './devLanPhysicalGameplay';
 import { canReachHomeStorage } from '../shared/interaction/mainGameWorldAnchors';
 import type { FarmShippingMeta } from '../shared/farming/farmShipping';
-import { editPhysicalEconomy, physicalSaleChannel } from '../shared/inventory/physicalInventoryEconomy';
+import { editPhysicalEconomy, physicalSaleChannel, toolResaleCoins } from '../shared/inventory/physicalInventoryEconomy';
 import {
   getPhysicalCatalog, migratePhysicalInventory, normalizePhysicalStacks, PhysicalInventoryEdit, PhysicalInventoryError,
   physicalSlots, playerBackpack, readPhysicalContainer, STORAGE_PAGE_SIZE,
-  type LegacyPhysicalEntry, type PhysicalCatalog, type PhysicalInventory, type PhysicalPosition,
+  type ContainerKind, type LegacyPhysicalEntry, type PhysicalCatalog, type PhysicalInventory, type PhysicalPosition,
 } from '../shared/inventory/physicalInventory';
-import { canReachDrop, editPhysicalInventory, positionIsUsable } from '../shared/inventory/physicalInventoryLifecycle';
+import { canReachDrop, editPhysicalInventory, isProtectedPhysicalStack, positionIsUsable } from '../shared/inventory/physicalInventoryLifecycle';
 import type {
   PhysicalStorageQuery, PhysicalInventoryView, PhysicalSlotView,
 } from '../shared/inventory/physicalInventoryApi';
@@ -57,7 +58,7 @@ const inputSchema = z.strictObject({
     z.strictObject({ kind: z.literal('arm_pickup'), dropId: identifier }),
     z.strictObject({ kind: z.literal('claim_starter') }),
     z.strictObject({ kind: z.literal('upgrade_backpack') }),
-    z.strictObject({ kind: z.literal('sell'), ...stackSource, channel: z.enum(['market', 'shipping']) }),
+    z.strictObject({ kind: z.literal('sell'), ...stackSource, channel: z.enum(['market', 'shipping']), confirm: z.literal(true).optional() }),
     z.strictObject({ kind: z.literal('discard'), ...stackSource, confirm: z.literal(true) }),
   ]),
 });
@@ -122,14 +123,21 @@ export function dropLanding(position: PhysicalPosition & { facing?: string }, pl
   return null;
 }
 
-function fullSlot(container: ReturnType<typeof readPhysicalContainer>, slotIndex: number): PhysicalSlotView {
-  return { index: slotIndex, stack: container.slots[slotIndex] ?? null, locked: Boolean(container.locked[slotIndex]) };
-}
-
 function createView(ctx: Context, state: PhysicalInventory, query: PhysicalStorageQuery, catalog: PhysicalCatalog): PhysicalInventoryView {
-  const bag = readPhysicalContainer(state, 'backpack', ctx.userId);
+  const read = (kind: ContainerKind) => readPhysicalContainer(state, kind, ctx.userId);
+  const bag = read('backpack');
+  function fullSlot(kind: ContainerKind, index: number): PhysicalSlotView {
+    const container = read(kind);
+    const stack = container.slots[index] ?? null;
+    const locked = Boolean(container.locked[index]);
+    if (!stack || !isPhysicalTool(stack.itemSku, catalog)) return { index, stack, locked };
+    const blocked = locked || isProtectedPhysicalStack(stack) || (stack.metadata?.starterOwner && stack.metadata.starterOwner !== ctx.userId)
+      ? 'Món này đang được bảo vệ.'
+      : lastToolDisposalReason(read, ctx.userId, { container: kind, index }, stack, 1);
+    return { index, stack, locked, toolDisposal: { blocked, resaleCoins: toolResaleCoins(stack) } };
+  }
   const atHome = ctx.position?.mapId === 'home';
-  const backpack = Array.from({ length: bag.capacity! }, (_, i) => fullSlot(bag, i));
+  const backpack = Array.from({ length: bag.capacity! }, (_, i) => fullSlot('backpack', i));
   let storage: PhysicalInventoryView['storage'] = null;
   let categories: string[] = [];
   if (query.storage && canReachHomeStorage(ctx.position)) {
@@ -148,8 +156,8 @@ function createView(ctx: Context, state: PhysicalInventory, query: PhysicalStora
     const page = Math.min(query.page, pages - 1);
     const start = page * STORAGE_PAGE_SIZE;
     const slots = matches
-      ? matches.slice(start, start + STORAGE_PAGE_SIZE).map(({ index }) => fullSlot(shelf, index))
-      : Array.from({ length: STORAGE_PAGE_SIZE }, (_, i) => fullSlot(shelf, start + i));
+      ? matches.slice(start, start + STORAGE_PAGE_SIZE).map(({ index }) => fullSlot(query.storage!, index))
+      : Array.from({ length: STORAGE_PAGE_SIZE }, (_, i) => fullSlot(query.storage!, start + i));
     storage = { kind: query.storage, page, pages, slots };
   }
   const position = positionIsUsable(ctx.position) ? ctx.position : null;

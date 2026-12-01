@@ -125,6 +125,43 @@ function qty(view: PhysicalInventoryView, sku: string) {
 }
 
 describe('INV.2d physical gameplay authority over the Dev LAN API', () => {
+  it('commits one of two simultaneous tool disposals and keeps the receipt after restart', async () => {
+    const maker = { instanceId: 'paid-may', durability: 22, provenance: { source: 'purchase' } };
+    const partner = { instanceId: 'paid-nang', durability: 9 };
+    const server = await fixture({
+      0: stack(0, 'rod_basic', 1, { metadata: { instanceId: 'legacy-a' } }),
+      4: stack(4, 'rod_sturdy', 1, { metadata: maker }),
+    }, {
+      0: stack(10, 'rod_basic', 1, { metadata: { instanceId: 'legacy-b' } }),
+      7: stack(17, 'rod_sturdy', 1, { metadata: partner }),
+    });
+    const start = await server.read();
+    const dispose = (actor: string, stackId: string) => ({ version: start.version,
+      idempotencyKey: 'discard-' + actor, query: { storage: null, page: 0, search: '' },
+      command: { kind: 'discard', from: { container: 'backpack', index: 0 }, stackId, qty: 1, confirm: true },
+    });
+    const a = dispose(may, 'fixture-0');
+    const b = dispose(nang, 'fixture-10');
+    const results = await Promise.all([server.call('/inventory/physical', a, may), server.call('/inventory/physical', b, nang)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const winning = results[0]!.status === 200 ? may : nang;
+    const losing = winning === may ? nang : may;
+    await server.restart();
+    const action = winning === may ? a : b;
+    expect((await server.call('/inventory/physical', action, winning)).status).toBe(200);
+    expect((await server.read(winning)).backpack[0]?.stack).toBeNull();
+    const remaining = await server.read(losing);
+    expect(remaining.backpack[0]?.stack?.itemSku).toBe('rod_basic');
+    const last = { ...action, version: remaining.version, idempotencyKey: 'last-rod', command: {
+      ...action.command, from: { ...action.command.from, index: winning === may ? 4 : 7 },
+      stackId: winning === may ? 'fixture-4' : 'fixture-17',
+    } };
+    expect((await server.call('/inventory/physical', last, winning)).body.code).toBe('PROTECTED');
+    expect((await server.read(may)).backpack[4]?.stack?.metadata).toEqual(maker);
+    expect((await server.read(nang)).backpack[7]?.stack?.metadata).toEqual(partner);
+    expect(remaining.version).toBe(start.version + 1);
+  });
+
   it('plants from the active slot, preserves the next slot and replays the exact commit after relaunch', async () => {
     const server = await fixture({
       0: stack(0, 'tool_hoe', 1, { metadata: { instanceId: 'hoe-id', durability: 24 } }),

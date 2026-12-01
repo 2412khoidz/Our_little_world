@@ -44,7 +44,7 @@ test('mobile trade and heart targets stay separate from door and cabinet buttons
   }
 });
 
-test('two Dev LAN players claim their own tools and settle a partial direct gift', async ({ page, request, browser, baseURL, isMobile }) => {
+test('two Dev LAN players share migrated gear, claim missing tools and settle a partial direct gift', async ({ page, request, browser, baseURL, isMobile }) => {
 
   await request.post(api + '/reset', { data: {} });
   const seed = await request.post(api + '/seed-couple', { data: {} });
@@ -67,12 +67,23 @@ test('two Dev LAN players claim their own tools and settle a partial direct gift
       }).toBe(true);
       await emitVqgJump(player, 'home', 1, 10);
       await expect.poll(async () => (await read(actor, true)).storage?.kind).toBe('home');
-      await player.getByRole('button', { name: 'Mở ba lô' }).click();
-      await player.getByRole('button', { name: /Nhận dụng cụ cơ bản/ }).click();
-      await expect.poll(async () => (await read(actor)).backpack.find(({ stack }: { stack?: { itemSku: string } }) =>
-        stack?.itemSku === 'rod_basic')?.stack.metadata.starterOwner).toBe(actor);
-      await player.keyboard.press('Escape');
     }
+    const initialTools = await read(may, true);
+    const rod = initialTools.storage.slots.find(({ stack }: { stack?: { itemSku: string } }) => stack?.itemSku === 'rod_basic');
+    expect(rod).toBeTruthy();
+    expect((await read(nang)).starterPending).toBe(0);
+    const movedRod = await request.post(api + '/inventory/physical', {
+      headers: headers(may), data: { worldId, version: initialTools.version, idempotencyKey: 'rc31-load-rod',
+        query: INITIAL_HOME_STORAGE_QUERY, command: { kind: 'transfer', from: { container: 'home', index: rod.index },
+          to: 'backpack', qty: 1, stackId: rod.stack.id } },
+    });
+    expect(movedRod.ok(), await movedRod.text()).toBe(true);
+    expect((await read(may)).starterPending).toBe(0);
+    await receiver.getByRole('button', { name: 'Mở ba lô' }).click();
+    await receiver.getByRole('button', { name: /Nhận dụng cụ còn thiếu/ }).click();
+    await expect.poll(async () => (await read(nang)).backpack.find(({ stack }: { stack?: { itemSku: string } }) =>
+      stack?.itemSku === 'rod_basic')?.stack.metadata.starterOwner).toBe(nang);
+    await receiver.keyboard.press('Escape');
     await expect(canvas).toHaveAttribute('data-map-id', 'home');
     const initial = await read(may, true);
     const seedSlot = initial.storage.slots.find(({ stack }: { stack?: { itemSku: string } }) => stack?.itemSku === 'seed_wheat');

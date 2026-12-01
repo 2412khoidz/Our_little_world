@@ -3,6 +3,7 @@ import {
   physicalSlots, readPhysicalContainer,
   type PhysicalInventory, type PhysicalSlotAddress, type PhysicalStack,
 } from '../shared/inventory/physicalInventory';
+import { isPhysicalTool } from '../shared/inventory/physicalToolPolicy';
 import { creditPhysicalReward, isProtectedPhysicalStack } from '../shared/inventory/physicalInventoryLifecycle';
 import type { InventoryCatalogItem, InventoryEntry, InventoryOwnerScope } from '../shared/inventory/inventoryTypes';
 
@@ -78,7 +79,9 @@ export function preparePhysicalGameplay(ctx: PhysicalGameplayContext) {
   const now = new Date().toISOString();
   const available = new Map<string, InventoryEntry>();
   const removesEquipment = ['/farm/sell', '/farm/ship', '/mailbox/send'].includes(route);
+  const aggregateSale = route === '/farm/sell' || route === '/farm/ship';
   const eligible = sources.filter(({ stack, address }) => (!removesEquipment || !stack.metadata?.starterOwner)
+    && (!aggregateSale || !isPhysicalTool(stack.itemSku, catalog))
     && (!enforceHeld || stack.itemSku !== requestedSku || Boolean(held && address.index === held.address.index)));
   for (const { stack, scope: ownerScope } of eligible) {
     const row: InventoryEntry = { worldId, ownerScope, itemSku: stack.itemSku, quality: stack.quality, qty: stack.qty, updatedAt: now };
@@ -191,7 +194,9 @@ export function preparePhysicalGameplay(ctx: PhysicalGameplayContext) {
         if (remaining && catalog.get(row.itemSku)?.individual) {
           for (let unit = 0; unit < remaining; unit += 1) {
             const id = edit.newId();
-            put(edit, { id, itemSku: row.itemSku, quality: row.quality ?? 'normal', qty: 1, metadata: { instanceId: 'game-' + id } });
+            put(edit, { id, itemSku: row.itemSku, quality: row.quality ?? 'normal', qty: 1, metadata: { instanceId: 'game-' + id,
+              ...(route === '/farm/buy-seed' ? { provenance: { source: 'purchase' } } : {}),
+            } });
           }
         } else if (remaining) {
           put(edit, { id: edit.newId(), itemSku: row.itemSku, quality: row.quality ?? 'normal', qty: remaining });

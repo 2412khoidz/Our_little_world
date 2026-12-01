@@ -6,6 +6,10 @@
 
 *Cập nhật lần cuối: 30/11/2026*
 
+## INV.2-HF — Dụng cụ dư và xử lý vật phẩm
+
+- INV.2-HF kiểm tra dụng cụ trong kho trước khi cấp thêm. Bán và bỏ món dư dùng xác nhận, giữ lại món cuối còn dùng được. [Điều tra và cách chơi thử](reports/INV2_TOOL_DISPOSAL_HOTFIX.md)
+
 ## M0.3 — HUD máy tính
 
 HUD nổi, thanh vật phẩm thích ứng, toàn màn hình và công cụ DEV tách riêng đang chờ chủ dự án nghiệm thu. Xem [bàn giao, kiểm kê lối vào và hướng dẫn chơi thử](handovers/M03_DESKTOP_IMMERSIVE.md).
