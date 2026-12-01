@@ -51,7 +51,9 @@ import { ExtendedWorldDevBanner } from '../features/home/ExtendedWorldDevBanner'
 import { registerLivingPetDevAcceptanceHooks } from '../shared/petLiving/mainGame/livingPetDevAcceptance';
 import { setLatestSharedPetCareSession } from '../game/pet/care/petCareBridgeState';
 import { consumeHandFoodInCare } from '../features/petCare/petCareHandFeedAuthority';
-import { PetCareTouchOverlay } from '../features/petCare/PetCareTouchOverlay';
+const PetCareTouchOverlay = lazy(() =>
+  import('../features/petCare/PetCareTouchOverlay').then((m) => ({ default: m.PetCareTouchOverlay })),
+);
 import { MenuModal } from '../features/home/MenuModal';
 import { MobileNavDrawer } from '../features/home/mobile/MobileNavDrawer';
 import { MobileHudEditor } from '../features/home/mobile/MobileHudEditor';
@@ -3180,13 +3182,17 @@ function MainCoupleApp({
       {import.meta.env.DEV && canUseDeveloperTools && !petCareMode && <LivingPetDevBanner />}
       {import.meta.env.DEV && canUseDeveloperTools && !petCareMode && <ExtendedWorldDevBanner />}
 
-      <PetCareTouchOverlay
-        active={petCareMode}
-        petSnapshot={petSnapshot}
-        localUserId={currentUser.userId}
-        kibbleCount={kibbleCount}
-        onExit={() => gameEventBus.emit('cmd:pet-care-mode', { active: false })}
-      />
+      {petCareMode && (
+        <Suspense fallback={null}>
+          <PetCareTouchOverlay
+            active={petCareMode}
+            petSnapshot={petSnapshot}
+            localUserId={currentUser.userId}
+            kibbleCount={kibbleCount}
+            onExit={() => gameEventBus.emit('cmd:pet-care-mode', { active: false })}
+          />
+        </Suspense>
+      )}
 
       <GameViewport
         worldId={worldSnapshot.world.id}

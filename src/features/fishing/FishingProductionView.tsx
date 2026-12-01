@@ -274,10 +274,12 @@ export function FishingProductionView(props: FishingProductionProps) {
       handlers.current.onAim(arrows.size !== 1 ? 128 : arrows.has('ArrowLeft') ? 0 : 255, 23);
     }
     window.addEventListener('keydown', (event) => {
-      if (!element.closest('[role=dialog]')?.contains(document.activeElement) || cancelAt.current !== null) return;
+      if (cancelAt.current !== null || ended.current) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if (event.key === 'Escape') { event.preventDefault(); close(); return; }
       const state = handlers.current.readState();
-      if (event.code === 'Space' && event.target === action && !isFishingTerminal(state)) {
+      if (event.code === 'Space' && !isFishingTerminal(state) && !(target instanceof HTMLButtonElement && target !== action)) {
         event.preventDefault();
         if (!event.repeat && !action.disabled) {
           keyboardHeld = true;

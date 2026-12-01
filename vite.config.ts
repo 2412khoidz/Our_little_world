@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -13,6 +14,132 @@ const privateArtFiles = ['world.png', 'world-props.png', 'avatars.png', 'manifes
 const privateAudioDir = 'assets/private-audio/music';
 const privateAudioFiles = ['home_garden_theme.mp3', 'farm.mp3', 'blue_forest.mp3', 'beach.mp3', 'pet_care.mp3']
   .map((file) => privateAudioDir + '/' + file);
+
+function devMobileTransportOptimize(): Plugin {
+  return {
+    name: 'olw-dev-mobile-transport',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' || !req.url || req.url.startsWith('/api/dev-lan/events')) {
+          next();
+          return;
+        }
+        const acceptsGzip = String(req.headers['accept-encoding'] ?? '').includes('gzip');
+        const isDepChunk = req.url.startsWith('/node_modules/.vite/deps/');
+        const origWrite = res.write.bind(res);
+        const origEnd = res.end.bind(res);
+        const origWriteHead = res.writeHead.bind(res);
+        let chunks: Buffer[] | null = null;
+        let bypassed = false;
+        let pendingHead: { statusCode: number; statusMessage?: string } | null = null;
+
+        const toBuffer = (chunk: unknown, encOrCb?: unknown) =>
+          chunk instanceof Uint8Array
+            ? Buffer.from(chunk)
+            : Buffer.from(String(chunk), typeof encOrCb === 'string' ? (encOrCb as BufferEncoding) : 'utf8');
+
+        const shouldBuffer = () => {
+          if (bypassed || res.statusCode !== 200 || res.getHeader('content-encoding') || res.getHeader('transfer-encoding')) {
+            return false;
+          }
+          const ctype = String(res.getHeader('content-type') ?? '');
+          return /(?:javascript|ecmascript|json|text\/css|text\/html|svg)/i.test(ctype);
+        };
+
+        const restore = () => {
+          bypassed = true;
+          res.writeHead = origWriteHead;
+          res.write = origWrite;
+          res.end = origEnd;
+        };
+
+        const flushBypass = () => {
+          restore();
+          if (pendingHead) {
+            origWriteHead(pendingHead.statusCode, pendingHead.statusMessage as never);
+            pendingHead = null;
+          }
+          if (chunks?.length) {
+            for (const c of chunks) origWrite(c);
+            chunks = null;
+          }
+        };
+
+        res.writeHead = ((statusCode: number, reasonOrHeaders?: unknown, maybeHeaders?: unknown) => {
+          res.statusCode = statusCode;
+          if (typeof reasonOrHeaders === 'string') res.statusMessage = reasonOrHeaders;
+          const hdrs = typeof reasonOrHeaders === 'string' ? maybeHeaders : reasonOrHeaders;
+          if (hdrs && typeof hdrs === 'object') {
+            for (const [k, v] of Object.entries(hdrs as Record<string, unknown>)) {
+              if (v !== undefined) res.setHeader(k, v as string | number | readonly string[]);
+            }
+          }
+          pendingHead = { statusCode, statusMessage: typeof reasonOrHeaders === 'string' ? reasonOrHeaders : undefined };
+          if (!shouldBuffer()) flushBypass();
+          return res;
+        }) as typeof res.writeHead;
+
+        res.write = ((chunk: unknown, encodingOrCb?: unknown, cb?: unknown) => {
+          if (!bypassed && chunks === null) {
+            if (shouldBuffer()) chunks = [];
+            else flushBypass();
+          }
+          if (bypassed || chunks === null) {
+            return origWrite(chunk as never, encodingOrCb as never, cb as never);
+          }
+          chunks.push(toBuffer(chunk, encodingOrCb));
+          if (typeof encodingOrCb === 'function') (encodingOrCb as () => void)();
+          else if (typeof cb === 'function') (cb as () => void)();
+          return true;
+        }) as typeof res.write;
+
+        res.end = ((chunk?: unknown, encodingOrCb?: unknown, cb?: unknown) => {
+          const callback = typeof chunk === 'function' ? chunk : typeof encodingOrCb === 'function' ? encodingOrCb : typeof cb === 'function' ? cb : undefined;
+          if (!bypassed && chunks === null) {
+            if (shouldBuffer()) chunks = [];
+            else flushBypass();
+          }
+          if (bypassed || chunks === null) {
+            return origEnd(chunk as never, encodingOrCb as never, cb as never);
+          }
+          if (chunk !== undefined && typeof chunk !== 'function') {
+            chunks.push(toBuffer(chunk, encodingOrCb));
+          }
+          let body = Buffer.concat(chunks);
+          chunks = null;
+          if (isDepChunk) {
+            const ctype = String(res.getHeader('content-type') ?? '');
+            if (/javascript/i.test(ctype)) {
+              const marker = body.lastIndexOf('//# sourceMappingURL=data:');
+              if (marker > 0) body = body.subarray(0, marker);
+            }
+            if (req.url!.includes('?v=')) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            }
+          }
+          res.removeHeader('content-length');
+          res.removeHeader('transfer-encoding');
+          if (acceptsGzip && body.length >= 1024) {
+            const gz = gzipSync(body, { level: 4 });
+            res.setHeader('Content-Encoding', 'gzip');
+            res.setHeader('Vary', 'Accept-Encoding');
+            res.setHeader('Content-Length', String(gz.length));
+            restore();
+            if (pendingHead) origWriteHead(pendingHead.statusCode, pendingHead.statusMessage as never);
+            return origEnd(gz, callback as never);
+          }
+          res.setHeader('Content-Length', String(body.length));
+          restore();
+          if (pendingHead) origWriteHead(pendingHead.statusCode, pendingHead.statusMessage as never);
+          return origEnd(body, callback as never);
+        }) as typeof res.end;
+
+        next();
+      });
+    },
+  };
+}
 
 function approvedPublicAssets(privateBuild: boolean, existingPrivateAudio: readonly string[]): Plugin {
   const extraFiles = privateBuild ? [...privateArtFiles, ...existingPrivateAudio] : [];
@@ -61,6 +188,7 @@ export default defineConfig(({ command, mode }) => {
   build: { copyPublicDir: false },
   plugins: [
     react(),
+    devMobileTransportOptimize(),
     approvedPublicAssets(privateBuild, existingPrivateAudio),
     devLanServerPlugin({
       stateFilePath: process.env.OLW_DEV_LAN_STATE_FILE || undefined,

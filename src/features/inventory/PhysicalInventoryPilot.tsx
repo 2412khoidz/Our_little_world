@@ -261,7 +261,7 @@ export default function PhysicalInventoryPilot({
     const keyDown = (event: KeyboardEvent) => {
       pressedKeys.add(event.code);
       if (event.code !== shiftKey) cancelShift();
-      if (event.repeat || event.defaultPrevented) return;
+      if (event.repeat || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape' && open) {
         event.preventDefault();
         event.stopPropagation();

@@ -38,7 +38,7 @@ export function useDesktopHotbarPosition(
     };
     const pointerEnd = (event: PointerEvent) => { state.pointers.delete(event.pointerId); };
     const keyDown = (event: KeyboardEvent) => {
-      if (!selectionKey.test(event.code)) return;
+      if (event.isComposing || event.keyCode === 229 || !selectionKey.test(event.code)) return;
       state.keys.add(event.code);
       state.revision++;
     };

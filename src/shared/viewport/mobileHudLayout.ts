@@ -2,6 +2,7 @@ import type { JoystickMode } from './viewportPolicy';
 
 export const MOBILE_HUD_CONTROLS = {
   joystick: 'Di chuyển',
+  sprint: 'Chạy nhanh',
   primary: 'Tương tác',
   secondary: 'Thao tác phụ',
   social: 'Cảm xúc',
@@ -30,6 +31,7 @@ export function defaultMobileHud(orientation: HudOrientation, leftHanded = false
   const portrait = orientation === 'portrait';
   const points: Record<MobileHudControlId, [number, number]> = {
     joystick: [0.02, portrait ? 0.82 : 0.96],
+    sprint: [0.02, portrait ? 0.68 : 0.66],
     primary: [0.98, portrait ? 0.84 : 0.96],
     secondary: [portrait ? 0.75 : 0.89, portrait ? 0.84 : 0.96],
     social: [0.98, 0.02],

@@ -337,6 +337,7 @@ export class WorldScene extends Phaser.Scene {
     SHIFT: Phaser.Input.Keyboard.Key;
   };
   private joystickVector = { vx: 0, vy: 0 };
+  private touchSprint = false;
 
   private lastPortalAtMs = 0;
   private arrivedAtTile: { tileX: number; tileY: number } | null = null;
@@ -451,15 +452,22 @@ export class WorldScene extends Phaser.Scene {
     });
 
     if (this.input.keyboard) {
-      this.cursors = this.input.keyboard.createCursorKeys();
+      this.cursors = {
+        up: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP, false),
+        down: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN, false),
+        left: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT, false),
+        right: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT, false),
+        space: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false),
+        shift: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT, false),
+      };
       this.wasd = {
-        W: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
-        A: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
-        S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
-        D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
-        E: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E),
-        SPACE: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
-        SHIFT: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT),
+        W: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W, false),
+        A: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A, false),
+        S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S, false),
+        D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D, false),
+        E: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E, false),
+        SPACE: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false),
+        SHIFT: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT, false),
       };
       const keyEsc = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC, false);
       keyEsc.on('down', () => {
@@ -468,6 +476,7 @@ export class WorldScene extends Phaser.Scene {
           this.playLocalMoveAnim(false);
         }
       });
+      this.input.keyboard.clearCaptures();
     }
 
     this.createLocalAvatar();
@@ -482,7 +491,7 @@ export class WorldScene extends Phaser.Scene {
     if (import.meta.env.DEV) {
       this.mapDebugOverlay = new MapDebugOverlay(this);
       if (this.input.keyboard) {
-        const keyC = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C);
+        const keyC = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C, false);
         keyC.on('down', () => {
           const on = this.mapDebugOverlay?.toggle() ?? false;
           if (on) {
@@ -2418,7 +2427,14 @@ export class WorldScene extends Phaser.Scene {
       gameEventBus.on('cmd:set-paused', ({ paused, keepAnimating }) => {
         this.worldEnvironment?.setPaused(paused);
         this.paused = paused;
-        if (paused) this.cancelFarmTouch();
+        if (paused) {
+          this.cancelFarmTouch();
+          this.input.keyboard?.resetKeys();
+          if (this.input.keyboard) this.input.keyboard.enabled = false;
+        } else if (!this.renderSuspended && this.input.keyboard) {
+          this.input.keyboard.enabled = true;
+          this.input.keyboard.resetKeys();
+        }
         if (this.petCareMode) return;
         if (paused) this.emitLocalMovement('idle');
         if (paused && !keepAnimating) {
@@ -2426,6 +2442,9 @@ export class WorldScene extends Phaser.Scene {
         } else if (!this.renderSuspended) {
           if (this.scene.isPaused()) this.scene.resume();
         }
+      }),
+      gameEventBus.on('cmd:set-touch-sprint', (active) => {
+        this.touchSprint = active;
       }),
 
       gameEventBus.on('cmd:set-render-suspended', ({ suspended }) => {
@@ -3196,7 +3215,15 @@ export class WorldScene extends Phaser.Scene {
     let vx = this.joystickVector.vx;
     let vy = this.joystickVector.vy;
 
-    if (this.cursors && this.wasd) {
+    const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const typingEditable = Boolean(
+      activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable),
+    );
+    if (!typingEditable && this.cursors && this.wasd) {
       if (this.cursors.left.isDown || this.wasd.A.isDown) vx = -1;
       else if (this.cursors.right.isDown || this.wasd.D.isDown) vx = 1;
       if (this.cursors.up.isDown || this.wasd.W.isDown) vy = -1;
@@ -3210,7 +3237,7 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    const running = Boolean(this.wasd?.SHIFT.isDown);
+    const running = !typingEditable && Boolean(this.wasd?.SHIFT.isDown || this.touchSprint);
     const speed = 78 * (running ? 1.45 : 1) * (this.tilePx() >= 64 ? 2.5 : 1);
     const manualMag = Math.hypot(vx, vy);
 
@@ -4340,7 +4367,7 @@ export class WorldScene extends Phaser.Scene {
       ...position,
       vx,
       vy,
-      ...(anim === 'walk' ? { facing8: this.localFacing8, ...(this.wasd?.SHIFT.isDown ? { running: true } : {}) } : {}),
+      ...(anim === 'walk' ? { facing8: this.localFacing8, ...(this.wasd?.SHIFT.isDown || this.touchSprint ? { running: true } : {}) } : {}),
       anim,
       posture: this.localPosture,
       heldItemSku: this.heldItem.itemSku,

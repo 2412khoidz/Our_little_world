@@ -29,6 +29,27 @@ import {
   EMPTY_MOBILE_HUD, MOBILE_HUD_STORAGE_KEY, normalizeMobileHud, type MobileHudSettings,
 } from '../../shared/viewport/mobileHudLayout';
 
+type NavigatorKeyboardApi = Navigator & {
+  keyboard?: {
+    lock?: (keyCodes?: string[]) => Promise<void>;
+    unlock?: () => void;
+  };
+};
+
+function lockAppEscapeKey(): void {
+  const nav = typeof navigator !== 'undefined' ? (navigator as NavigatorKeyboardApi) : null;
+  void nav?.keyboard?.lock?.(['Escape']).catch(() => undefined);
+}
+
+function unlockAppFullscreenEscape(): void {
+  const nav = typeof navigator !== 'undefined' ? (navigator as NavigatorKeyboardApi) : null;
+  nav?.keyboard?.unlock?.();
+}
+
+function hasOpenModalDialog(): boolean {
+  return typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+}
+
 const STORAGE_ORIENTATION_KEY = 'olw:orientation-pref:v1';
 const STORAGE_JOYSTICK_MODE_KEY = 'olw:joystick-mode:v1';
 const STORAGE_JOYSTICK_VISIBLE_KEY = 'olw:joystick-visible:v1';
@@ -312,10 +333,12 @@ export function GlobalViewportProvider({
       setIsFullscreen(fs);
       if (fs) {
         setIsFocusExpanded(true);
+        if (fullscreenOwnerRef.current === 'app') lockAppEscapeKey();
         if (orientationPreference !== 'auto') {
           void applyNativeOrientationLock(orientationPreference);
         }
       } else {
+        unlockAppFullscreenEscape();
         setIsFocusExpanded(false);
         setOwner('none');
         activeMinigameIdsRef.current.clear();
@@ -427,11 +450,14 @@ export function GlobalViewportProvider({
       if (!ok) restoreAfterFailedRequest();
       else if (fullscreenOwnerRef.current === 'none' && getFullscreenElement() === target) {
         return exitDocumentFullscreen();
+      } else {
+        lockAppEscapeKey();
       }
     }).catch(restoreAfterFailedRequest);
   }, [canNativeFullscreen, layoutMode, rootRef, setOwner]);
 
   const exitAppFullscreen = useCallback(() => {
+    unlockAppFullscreenEscape();
     setIsFocusExpanded(false);
     setOwner(nextFullscreenOwnerOnExit(fullscreenOwnerRef.current, 'app'));
     activeMinigameIdsRef.current.clear();
@@ -456,7 +482,7 @@ export function GlobalViewportProvider({
       if (event.key === 'F11' && canNativeFullscreen && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) toggleAppFullscreen();
-      } else if (event.key === 'Escape' && fullscreenOwnerRef.current === 'app') {
+      } else if (event.key === 'Escape' && fullscreenOwnerRef.current === 'app' && !hasOpenModalDialog()) {
         // Native fullscreen may consume Escape before it reaches the page.
         event.preventDefault();
         exitAppFullscreen();

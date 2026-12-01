@@ -1,3 +1,4 @@
+import { Footprints } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { gameEventBus, type NearbyInteractable } from '../../game/eventBus';
 import {
@@ -74,6 +75,13 @@ export function GameViewport({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [nearby, setNearby] = useState<NearbyInteractable | null>(null);
+  const [touchSprint, setTouchSprint] = useState(false);
+
+  useEffect(() => {
+    gameEventBus.emit('cmd:set-touch-sprint', touchSprint && showJoystick && !decorateActive && !isModalOpen && !petCareActive);
+  }, [touchSprint, showJoystick, decorateActive, isModalOpen, petCareActive]);
+
+  useEffect(() => () => gameEventBus.emit('cmd:set-touch-sprint', false), []);
   const [livingPetTelemetry, setLivingPetTelemetry] = useState<LivingPetDevTelemetry | null>(null);
 
   // Dynamically import Phaser only when rendering game stage (keeps initial shell lean)
@@ -278,6 +286,23 @@ export function GameViewport({
         layoutMode={hudLayoutMode}
       />
       </MobileHudControl>
+
+      {showJoystick && !decorateActive && !isModalOpen && !petCareActive && (
+        <MobileHudControl id="sprint">
+          <button
+            type="button"
+            className="olw-mobile-sprint-btn"
+            data-testid="btn-mobile-sprint"
+            aria-pressed={touchSprint}
+            aria-label={touchSprint ? 'Tắt chạy nhanh' : 'Bật chạy nhanh'}
+            onPointerDown={(event) => { event.stopPropagation(); }}
+            onClick={() => setTouchSprint((prev) => !prev)}
+          >
+            <Footprints size={18} strokeWidth={2.2} aria-hidden="true" />
+            <span>Chạy</span>
+          </button>
+        </MobileHudControl>
+      )}
     </div>
   );
 }

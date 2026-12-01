@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
-import { ArrowLeftRight, Backpack, Hand, Heart, MousePointer2, X } from 'lucide-react';
+import { ArrowLeftRight, Backpack, Footprints, Hand, Heart, MousePointer2, X } from 'lucide-react';
 import {
   defaultMobileHud, MOBILE_HUD_CONTROLS, MOBILE_HUD_IDS, resolveHudBoxes,
   type HudControl, type HudOrientation, type MobileHudControlId, type MobileHudSettings,
@@ -85,7 +85,8 @@ export function MobileHudEditor({ settings, orientation, joystickMode, onSave, o
                       id === 'recall' ? <img src="/assets/ui/hybrid/emotes/cat_happy.png" alt="" /> :
                       id === 'trade' ? <ArrowLeftRight /> : id === 'social' ? <Heart /> :
                         id === 'backpack' ? <Backpack /> : id === 'quickExit' ? <X /> :
-                          id === 'primary' ? <Hand /> : <MousePointer2 />}
+                          id === 'sprint' ? <Footprints /> :
+                            id === 'primary' ? <Hand /> : <MousePointer2 />}
                 </button>
               );
             })}

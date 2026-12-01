@@ -5,6 +5,8 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { ensureCloudflaredBinary, waitForTunnelReadiness } from './olwTunnelBinary.mjs';
 
+const upstreamAgent = new http.Agent({ keepAlive: true, maxSockets: 64 });
+
 const COOKIE_NAME = 'olw_remote_share';
 const DEFAULT_TTL_MS = 12 * 60 * 60 * 1000;
 const GLOBAL_KEY = '__OLW_REMOTE_SHARE_STATE__';
@@ -345,9 +347,13 @@ function bindProxyServer(sessionRef) {
         'x-forwarded-host': String(req.headers.host ?? ''),
         'x-forwarded-proto': isHttpsRequest(req, session) ? 'https' : 'http',
       };
-      delete targetHeaders['accept-encoding'];
-
       const isSseStream = parsed.pathname.startsWith('/api/dev-lan/events');
+      const clientEnc = String(req.headers['accept-encoding'] ?? '');
+      if (!isSseStream && clientEnc.includes('gzip')) {
+        targetHeaders['accept-encoding'] = 'gzip';
+      } else {
+        delete targetHeaders['accept-encoding'];
+      }
       if (isSseStream) {
         req.setTimeout?.(0);
         res.setTimeout?.(0);
@@ -362,6 +368,7 @@ function bindProxyServer(sessionRef) {
           path: rawUrl,
           method: req.method,
           headers: targetHeaders,
+          agent: upstreamAgent,
         },
         (proxyRes) => {
           const outHeaders = { ...proxyRes.headers };

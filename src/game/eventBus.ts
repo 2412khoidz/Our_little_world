@@ -93,6 +93,7 @@ export interface GameEventMap {
   'cmd:remote-presence': PresencePayload[];
   'cmd:set-decorate': DecorateStatePayload;
   'cmd:set-joystick': { vx: number; vy: number };
+  'cmd:set-touch-sprint': boolean;
   'cmd:trigger-interact': undefined;
   'cmd:interact-npc': undefined;
   'cmd:set-active-npc-dialogue': { npcId: string | null };
