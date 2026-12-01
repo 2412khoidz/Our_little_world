@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Our Little World — ADV.1 Visual Novel Prototype V1</title>
+<style>
+  :root {
+    --bg-ink: #1b120e;
+    --cream: #fff7eb;
+    --cream-deep: #f3e2c7;
+    --rose-warm: #d96b7c;
+    --gold: #d9a34a;
+    --gold-bright: #ffe199;
+    --burgundy: #3d1d22;
+    --burgundy-glass: rgba(38, 19, 22, 0.86);
+    --text-main: #fff8ee;
+    --text-dim: #e3cab4;
+    --ink-dark: #3b2217;
+    --safe-shadow: 0 18px 50px rgba(10, 4, 3, 0.55);
+    --font-serif: "Palatino Linotype", "Book Antiqua", Georgia, "Times New Roman", serif;
+    --font-ui: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #140c0a;
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Outer Preview Frame for Desktop / Mobile Landscape / Mobile Portrait inspection */
+  .proto-shell {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: radial-gradient(circle at top, #2c1816 0%, #140c0a 75%);
+  }
+
+  .proto-bar {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 14px;
+    background: rgba(25, 14, 12, 0.94);
+    border-bottom: 1px solid rgba(217, 163, 74, 0.35);
+    z-index: 40;
+    font-size: 12.5px;
+  }
+
+  .proto-bar__group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .proto-title {
+    font-weight: 700;
+    color: var(--gold-bright);
+    letter-spacing: 0.02em;
+    margin-right: 6px;
+  }
+
+  .chip-btn {
+    border: 1px solid rgba(217, 163, 74, 0.42);
+    background: rgba(66, 36, 31, 0.72);
+    color: #f9ebd8;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+  }
+  .chip-btn:hover { background: rgba(105, 55, 45, 0.9); border-color: var(--gold-bright); }
+  .chip-btn.is-active {
+    background: linear-gradient(135deg, #c97d3c 0%, #9b4553 100%);
+    border-color: var(--gold-bright);
+    color: #fffaf2;
+    box-shadow: 0 0 12px rgba(217, 163, 74, 0.35);
+  }
+
+  .audit-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(34, 65, 47, 0.78);
+    border: 1px solid #65c18c;
+    color: #dfffe9;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .stage-viewport-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .stage-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 1400px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 2px solid rgba(217, 163, 74, 0.45);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+    background: #1f1410;
+    transition: width 240ms ease, height 240ms ease;
+  }
+  .stage-frame[data-preview="mobile-landscape"] {
+    width: min(932px, 100%);
+    height: min(430px, 100%);
+  }
+  .stage-frame[data-preview="mobile-portrait"] {
+    width: min(410px, 100%);
+    height: min(780px, 100%);
+  }
+
+  /* 7-Layer ADV Architecture */
+  /* Layer 1 + 2: Camera Transform around center origin */
+  .adv-camera {
+    position: absolute;
+    inset: -6%;
+    transform-origin: 50% 50%;
+    transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1), filter 360ms ease;
+  }
+  .stage-frame[data-tier="quick"] .adv-camera {
+    transition-duration: 180ms;
+  }
+
+  .adv-backdrop-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .adv-world-dimmer {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 38%, rgba(255, 206, 152, 0.08) 0%, rgba(24, 11, 13, 0.58) 100%);
+    backdrop-filter: blur(2.5px);
+    transition: opacity 320ms ease;
+  }
+  .stage-frame[data-tier="cinematic"] .adv-world-dimmer {
+    background: radial-gradient(circle at 50% 40%, rgba(255, 210, 165, 0.14) 0%, rgba(16, 7, 10, 0.72) 100%);
+    backdrop-filter: blur(4px);
+  }
+
+  .adv-fade-curtain {
+    position: absolute;
+    inset: 0;
+    background: #13090a;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 340ms ease;
+    z-index: 25;
+  }
+  .adv-fade-curtain.is-black { opacity: 1; }
+
+  /* Cinematic letterbox bars */
+  .adv-letterbox {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    background: linear-gradient(180deg, rgba(14, 7, 8, 0.94), rgba(14, 7, 8, 0.72));
+    z-index: 14;
+    transition: height 320ms ease;
+    pointer-events: none;
+  }
+  .adv-letterbox--top { top: 0; }
+  .adv-letterbox--bottom { bottom: 0; }
+  .stage-frame[data-tier="cinematic"] .adv-letterbox { height: 34px; }
+
+  /* Layer 3: Portrait Stage */
+  .adv-portrait-stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .adv-portrait-slot {
+    position: absolute;
+    bottom: 92px;
+    width: clamp(230px, 28%, 350px);
+    height: clamp(320px, 72%, 520px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transition:
+      opacity 360ms ease,
+      transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 320ms ease;
+  }
+  .adv-portrait-slot[data-slot="left"] { left: 6%; }
+  .adv-portrait-slot[data-slot="center"] { left: 50%; transform: translateX(-50%); }
+  .adv-portrait-slot[data-slot="right"] { right: 6%; }
+
+  .adv-portrait-slot[data-state="hidden"] {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+  }
+  .adv-portrait-slot[data-slot="center"][data-state="hidden"] {
+    transform: translate(-50%, 22px) scale(0.96);
+  }
+  .adv-portrait-slot[data-state="dim"] {
+    opacity: 0.92;
+    filter: brightness(0.72) saturate(0.82);
+    transform: translateY(4px) scale(0.97);
+  }
+  .adv-portrait-slot[data-slot="center"][data-state="dim"] {
+    transform: translate(-50%, 4px) scale(0.97);
+  }
+  .adv-portrait-slot[data-state="active"] {
+    opacity: 1;
+    filter: brightness(1.03) drop-shadow(0 16px 26px rgba(18, 6, 8, 0.55));
+    transform: translateY(-4px) scale(1.03);
+    z-index: 6;
+  }
+  .adv-portrait-slot[data-slot="center"][data-state="active"] {
+    transform: translate(-50%, -4px) scale(1.03);
+  }
+
+  .stage-frame[data-tier="quick"] .adv-portrait-slot {
+    bottom: 120px;
+    width: clamp(160px, 20%, 230px);
+    height: clamp(220px, 50%, 320px);
+  }
+
+  .portrait-card-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .portrait-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    transition: opacity 220ms ease;
+  }
+
+  .missing-sprite-fallback {
+    width: 82%;
+    height: 76%;
+    margin-bottom: 18px;
+    border-radius: 22px;
+    border: 2px dashed #ffca63;
+    background: linear-gradient(180deg, rgba(64, 34, 30, 0.9), rgba(29, 15, 16, 0.95));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 18px;
+    text-align: center;
+    color: #ffe8bd;
+    box-shadow: var(--safe-shadow);
+  }
+  .missing-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.22);
+    border: 1px solid #fbbf24;
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Layer 4: Atmospheric Particles Canvas */
+  #vfxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  /* Couple Mode Companion Status Chip */
+  .couple-chip {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    z-index: 16;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(34, 18, 20, 0.84);
+    border: 1px solid rgba(255, 198, 211, 0.52);
+    color: #ffeaf0;
+    font-size: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(8px);
+    transition: opacity 200ms ease;
+  }
+  .stage-frame[data-tier="cinematic"] .couple-chip { top: 44px; }
+  .couple-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #6ee7b7;
+    box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.2);
+  }
+
+  /* Layer 5 & 6: Dialogue Glass Box + Quick Menu */
+  .adv-ui-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 16px 24px 20px;
+    pointer-events: none;
+    transition: opacity 240ms ease, transform 240ms ease;
+  }
+  .stage-frame[data-hidden-ui="true"] .adv-ui-layer {
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+  }
+
+  .adv-restore-hint {
+    position: absolute;
+    bottom: 14px;
+    right: 18px;
+    z-index: 22;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(25, 14, 15, 0.8);
+    border: 1px solid rgba(255, 225, 153, 0.45);
+    color: #ffedc7;
+    font-size: 12px;
+    cursor: pointer;
+    display: none;
+  }
+  .stage-frame[data-hidden-ui="true"] .adv-restore-hint { display: inline-flex; }
+
+  .adv-dialogue-shell {
+    position: relative;
+    width: min(980px, 100%);
+    margin: 0 auto;
+    pointer-events: auto;
+  }
+  .stage-frame[data-tier="quick"] .adv-dialogue-shell {
+    width: min(760px, 100%);
+  }
+
+  .adv-top-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 14px;
+    margin-bottom: -1px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* FAVORITE / Yuzusoft / SAGA PLANETS inspired nameplate */
+  .adv-nameplate {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 20px 6px 16px;
+    border-radius: 14px 18px 0 0;
+    background: linear-gradient(135deg, rgba(84, 33, 42, 0.96) 0%, rgba(45, 21, 25, 0.96) 100%);
+    border: 1.5px solid rgba(244, 198, 120, 0.72);
+    border-bottom: none;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3);
+  }
+  .adv-nameplate__dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: radial-gradient(circle, #ffe6a7 0%, #d9824a 100%);
+    box-shadow: 0 0 8px #ffd88a;
+  }
+  .adv-nameplate__name {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff5e1;
+    letter-spacing: 0.02em;
+  }
+  .adv-nameplate__role {
+    font-size: 11.5px;
+    color: #f6c993;
+    opacity: 0.9;
+  }
+
+  .adv-quick-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px 8px;
+    border-radius: 12px 12px 0 0;
+    background: rgba(34, 17, 20, 0.88);
+    border: 1px solid rgba(244, 198, 120, 0.42);
+    border-bottom: none;
+  }
+
+  .q-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #f7dfc1;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .q-btn:hover { background: rgba(255, 224, 165, 0.14); color: #fff8eb; }
+  .q-btn.is-on {
+    background: rgba(217, 117, 74, 0.34);
+    border-color: #f7c572;
+    color: #fff2ce;
+  }
+
+  /* Glass dialogue pane */
+  .adv-textbox {
+    position: relative;
+    min-height: 148px;
+    padding: 20px 28px 18px;
+    border-radius: 18px;
+    border-top-left-radius: 4px;
+    background:
+      linear-gradient(180deg, rgba(46, 22, 26, 0.9) 0%, rgba(27, 13, 16, 0.94) 100%);
+    border: 1.5px solid rgba(244, 198, 120, 0.65);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 236, 196, 0.14),
+      inset 0 18px 36px rgba(255, 198, 150, 0.06),
+      0 20px 44px rgba(8, 2, 4, 0.62);
+    backdrop-filter: blur(12px);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .stage-frame[data-tier="quick"] .adv-textbox {
+    min-height: 112px;
+    padding: 14px 20px;
+  }
+
+  .filigree {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+    opacity: 0.78;
+  }
+  .filigree--tl { top: 6px; left: 6px; }
+  .filigree--tr { top: 6px; right: 6px; transform: scaleX(-1); }
+  .filigree--bl { bottom: 6px; left: 6px; transform: scaleY(-1); }
+  .filigree--br { bottom: 6px; right: 6px; transform: scale(-1); }
+
+  .adv-text {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 19px;
+    line-height: 1.62;
+    color: #fff9f0;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    min-height: 62px;
+    padding-right: 16px;
+  }
+  .stage-frame[data-tier="quick"] .adv-text {
+    font-size: 16.5px;
+    min-height: 44px;
+  }
+
+  .adv-textbox__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 11.5px;
+    color: #e6c6a4;
+  }
+
+  .adv-vars-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    opacity: 0.92;
+  }
+  .adv-var-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 224, 178, 0.11);
+    border: 1px solid rgba(255, 212, 148, 0.25);
+  }
+
+  .adv-next-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--gold-bright);
+    font-weight: 700;
+  }
+  .petal-pulse {
+    display: inline-block;
+    animation: petalBounce 1.1s ease-in-out infinite;
+  }
+  @keyframes petalBounce {
+    0%, 100% { transform: translateY(0) scale(1); opacity: 0.75; }
+    50% { transform: translateY(3px) scale(1.12); opacity: 1; }
+  }
+
+  /* Layer 7: Branching Choices Overlay */
+  .adv-choices-overlay {
+    position: absolute;
+    inset: 0 0 185px 0;
+    z-index: 18;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 18px;
+    background: radial-gradient(circle, rgba(24, 10, 12, 0.42) 0%, transparent 72%);
+  }
+  .choice-card {
+    width: min(520px, 94%);
+    padding: 13px 20px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(244, 198, 120, 0.76);
+    background: linear-gradient(135deg, rgba(66, 29, 35, 0.95) 0%, rgba(36, 16, 20, 0.96) 100%);
+    color: #fff6e8;
+    font-family: var(--font-ui);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+  }
+  .choice-card:hover {
+    transform: translateY(-2px);
+    border-color: #ffe8ab;
+    background: linear-gradient(135deg, rgba(114, 48, 55, 0.98) 0%, rgba(58, 25, 29, 0.98) 100%);
+  }
+  .choice-tag {
+    flex: 0 0 auto;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(244, 198, 120, 0.2);
+    border: 1px solid rgba(244, 198, 120, 0.55);
+    color: #ffe3a8;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Sub-modals (Backlog, Config, Isolated Shop Handoff) */
+  .adv-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: rgba(15, 7, 8, 0.72);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .adv-modal-backdrop.is-open { display: flex; }
+
+  .adv-modal {
+    width: min(620px, 100%);
+    max-height: 86%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #351b1f 0%, #211013 100%);
+    border: 1.5px solid rgba(244, 198, 120, 0.68);
+    box-shadow: var(--safe-shadow);
+    color: #fff6ea;
+  }
+  .adv-modal__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(244, 198, 120, 0.25);
+  }
+  .adv-modal__head h3 { margin: 0; font-size: 16px; color: var(--gold-bright); }
+  .adv-modal__body {
+    padding: 16px 18px;
+    overflow-y: auto;
+    display: grid;
+    gap: 12px;
+  }
+
+  .backlog-entry {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 244, 228, 0.06);
+    border-left: 3px solid var(--gold);
+  }
+  .backlog-entry__who { font-weight: 700; color: #ffdda1; font-size: 13px; margin-bottom: 4px; }
+  .backlog-entry__line { font-family: var(--font-serif); font-size: 14.5px; line-height: 1.5; }
+
+  .cfg-row {
+    display: grid;
+    grid-template-columns: 160px 1fr 48px;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+  .cfg-row input[type="range"] { width: 100%; accent-color: #e5a952; }
+
+  .handoff-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+  }
+  .shop-card {
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 244, 224, 0.08);
+    border: 1px solid rgba(244, 198, 120, 0.35);
+    display: grid;
+    gap: 6px;
+  }
+  .shop-card button {
+    border: none;
+    border-radius: 8px;
+    padding: 7px 10px;
+    background: linear-gradient(135deg, #d78b43, #ad5358);
+    color: #fffaf2;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Mobile Portrait & Landscape Responsiveness */
+  .stage-frame[data-preview="mobile-portrait"] .adv-portrait-slot[data-slot="left"],
+  .stage-frame[data-preview="mobile-portrait"] .adv-portrait-slot[data-slot="right"] {
+    width: 46%;
+    height: 46%;
+    bottom: 245px;
+  }
+  .stage-frame[data-preview="mobile-portrait"] .adv-portrait-slot[data-slot="center"] {
+    width: 68%;
+    height: 52%;
+    bottom: 245px;
+  }
+  .stage-frame[data-preview="mobile-portrait"] .adv-top-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 0;
+  }
+  .stage-frame[data-preview="mobile-portrait"] .adv-quick-menu {
+    border-radius: 10px;
+    justify-content: center;
+  }
+  .stage-frame[data-preview="mobile-portrait"] .adv-textbox {
+    padding: 14px 16px;
+    min-height: 150px;
+  }
+  .stage-frame[data-preview="mobile-portrait"] .adv-text {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .stage-frame[data-preview="mobile-portrait"] .adv-choices-overlay {
+    inset: 0 0 245px 0;
+  }
+
+  .stage-frame[data-preview="mobile-landscape"] .adv-portrait-slot {
+    bottom: 72px;
+    width: 24%;
+    height: 76%;
+  }
+  .stage-frame[data-preview="mobile-landscape"] .adv-ui-layer {
+    padding: 8px 14px 10px;
+  }
+  .stage-frame[data-preview="mobile-landscape"] .adv-textbox {
+    min-height: 102px;
+    padding: 12px 18px;
+  }
+  .stage-frame[data-preview="mobile-landscape"] .adv-text {
+    font-size: 15.5px;
+    min-height: 40px;
+  }
+  .stage-frame[data-preview="mobile-landscape"] .adv-choices-overlay {
+    inset: 0 0 132px 0;
+  }
+
+  @media (max-width: 720px) {
+    .proto-bar { padding: 6px 8px; }
+    .adv-ui-layer { padding: 10px 10px 12px; }
+    .adv-textbox { padding: 14px 16px; }
+    .adv-text { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="proto-shell">
+  <!-- Top Inspection / Demo Controls -->
+  <header class="proto-bar">
+    <div class="proto-bar__group">
+      <span class="proto-title">OLW · ADV.1 Prototype V1</span>
+      <button class="chip-btn" data-tier-btn="quick" onclick="setTier('quick')">Quick</button>
+      <button class="chip-btn is-active" data-tier-btn="adv" onclick="setTier('adv')">ADV</button>
+      <button class="chip-btn" data-tier-btn="cinematic" onclick="setTier('cinematic')">Cinematic</button>
+      <span style="opacity:.4">|</span>
+      <button class="chip-btn is-active" data-ctx-btn="solo" onclick="setContextMode('solo')">Solo</button>
+      <button class="chip-btn" data-ctx-btn="couple" onclick="setContextMode('couple')">Couple</button>
+      <span style="opacity:.4">|</span>
+      <button class="chip-btn" id="btnFallbackDemo" onclick="toggleMissingFallback()">Demo thiếu sprite: Tắt</button>
+      <button class="chip-btn" onclick="resetScenario()">Chơi lại từ đầu</button>
+    </div>
+
+    <div class="proto-bar__group">
+      <button class="chip-btn is-active" data-prev-btn="desktop" onclick="setPreview('desktop')">Desktop</button>
+      <button class="chip-btn" data-prev-btn="mobile-landscape" onclick="setPreview('mobile-landscape')">Mobile Ngang</button>
+      <button class="chip-btn" data-prev-btn="mobile-portrait" onclick="setPreview('mobile-portrait')">Mobile Dọc</button>
+      <div class="audit-pill" id="auditPill" data-testid="side-effect-audit">
+        <span>Giao dịch gameplay đã thực thi:</span>
+        <strong id="auditCount">0</strong>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage-viewport-wrap">
+    <section class="stage-frame" id="stageFrame" data-tier="adv" data-preview="desktop" data-hidden-ui="false">
+      <!-- Layer 1 + 2: Camera Transform + Cozy Sunset Farm Scene -->
+      <div class="adv-camera" id="advCamera">
+        <svg class="adv-backdrop-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="skySunset" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3c2647" />
+              <stop offset="38%" stop-color="#8b425c" />
+              <stop offset="72%" stop-color="#e5885c" />
+              <stop offset="100%" stop-color="#ffcf86" />
+            </linearGradient>
+            <radialGradient id="sunGlow" cx="50%" cy="62%" r="42%">
+              <stop offset="0%" stop-color="#fff4c4" stop-opacity="0.95" />
+              <stop offset="40%" stop-color="#ffab66" stop-opacity="0.45" />
+              <stop offset="100%" stop-color="#ff8a65" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#5d3f52" />
+              <stop offset="100%" stop-color="#3b2633" />
+            </linearGradient>
+            <linearGradient id="fieldWarm" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#556b3f" />
+              <stop offset="100%" stop-color="#2e3f25" />
+            </linearGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#skySunset)" />
+          <circle cx="640" cy="390" r="320" fill="url(#sunGlow)" />
+          <circle cx="640" cy="395" r="78" fill="#fff2b8" opacity="0.88" />
+          <!-- Distant hills -->
+          <path d="M0 440 Q260 355 540 420 T1060 390 T1280 430 L1280 720 L0 720 Z" fill="url(#hillFar)" opacity="0.82" />
+          <!-- Farm ground -->
+          <path d="M0 495 Q640 460 1280 495 L1280 720 L0 720 Z" fill="url(#fieldWarm)" />
+          <!-- Cozy Wooden Barn -->
+          <g transform="translate(885, 295)">
+            <rect x="20" y="95" width="240" height="145" rx="6" fill="#6f372d" stroke="#3a1c17" stroke-width="4" />
+            <polygon points="0,102 140,12 280,102" fill="#8f4538" stroke="#3a1c17" stroke-width="4" />
+            <rect x="98" y="138" width="84" height="102" rx="4" fill="#4b241c" stroke="#d8a25e" stroke-width="3" />
+            <line x1="98" y1="138" x2="182" y2="240" stroke="#7d4430" stroke-width="3" />
+            <line x1="182" y1="138" x2="98" y2="240" stroke="#7d4430" stroke-width="3" />
+            <rect x="122" y="54" width="36" height="36" rx="4" fill="#ffdf8a" opacity="0.92" />
+          </g>
+          <!-- Soil beds & lantern posts -->
+          <g fill="#5b3b28" stroke="#3b2317" stroke-width="2">
+            <rect x="115" y="535" width="320" height="28" rx="8" />
+            <rect x="135" y="578" width="320" height="28" rx="8" />
+            <rect x="155" y="622" width="320" height="28" rx="8" />
+          </g>
+          <!-- Warm farm lanterns -->
+          <g>
+            <rect x="492" y="420" width="8" height="118" fill="#4a281d" />
+            <circle cx="496" cy="414" r="15" fill="#ffd97d" opacity="0.95" />
+            <circle cx="496" cy="414" r="46" fill="#ffd470" opacity="0.24" />
+          </g>
+          <!-- Sprouts -->
+          <g fill="#8ee07a">
+            <circle cx="170" cy="542" r="7" /><circle cx="235" cy="542" r="7" /><circle cx="300" cy="542" r="7" />
+            <circle cx="190" cy="585" r="7" /><circle cx="255" cy="585" r="7" /><circle cx="320" cy="585" r="7" />
+          </g>
+        </svg>
+        <div class="adv-world-dimmer"></div>
+      </div>
+
+      <!-- Layer 3: Portrait Stage -->
+      <div class="adv-portrait-stage" id="portraitStage">
+        <div class="adv-portrait-slot" data-slot="left" id="slot-left" data-state="hidden"></div>
+        <div class="adv-portrait-slot" data-slot="center" id="slot-center" data-state="hidden"></div>
+        <div class="adv-portrait-slot" data-slot="right" id="slot-right" data-state="hidden"></div>
+      </div>
+
+      <!-- Layer 4: Floating sunset petals -->
+      <canvas id="vfxCanvas"></canvas>
+
+      <!-- Cinematic letterbox & fade curtain -->
+      <div class="adv-letterbox adv-letterbox--top"></div>
+      <div class="adv-letterbox adv-letterbox--bottom"></div>
+      <div class="adv-fade-curtain" id="fadeCurtain"></div>
+
+      <!-- Couple Sync Chip (Non-blocking multiplayer indicator) -->
+      <div class="couple-chip" id="coupleChip" style="display:none">
+        <span class="couple-dot"></span>
+        <span><strong>Nắng</strong> đang đứng cạnh giếng nước · thế giới vẫn chạy trực tiếp</span>
+      </div>
+
+      <!-- Hidden UI Restore Button -->
+      <button class="adv-restore-hint" onclick="toggleHideUi(false)">Hiện lại khung thoại (H / Click)</button>
+
+      <!-- Layer 7: Branching Choices -->
+      <div class="adv-choices-overlay" id="choicesOverlay" style="display:none"></div>
+
+      <!-- Layer 5 & 6: Dialogue Glass + Quick Menu -->
+      <div class="adv-ui-layer" id="uiLayer">
+        <div class="adv-dialogue-shell">
+          <div class="adv-top-row">
+            <div class="adv-nameplate" id="nameplate">
+              <span class="adv-nameplate__dot"></span>
+              <span class="adv-nameplate__name" id="speakerName">Bác Hai</span>
+              <span class="adv-nameplate__role" id="speakerRole">Chủ vườn & Tiệm hạt giống</span>
+            </div>
+            <div class="adv-quick-menu">
+              <button class="q-btn" onclick="openBacklog()">Nhật ký</button>
+              <button class="q-btn" id="btnAuto" onclick="toggleAuto()">Auto</button>
+              <button class="q-btn" id="btnSkip" onclick="toggleSkip()">Skip đã đọc</button>
+              <button class="q-btn" onclick="toggleHideUi(true)">Ẩn khung (H)</button>
+              <button class="q-btn" onclick="openConfig()">Cài đặt</button>
+              <button class="q-btn" onclick="openHandoffModal('manual_preview')">Tiệm hạt</button>
+            </div>
+          </div>
+
+          <div class="adv-textbox" id="advTextbox" onclick="handleTextboxAdvance()">
+            <svg class="filigree filigree--tl" viewBox="0 0 24 24"><path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" stroke-width="1.6"/></svg>
+            <svg class="filigree filigree--tr" viewBox="0 0 24 24"><path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" stroke-width="1.6"/></svg>
+            <svg class="filigree filigree--bl" viewBox="0 0 24 24"><path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" stroke-width="1.6"/></svg>
+            <svg class="filigree filigree--br" viewBox="0 0 24 24"><path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" stroke-width="1.6"/></svg>
+
+            <p class="adv-text" id="dialogueText"></p>
+
+            <div class="adv-textbox__footer">
+              <div class="adv-vars-strip" id="varsStrip"></div>
+              <div class="adv-next-indicator" id="nextIndicator">
+                <span id="nextHintText">Nhấn / Space để tiếp</span>
+                <span class="petal-pulse">✿</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Backlog -->
+      <div class="adv-modal-backdrop" id="backlogModal">
+        <div class="adv-modal" role="dialog" aria-modal="true" aria-label="Nhật ký hội thoại">
+          <div class="adv-modal__head">
+            <h3>Nhật ký hội thoại (Backlog — chỉ đọc, không chạy lại hiệu ứng)</h3>
+            <button class="chip-btn" onclick="closeModals()">Đóng (Esc)</button>
+          </div>
+          <div class="adv-modal__body" id="backlogBody"></div>
+        </div>
+      </div>
+
+      <!-- Modal: Config -->
+      <div class="adv-modal-backdrop" id="configModal">
+        <div class="adv-modal" role="dialog" aria-modal="true" aria-label="Cài đặt trình diễn">
+          <div class="adv-modal__head">
+            <h3>Cài đặt Visual Novel & Âm thanh</h3>
+            <button class="chip-btn" onclick="closeModals()">Đóng (Esc)</button>
+          </div>
+          <div class="adv-modal__body">
+            <div class="cfg-row">
+              <label for="rngSpeed">Tốc độ gõ chữ</label>
+              <input id="rngSpeed" type="range" min="15" max="90" value="48" oninput="updateConfig()" />
+              <span id="valSpeed">48/s</span>
+            </div>
+            <div class="cfg-row">
+              <label for="rngAuto">Trễ Auto (ms)</label>
+              <input id="rngAuto" type="range" min="700" max="3200" step="100" value="1500" oninput="updateConfig()" />
+              <span id="valAuto">1500</span>
+            </div>
+            <div class="cfg-row">
+              <label for="rngBgm">Âm lượng BGM</label>
+              <input id="rngBgm" type="range" min="0" max="100" value="40" oninput="updateConfig()" />
+              <span id="valBgm">40%</span>
+            </div>
+            <div class="cfg-row">
+              <label for="rngSfx">Âm lượng SFX</label>
+              <input id="rngSfx" type="range" min="0" max="100" value="65" oninput="updateConfig()" />
+              <span id="valSfx">65%</span>
+            </div>
+            <div class="cfg-row">
+              <label for="rngVoice">Âm giọng thoại</label>
+              <input id="rngVoice" type="range" min="0" max="100" value="55" oninput="updateConfig()" />
+              <span id="valVoice">55%</span>
+            </div>
+            <p style="margin:4px 0 0;font-size:12px;color:#dfc2a1">
+              Phím tắt: <b>Space / Enter</b> (hoàn tất câu 1 → sang câu 2), <b>H</b> (ẩn khung), <b>L</b> (Nhật ký), <b>Esc</b> (đóng cửa sổ).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Isolated Shop Handoff -->
+      <div class="adv-modal-backdrop" id="handoffModal">
+        <div class="adv-modal" role="dialog" aria-modal="true" aria-label="Handoff Tiệm Hạt Giống Bác Hai">
+          <div class="adv-modal__head">
+            <h3>Tiệm Hạt Giống Bác Hai (Handoff cô lập khỏi hội thoại)</h3>
+            <button class="chip-btn" onclick="closeModals()">Quay lại cảnh (Esc)</button>
+          </div>
+          <div class="adv-modal__body">
+            <p id="handoffSummary" style="margin:0;font-size:13.5px;color:#ffe6bf"></p>
+            <div class="handoff-grid">
+              <div class="shop-card">
+                <strong>Hạt Dâu Hoàng Hôn</strong>
+                <span style="font-size:12px;color:#ecd0b0">Ưu đãi từ cuộc trò chuyện: giảm 20%</span>
+                <button data-testid="btn-commit-buy-strawberry" onclick="commitShopTransaction('Hạt Dâu Hoàng Hôn', 24)">Xác nhận mua · 24 xu</button>
+              </div>
+              <div class="shop-card">
+                <strong>Hạt Cúc Vàng Mùa Thu</strong>
+                <span style="font-size:12px;color:#ecd0b0">Hợp luống mới cuốc sát nhà kính</span>
+                <button data-testid="btn-commit-buy-daisy" onclick="commitShopTransaction('Hạt Cúc Vàng Mùa Thu', 18)">Xác nhận mua · 18 xu</button>
+              </div>
+            </div>
+            <p id="handoffReceipt" style="margin:0;font-size:12.5px;color:#9cf0b6;min-height:18px"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// ========== 1. Vietnamese Grapheme Safe Slicer ==========
+const graphemeSegmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
+  ? new Intl.Segmenter('vi', { granularity: 'grapheme' })
+  : null;
+
+function splitGraphemes(text) {
+  if (graphemeSegmenter) {
+    return Array.from(graphemeSegmenter.segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+// ========== 2. Layered Vector Character Bust Builder (5 Expressions) ==========
+const CHAR_PALETTES = {
+  bac_hai: {
+    name: 'Bác Hai',
+    role: 'Chủ vườn & Tiệm hạt giống',
+    skin: '#ebc09b', skinShadow: '#cfa07a',
+    hair: '#4a352a', hairHighlight: '#7c5d4c',
+    outfit: '#6d4c3d', shirt: '#f6ebd9', accent: '#d89b48',
+    glasses: true, hat: true, voiceHz: 185,
+  },
+  may: {
+    name: 'Mây',
+    role: 'Nông dân mới của thung lũng',
+    skin: '#f8d9c4', skinShadow: '#e2b39b',
+    hair: '#3e2d38', hairHighlight: '#6b4d5d',
+    outfit: '#3d6d63', shirt: '#fff7ea', accent: '#f08a9d',
+    glasses: false, hat: false, voiceHz: 370,
+  },
+  nang: {
+    name: 'Nắng',
+    role: 'Người thương đồng hành',
+    skin: '#f6d2b8', skinShadow: '#dfae90',
+    hair: '#69412f', hairHighlight: '#9b6349',
+    outfit: '#9f4e5d', shirt: '#fff4e6', accent: '#f4c56a',
+    glasses: false, hat: false, voiceHz: 330,
+  },
+};
+
+function renderCharacterBustSvg(charId, expr) {
+  const p = CHAR_PALETTES[charId] || CHAR_PALETTES.bac_hai;
+  const blushOpacity = expr === 'shy' ? 0.72 : expr === 'happy' ? 0.42 : 0.18;
+  let eyeMarkup = '';
+  let browMarkup = '';
+  let mouthMarkup = '';
+
+  if (expr === 'happy') {
+    browMarkup = `<path d="M108 118 Q118 111 128 118 M152 118 Q162 111 172 118" stroke="#341e18" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+    eyeMarkup = `<path d="M109 134 Q118 125 127 134 M153 134 Q162 125 171 134" stroke="#2c1714" stroke-width="3.6" fill="none" stroke-linecap="round"/>`;
+    mouthMarkup = `<path d="M132 162 Q140 173 148 162 Z" fill="#b74b58" stroke="#66272c" stroke-width="2"/>`;
+  } else if (expr === 'curious') {
+    browMarkup = `<path d="M108 119 Q118 115 128 119 M152 113 Q162 106 172 114" stroke="#341e18" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    eyeMarkup = `
+      <ellipse cx="118" cy="134" rx="7.5" ry="9" fill="#2e1b18"/><circle cx="120" cy="131" r="2.6" fill="#fff"/>
+      <ellipse cx="162" cy="133" rx="8.5" ry="10" fill="#2e1b18"/><circle cx="164" cy="129.5" r="2.8" fill="#fff"/>`;
+    mouthMarkup = `<ellipse cx="141" cy="164" rx="5.5" ry="4" fill="#9c4c4f"/>`;
+  } else if (expr === 'surprised') {
+    browMarkup = `<path d="M108 110 Q118 103 128 110 M152 110 Q162 103 172 110" stroke="#341e18" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+    eyeMarkup = `
+      <ellipse cx="118" cy="133" rx="9" ry="11" fill="#fff"/><circle cx="118" cy="133" r="6" fill="#2e1b18"/><circle cx="120" cy="130" r="2.4" fill="#fff"/>
+      <ellipse cx="162" cy="133" rx="9" ry="11" fill="#fff"/><circle cx="162" cy="133" r="6" fill="#2e1b18"/><circle cx="164" cy="130" r="2.4" fill="#fff"/>`;
+    mouthMarkup = `<ellipse cx="140" cy="164" rx="7" ry="8" fill="#a2434c" stroke="#5c2126" stroke-width="2"/>`;
+  } else if (expr === 'shy') {
+    browMarkup = `<path d="M108 122 Q118 117 128 115 M152 115 Q162 117 172 122" stroke="#341e18" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
+    eyeMarkup = `
+      <ellipse cx="118" cy="135" rx="7" ry="8" fill="#2e1b18"/><circle cx="120" cy="132" r="2.5" fill="#fff"/>
+      <ellipse cx="162" cy="135" rx="7" ry="8" fill="#2e1b18"/><circle cx="164" cy="132" r="2.5" fill="#fff"/>`;
+    mouthMarkup = `<path d="M134 163 Q140 166 146 162" stroke="#7d3b3f" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+  } else {
+    // warm
+    browMarkup = `<path d="M108 119 Q118 114 128 118 M152 118 Q162 114 172 119" stroke="#341e18" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    eyeMarkup = `
+      <ellipse cx="118" cy="134" rx="7.5" ry="9" fill="#2e1b18"/><circle cx="120" cy="131" r="2.6" fill="#fff"/><circle cx="116" cy="137" r="1.4" fill="#ffd9a6"/>
+      <ellipse cx="162" cy="134" rx="7.5" ry="9" fill="#2e1b18"/><circle cx="164" cy="131" r="2.6" fill="#fff"/><circle cx="160" cy="137" r="1.4" fill="#ffd9a6"/>`;
+    mouthMarkup = `<path d="M131 162 Q140 169 149 162" stroke="#733336" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
+  }
+
+  const glassesMarkup = p.glasses ? `
+    <g stroke="#d8a24e" stroke-width="2.6" fill="rgba(255,248,225,0.16)">
+      <rect x="103" y="124" width="30" height="20" rx="6"/>
+      <rect x="147" y="124" width="30" height="20" rx="6"/>
+      <line x1="133" y1="133" x2="147" y2="133"/>
+    </g>` : '';
+
+  const hatMarkup = p.hat ? `
+    <g>
+      <ellipse cx="140" cy="78" rx="76" ry="18" fill="#c9954c" stroke="#5e3d1e" stroke-width="3"/>
+      <path d="M92 75 Q140 34 188 75 Z" fill="#d9a85c" stroke="#5e3d1e" stroke-width="3"/>
+      <path d="M96 71 Q140 62 184 71" stroke="#a6484b" stroke-width="6" fill="none"/>
+    </g>` : '';
+
+  const backHair = charId === 'may'
+    ? `<path d="M78 96 Q72 178 90 220 L190 220 Q208 178 202 96 Z" fill="${p.hair}" />`
+    : charId === 'nang'
+      ? `<path d="M84 96 Q78 164 96 196 L184 196 Q202 164 196 96 Z" fill="${p.hair}" />`
+      : '';
+
+  return `
+  <svg class="portrait-svg" viewBox="0 0 280 390" aria-label="${p.name} (${expr})">
+    <ellipse cx="140" cy="368" rx="95" ry="16" fill="rgba(0,0,0,0.28)"/>
+    ${backHair}
+    <!-- Shoulders & Outfit -->
+    <path d="M44 378 Q50 242 140 232 Q230 242 236 378 Z" fill="${p.shirt}" stroke="#301a16" stroke-width="3"/>
+    <path d="M70 378 L78 248 L114 248 L120 302 L160 302 L166 248 L202 248 L210 378 Z" fill="${p.outfit}" stroke="#2f1814" stroke-width="3"/>
+    <circle cx="140" cy="272" r="10" fill="${p.accent}" stroke="#2f1814" stroke-width="2"/>
+    <!-- Neck -->
+    <rect x="122" y="182" width="36" height="58" rx="12" fill="${p.skinShadow}"/>
+    <!-- Head -->
+    <path d="M90 112 Q90 66 140 66 Q190 66 190 112 L188 158 Q186 194 140 198 Q94 194 92 158 Z" fill="${p.skin}" stroke="#4e2d24" stroke-width="3"/>
+    <!-- Hair Bangs -->
+    <path d="M84 124 Q84 56 140 54 Q196 56 196 124 Q174 86 144 102 Q114 86 84 124 Z" fill="${p.hair}" stroke="#2b1713" stroke-width="2.6"/>
+    <path d="M104 78 Q140 66 176 80" stroke="${p.hairHighlight}" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.65"/>
+    <!-- Blush -->
+    <ellipse cx="107" cy="150" rx="11" ry="6" fill="#ff7c94" opacity="${blushOpacity}"/>
+    <ellipse cx="173" cy="150" rx="11" ry="6" fill="#ff7c94" opacity="${blushOpacity}"/>
+    ${browMarkup}
+    ${eyeMarkup}
+    ${mouthMarkup}
+    ${glassesMarkup}
+    ${hatMarkup}
+  </svg>`;
+}
+
+// ========== 3. Sample Bac Hai Evening Branching Script (~16 Turns) ==========
+const SCRIPT_NODES = {
+  n01: {
+    speaker: 'bac_hai', expr: 'warm',
+    slots: { left: { id: 'may', expr: 'warm' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: 0, panY: 0, zoom: 1, fade: false },
+    text: 'Chiều buông xuống thung lũng rồi đấy cháu ơi. Mặt trời vừa khuất sau mái kho gỗ, mùi đất ẩm sau cơn mưa nhẹ thơm quá chừng.',
+    next: 'n02',
+  },
+  n02: {
+    speaker: 'may', expr: 'happy',
+    slots: { left: { id: 'may', expr: 'happy' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: -18, panY: 6, zoom: 1.04 },
+    text: (s) => s.contextMode === 'couple'
+      ? 'Cháu và Nắng vừa dạo một vòng quanh vườn xong ạ! Thấy đèn lồng ngoài nhà kho của Bác bật sáng nên tụi cháu ghé sang ngay.'
+      : 'Cháu vừa thu dọn xong mấy luống rau ngoài bãi đất. Thấy đèn lồng nhà kho của Bác sáng ấm quá nên cháu ghé hỏi thăm!',
+    next: 'n03',
+  },
+  n03: {
+    speaker: 'bac_hai', expr: 'curious',
+    slots: { left: { id: 'may', expr: 'warm' }, right: { id: 'bac_hai', expr: 'curious' } },
+    cam: { panX: 20, panY: -4, zoom: 1.07 },
+    text: 'Khéo lắm! Tối nay gió từ bờ hồ thổi lên hơi se lạnh, bác vừa giữ riêng mấy gói hạt mùa mới trong quầy. Trước khi chọn hạt, hôm nay cháu muốn phụ bác dọn phần nào ngoài luống trước?',
+    next: 'n04_choice1',
+  },
+  n04_choice1: {
+    speaker: 'bac_hai', expr: 'warm',
+    slots: { left: { id: 'may', expr: 'curious' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: 0, panY: 0, zoom: 1.02 },
+    text: 'Chọn hướng cháu muốn cùng chuẩn bị cho mùa gieo hạt ngày mai nhé:',
+    choices: [
+      {
+        label: 'Xới lại luống đất đỏ phía tây cho tơi xốp',
+        tag: '+Đất ấm · +1 Thân thiết',
+        effects: { helpType: 'soil', trustScoreDelta: 1 },
+        next: 'n05_soil',
+      },
+      {
+        label: 'Ra giếng đá gánh nước tưới giữ ẩm cho mầm non',
+        tag: '+Ẩm vườn · +1 Thân thiết',
+        effects: { helpType: 'water', trustScoreDelta: 1 },
+        next: 'n05_water',
+      },
+    ],
+  },
+  n05_soil: {
+    speaker: 'bac_hai', expr: 'happy',
+    slots: { left: { id: 'may', expr: 'happy' }, right: { id: 'bac_hai', expr: 'happy' } },
+    cam: { panX: -24, panY: 8, zoom: 1.09 },
+    text: 'Haha, đúng ý bác! Đất đỏ phía tây nhận nắng cuối ngày ấm lâu nhất, xới tơi một lượt thì mai thả hạt dâu nào xuống cũng bén rễ nhanh như chớp.',
+    next: 'n06_shared',
+  },
+  n05_water: {
+    speaker: 'bac_hai', expr: 'happy',
+    slots: { left: { id: 'may', expr: 'happy' }, right: { id: 'bac_hai', expr: 'happy' } },
+    cam: { panX: 24, panY: 8, zoom: 1.09 },
+    text: 'Tinh tế thật đấy! Nước giếng đá buổi tối mát dịu, tưới sương nhẹ trước khi đêm xuống giúp mấy chồi non không bị héo gió.',
+    next: 'n06_shared',
+  },
+  n06_shared: {
+    speaker: 'nang', expr: 'warm',
+    slots: { left: { id: 'may', expr: 'warm' }, center: { id: 'nang', expr: 'warm' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: 0, panY: -6, zoom: 1.05 },
+    text: (s) => s.contextMode === 'couple'
+      ? 'Nắng mang theo ấm trà hoa cúc vừa pha xong luôn nè! Hai bác cháu nghỉ tay một chút cho ấm người đã rồi hãy mở sổ hạt giống.'
+      : '(Ở góc vườn, một tách trà cúc ấm còn tỏa hương dịu nhẹ mà Nắng để sẵn trên bàn gỗ trước lúc ra đồng.)',
+    next: 'n07',
+  },
+  n07: {
+    speaker: 'bac_hai', expr: 'surprised',
+    slots: { left: { id: 'may', expr: 'warm' }, center: { id: 'nang', expr: 'happy' }, right: { id: 'bac_hai', expr: 'surprised' } },
+    cam: { panX: 12, panY: -8, zoom: 1.1 },
+    text: 'Ồ, trà hoa cúc tự sấy hả? Mùi thơm thanh quá chừng! Này, hai đứa có muốn ngồi xuống bậc thềm nghe bác kể chuyện giống dâu hoàng hôn không?',
+    next: 'n08_choice2',
+  },
+  n08_choice2: {
+    speaker: 'may', expr: 'curious',
+    slots: { left: { id: 'may', expr: 'curious' }, center: { id: 'nang', expr: 'warm' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: 0, panY: 0, zoom: 1.03 },
+    text: 'Mình đáp lại lời mời của Bác Hai thế nào nhỉ?',
+    choices: [
+      {
+        label: 'Dạ, ngồi uống chén trà và nghe bác kể chuyện mùa vàng',
+        tag: '+Kể chuyện · +2 Thân thiết',
+        effects: { choseTea: true, trustScoreDelta: 2 },
+        next: 'n09_tea',
+      },
+      {
+        label: 'Cháu tranh thủ xem sổ hạt luôn kẻo trời tối hẳn ạ',
+        tag: 'Nhanh gọn · +1 Thân thiết',
+        effects: { choseTea: false, trustScoreDelta: 1 },
+        next: 'n09_fast',
+      },
+    ],
+  },
+  n09_tea: {
+    speaker: 'bac_hai', expr: 'warm',
+    slots: { left: { id: 'may', expr: 'shy' }, center: { id: 'nang', expr: 'shy' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: 0, panY: -10, zoom: 1.12 },
+    text: 'Ngày trước thung lũng này ít đèn lắm, hai vợ chồng bác cứ đợi hoàng hôn xuống là cùng đếm xem luống nào nở hoa đầu tiên. Bây giờ nhìn hai đứa chăm vườn cạnh nhau, bác vui như thấy lại mùa thu năm nào.',
+    next: 'n10_tea_nang',
+  },
+  n10_tea_nang: {
+    speaker: 'nang', expr: 'shy',
+    slots: { left: { id: 'may', expr: 'shy' }, center: { id: 'nang', expr: 'shy' }, right: { id: 'bac_hai', expr: 'happy' } },
+    cam: { panX: -14, panY: -6, zoom: 1.08 },
+    text: 'Mai tụi cháu sẽ trồng hẳn một hàng dâu hoàng hôn ngay trước hiên nhà luôn ạ… Bác Hai nhớ để dành phần hạt đẹp nhất cho tụi cháu nhé!',
+    next: 'n11_prepare',
+  },
+  n09_fast: {
+    speaker: 'bac_hai', expr: 'warm',
+    slots: { left: { id: 'may', expr: 'warm' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: 16, panY: 0, zoom: 1.04 },
+    text: 'Chà, tinh thần làm việc nghiêm túc thế này thì chẳng mấy chốc kho hạt của bác lại phải nhập thêm chuyến nữa rồi!',
+    next: 'n11_prepare',
+  },
+  n11_prepare: {
+    speaker: 'bac_hai', expr: 'happy',
+    slots: { left: { id: 'may', expr: 'happy' }, center: null, right: { id: 'bac_hai', expr: 'happy' } },
+    cam: { panX: 0, panY: 0, zoom: 1 },
+    text: (s) => {
+      const bonus = s.vars.helpType === 'soil' ? 'đất đỏ tơi xốp' : 'làn nước mát lành';
+      const teaNote = s.vars.choseTea ? ' (kèm ưu đãi chén trà thân tình)' : '';
+      return `Nhờ có ${bonus} lúc chiều mà luống vườn sẵn sàng rồi đấy. Độ thân thiết hiện đạt ${s.vars.trustScore} điểm${teaNote}.`;
+    },
+    next: 'n12_handoff_intro',
+  },
+  n12_handoff_intro: {
+    speaker: 'bac_hai', expr: 'warm',
+    slots: { left: { id: 'may', expr: 'warm' }, right: { id: 'bac_hai', expr: 'warm' } },
+    cam: { panX: 0, panY: 0, zoom: 1.02 },
+    text: 'Sổ hạt giống vừa mở sẵn trên quầy rồi. Nếu cháu muốn xem giá và mua hạt thì chọn mở quầy ngay bên dưới — mọi giao dịch chỉ tính khi cháu tự bấm xác nhận mua!',
+    next: 'n13_final',
+  },
+  n13_final: {
+    speaker: 'bac_hai', expr: 'happy',
+    slots: { left: { id: 'may', expr: 'happy' }, right: { id: 'bac_hai', expr: 'happy' } },
+    cam: { panX: 0, panY: 0, zoom: 1 },
+    text: 'Chọn bước tiếp theo cùng Bác Hai:',
+    choices: [
+      { label: 'Mở Tiệm Hạt Giống Bác Hai (Handoff cô lập)', tag: 'Handoff UI', handoff: 'open_seed_shop' },
+      { label: 'Thử chạy lại cảnh từ đầu (kiểm tra Audit Counter)', tag: 'Replay sạch', next: 'n01', resetVars: false },
+    ],
+  },
+};
+
+// ========== 4. Application State ==========
+const state = {
+  nodeId: 'n01',
+  tier: 'adv',
+  contextMode: 'solo',
+  missingFallbackDemo: false,
+  hiddenUi: false,
+  autoMode: false,
+  skipMode: false,
+  autoTimer: null,
+  skipTimer: null,
+  typeTimer: null,
+  graphemes: [],
+  shownCount: 0,
+  isTyping: false,
+  seenNodes: new Set(),
+  backlog: [],
+  vars: { helpType: null, choseTea: false, trustScore: 1 },
+  auditGameplayTransactions: 0,
+  config: { textSpeed: 48, autoDelay: 1500, bgmVol: 0.4, sfxVol: 0.65, voiceVol: 0.55 },
+};
+
+// ========== 5. WebAudio Cozy Synthesizer ==========
+let audioCtx = null;
+let bgmNextNoteTime = 0;
+let bgmTimer = null;
+const PENTATONIC_HZ = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+
+function ensureAudio() {
+  if (!audioCtx && typeof AudioContext !== 'undefined') {
+    audioCtx = new AudioContext();
+    startBgmLoop();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playTone(freq, duration, vol, type = 'sine') {
+  if (!audioCtx || vol <= 0.01) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, vol * 0.12), now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+function startBgmLoop() {
+  if (bgmTimer || !audioCtx) return;
+  let step = 0;
+  bgmTimer = setInterval(() => {
+    if (!audioCtx || audioCtx.state !== 'running' || state.config.bgmVol <= 0.01) return;
+    const hz = PENTATONIC_HZ[step % PENTATONIC_HZ.length];
+    playTone(hz, 0.75, state.config.bgmVol * 0.45, 'triangle');
+    step += 2;
+  }, 850);
+}
+
+// ========== 6. Petal Canvas VFX ==========
+const canvas = document.getElementById('vfxCanvas');
+const ctx = canvas.getContext('2d');
+const petals = Array.from({ length: 24 }, (_, i) => ({
+  x: (i * 59) % 1280,
+  y: (i * 83) % 720,
+  vx: 0.45 + (i % 4) * 0.18,
+  vy: 0.55 + (i % 3) * 0.25,
+  r: 4 + (i % 4),
+  rot: i * 0.7,
+}));
+
+function tickVfx() {
+  if (canvas && ctx) {
+    const w = canvas.clientWidth || 1280;
+    const h = canvas.clientHeight || 720;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.clearRect(0, 0, w, h);
+    if (state.tier !== 'quick') {
+      for (const p of petals) {
+        p.x = (p.x + p.vx) % (w + 20);
+        p.y = (p.y + p.vy) % (h + 20);
+        p.rot += 0.02;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = state.tier === 'cinematic' ? 'rgba(255, 210, 218, 0.58)' : 'rgba(255, 224, 182, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r, p.r * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+  requestAnimationFrame(tickVfx);
+}
+requestAnimationFrame(tickVfx);
+
+// ========== 7. Rendering & Typewriter Core (Click-1 Settle / Click-2 Advance) ==========
+function resolveText(node) {
+  return typeof node.text === 'function' ? node.text(state) : node.text;
+}
+
+function renderPortraits(node) {
+  const slots = ['left', 'center', 'right'];
+  for (const s of slots) {
+    const el = document.getElementById(`slot-${s}`);
+    const spec = node.slots?.[s];
+    if (!spec) {
+      el.setAttribute('data-state', 'hidden');
+      el.innerHTML = '';
+      continue;
+    }
+    const isSpeaker = spec.id === node.speaker;
+    el.setAttribute('data-state', isSpeaker ? 'active' : 'dim');
+    const useMissing = state.missingFallbackDemo && spec.id === 'nang';
+    el.innerHTML = useMissing
+      ? `<div class="missing-sprite-fallback">
+          <span class="missing-badge">Thiếu ảnh gốc — Placeholder an toàn</span>
+          <strong style="font-size:15px">${CHAR_PALETTES[spec.id].name}</strong>
+          <span style="font-size:12px;opacity:.85">Biểu cảm: <b>${spec.expr}</b><br/>Không vỡ bố cục sân khấu</span>
+         </div>`
+      : `<div class="portrait-card-wrap">${renderCharacterBustSvg(spec.id, spec.expr)}</div>`;
+  }
+}
+
+function renderCamera(node) {
+  const cam = document.getElementById('advCamera');
+  const c = node.cam || { panX: 0, panY: 0, zoom: 1 };
+  const zoom = state.tier === 'quick' ? 1 : (c.zoom || 1);
+  const x = state.tier === 'quick' ? 0 : (c.panX || 0);
+  const y = state.tier === 'quick' ? 0 : (c.panY || 0);
+  cam.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+}
+
+function renderVarsStrip() {
+  const helpText = state.vars.helpType === 'soil' ? 'Đất đỏ' : state.vars.helpType === 'water' ? 'Nước giếng' : 'Chưa chọn';
+  document.getElementById('varsStrip').innerHTML = `
+    <span class="adv-var-badge">Chuẩn bị: <b>${helpText}</b></span>
+    <span class="adv-var-badge">Trà hoa cúc: <b>${state.vars.choseTea ? 'Đã uống cùng' : 'Chưa'}</b></span>
+    <span class="adv-var-badge">Thân thiết: <b>${state.vars.trustScore}</b></span>
+    <span class="adv-var-badge">Chế độ: <b>${state.tier.toUpperCase()} · ${state.contextMode === 'couple' ? 'Couple' : 'Solo'}</b></span>
+  `;
+}
+
+function renderChoices(node) {
+  const overlay = document.getElementById('choicesOverlay');
+  if (!node.choices || state.isTyping) {
+    overlay.style.display = 'none';
+    overlay.innerHTML = '';
+    return;
+  }
+  stopAutoAndSkipOnChoice();
+  overlay.style.display = 'flex';
+  overlay.innerHTML = node.choices.map((c, idx) => `
+    <button class="choice-card" data-choice-idx="${idx}" onclick="selectChoice(${idx})">
+      <span>${idx + 1}. ${c.label}</span>
+      <span class="choice-tag">${c.tag}</span>
+    </button>
+  `).join('');
+}
+
+function stopAutoAndSkipOnChoice() {
+  if (state.skipMode) {
+    state.skipMode = false;
+    document.getElementById('btnSkip').classList.remove('is-on');
+  }
+  clearTimeout(state.skipTimer);
+  clearTimeout(state.autoTimer);
+}
+
+function showNode(nodeId) {
+  clearInterval(state.typeTimer);
+  clearTimeout(state.autoTimer);
+  clearTimeout(state.skipTimer);
+
+  const node = SCRIPT_NODES[nodeId] || SCRIPT_NODES.n01;
+  state.nodeId = nodeId;
+  const char = CHAR_PALETTES[node.speaker] || CHAR_PALETTES.bac_hai;
+  const fullText = resolveText(node);
+
+  document.getElementById('speakerName').textContent = char.name;
+  document.getElementById('speakerRole').textContent = char.role;
+  renderPortraits(node);
+  renderCamera(node);
+  renderVarsStrip();
+
+  // Log read-only entry cleanly (never re-runs gameplay side effects)
+  const lastLog = state.backlog[state.backlog.length - 1];
+  if (!lastLog || lastLog.nodeId !== nodeId || lastLog.text !== fullText) {
+    state.backlog.push({ nodeId, speaker: char.name, text: fullText });
+  }
+
+  state.graphemes = splitGraphemes(fullText);
+  state.shownCount = 0;
+  state.isTyping = true;
+  document.getElementById('choicesOverlay').style.display = 'none';
+  document.getElementById('dialogueText').textContent = '';
+
+  const finishLine = () => {
+    clearInterval(state.typeTimer);
+    state.shownCount = state.graphemes.length;
+    document.getElementById('dialogueText').textContent = state.graphemes.join('');
+    state.isTyping = false;
+    state.seenNodes.add(nodeId);
+    renderChoices(node);
+    scheduleAutoOrSkipIfActive();
+  };
+
+  if (state.skipMode && state.seenNodes.has(nodeId) && !node.choices) {
+    finishLine();
+    return;
+  }
+
+  if (state.skipMode && !state.seenNodes.has(nodeId)) {
+    state.skipMode = false;
+    document.getElementById('btnSkip').classList.remove('is-on');
+  }
+
+  const intervalMs = Math.max(10, Math.round(1000 / state.config.textSpeed));
+  let tickCount = 0;
+  state.typeTimer = setInterval(() => {
+    state.shownCount += 1;
+    tickCount += 1;
+    document.getElementById('dialogueText').textContent = state.graphemes.slice(0, state.shownCount).join('');
+    if (tickCount % 3 === 1) {
+      playTone(char.voiceHz + (tickCount % 5) * 14, 0.045, state.config.voiceVol * 0.4, 'sine');
+    }
+    if (state.shownCount >= state.graphemes.length) {
+      finishLine();
+    }
+  }, intervalMs);
+}
+
+function handleTextboxAdvance() {
+  ensureAudio();
+  if (state.hiddenUi) { toggleHideUi(false); return; }
+  const node = SCRIPT_NODES[state.nodeId];
+  // Click 1: settle typewriter immediately
+  if (state.isTyping) {
+    clearInterval(state.typeTimer);
+    state.shownCount = state.graphemes.length;
+    document.getElementById('dialogueText').textContent = state.graphemes.join('');
+    state.isTyping = false;
+    state.seenNodes.add(state.nodeId);
+    playTone(540, 0.06, state.config.sfxVol * 0.4, 'sine');
+    renderChoices(node);
+    scheduleAutoOrSkipIfActive();
+    return;
+  }
+  // Click 2: advance if not waiting on choice
+  if (node.choices) return;
+  if (node.next) {
+    playTone(660, 0.07, state.config.sfxVol * 0.45, 'triangle');
+    showNode(node.next);
+  }
+}
+
+function selectChoice(idx) {
+  ensureAudio();
+  const node = SCRIPT_NODES[state.nodeId];
+  const choice = node.choices?.[idx];
+  if (!choice) return;
+  playTone(740, 0.1, state.config.sfxVol * 0.6, 'triangle');
+
+  if (choice.effects) {
+    if (choice.effects.helpType) state.vars.helpType = choice.effects.helpType;
+    if (typeof choice.effects.choseTea === 'boolean') state.vars.choseTea = choice.effects.choseTea;
+    if (choice.effects.trustScoreDelta) state.vars.trustScore += choice.effects.trustScoreDelta;
+  }
+  if (choice.handoff) {
+    openHandoffModal(choice.handoff);
+    return;
+  }
+  if (choice.next) {
+    showNode(choice.next);
+  }
+}
+
+function scheduleAutoOrSkipIfActive() {
+  clearTimeout(state.autoTimer);
+  clearTimeout(state.skipTimer);
+  const node = SCRIPT_NODES[state.nodeId];
+  if (node.choices || !node.next) return;
+  if (state.skipMode && state.seenNodes.has(node.next)) {
+    state.skipTimer = setTimeout(() => showNode(node.next), 95);
+  } else if (state.skipMode && !state.seenNodes.has(node.next)) {
+    state.skipMode = false;
+    document.getElementById('btnSkip').classList.remove('is-on');
+  } else if (state.autoMode) {
+    state.autoTimer = setTimeout(() => showNode(node.next), state.config.autoDelay);
+  }
+}
+
+// ========== 8. Quick Controls & Modals (Zero Side-Effect Replay) ==========
+function toggleAuto() {
+  ensureAudio();
+  state.autoMode = !state.autoMode;
+  document.getElementById('btnAuto').classList.toggle('is-on', state.autoMode);
+  if (state.autoMode && !state.isTyping) scheduleAutoOrSkipIfActive();
+}
+
+function toggleSkip() {
+  ensureAudio();
+  state.skipMode = !state.skipMode;
+  document.getElementById('btnSkip').classList.toggle('is-on', state.skipMode);
+  if (state.skipMode) {
+    if (state.isTyping && state.seenNodes.has(state.nodeId)) handleTextboxAdvance();
+    else if (!state.isTyping) scheduleAutoOrSkipIfActive();
+  } else {
+    clearTimeout(state.skipTimer);
+  }
+}
+
+function toggleHideUi(force) {
+  state.hiddenUi = typeof force === 'boolean' ? force : !state.hiddenUi;
+  document.getElementById('stageFrame').setAttribute('data-hidden-ui', String(state.hiddenUi));
+}
+
+function openBacklog() {
+  closeModals();
+  const body = document.getElementById('backlogBody');
+  body.innerHTML = state.backlog.map((item) => `
+    <div class="backlog-entry">
+      <div class="backlog-entry__who">${item.speaker}</div>
+      <div class="backlog-entry__line">${item.text}</div>
+    </div>
+  `).join('');
+  document.getElementById('backlogModal').classList.add('is-open');
+}
+
+function openConfig() {
+  closeModals();
+  document.getElementById('configModal').classList.add('is-open');
+}
+
+function openHandoffModal(source) {
+  closeModals();
+  const bonus = state.vars.trustScore >= 3 ? 'Ưu đãi thân thiết đang áp dụng!' : 'Quầy tiêu chuẩn đã sẵn sàng.';
+  document.getElementById('handoffSummary').textContent =
+    `Nguồn mở: ${source} · Độ thân thiết Bác Hai: ${state.vars.trustScore} (${bonus}). Chỉ khi bấm "Xác nhận mua" mới tăng Audit Counter.`;
+  document.getElementById('handoffReceipt').textContent = '';
+  document.getElementById('handoffModal').classList.add('is-open');
+}
+
+function commitShopTransaction(itemName, coins) {
+  ensureAudio();
+  state.auditGameplayTransactions += 1;
+  document.getElementById('auditCount').textContent = String(state.auditGameplayTransactions);
+  document.getElementById('handoffReceipt').textContent =
+    `Đã thực thi 1 giao dịch cô lập: Mua "${itemName}" (-${coins} xu). Tổng transaction gameplay: ${state.auditGameplayTransactions}.`;
+  playTone(880, 0.14, state.config.sfxVol * 0.7, 'triangle');
+}
+
+function closeModals() {
+  document.querySelectorAll('.adv-modal-backdrop').forEach((el) => el.classList.remove('is-open'));
+}
+
+function updateConfig() {
+  state.config.textSpeed = Number(document.getElementById('rngSpeed').value);
+  state.config.autoDelay = Number(document.getElementById('rngAuto').value);
+  state.config.bgmVol = Number(document.getElementById('rngBgm').value) / 100;
+  state.config.sfxVol = Number(document.getElementById('rngSfx').value) / 100;
+  state.config.voiceVol = Number(document.getElementById('rngVoice').value) / 100;
+  document.getElementById('valSpeed').textContent = `${state.config.textSpeed}/s`;
+  document.getElementById('valAuto').textContent = `${state.config.autoDelay}`;
+  document.getElementById('valBgm').textContent = `${Math.round(state.config.bgmVol * 100)}%`;
+  document.getElementById('valSfx').textContent = `${Math.round(state.config.sfxVol * 100)}%`;
+  document.getElementById('valVoice').textContent = `${Math.round(state.config.voiceVol * 100)}%`;
+}
+
+// ========== 9. Mode & Preview Switchers ==========
+function setTier(tier) {
+  state.tier = tier;
+  document.getElementById('stageFrame').setAttribute('data-tier', tier);
+  document.querySelectorAll('[data-tier-btn]').forEach((b) => b.classList.toggle('is-active', b.dataset.tierBtn === tier));
+  renderCamera(SCRIPT_NODES[state.nodeId]);
+  renderVarsStrip();
+}
+
+function setContextMode(mode) {
+  state.contextMode = mode;
+  document.getElementById('coupleChip').style.display = mode === 'couple' ? 'inline-flex' : 'none';
+  document.querySelectorAll('[data-ctx-btn]').forEach((b) => b.classList.toggle('is-active', b.dataset.ctxBtn === mode));
+  renderVarsStrip();
+}
+
+function setPreview(mode) {
+  document.getElementById('stageFrame').setAttribute('data-preview', mode);
+  document.querySelectorAll('[data-prev-btn]').forEach((b) => b.classList.toggle('is-active', b.dataset.prevBtn === mode));
+}
+
+function toggleMissingFallback() {
+  state.missingFallbackDemo = !state.missingFallbackDemo;
+  const btn = document.getElementById('btnFallbackDemo');
+  btn.textContent = `Demo thiếu sprite: ${state.missingFallbackDemo ? 'Bật' : 'Tắt'}`;
+  btn.classList.toggle('is-active', state.missingFallbackDemo);
+  renderPortraits(SCRIPT_NODES[state.nodeId]);
+}
+
+function resetScenario() {
+  const curtain = document.getElementById('fadeCurtain');
+  curtain.classList.add('is-black');
+  setTimeout(() => {
+    state.vars = { helpType: null, choseTea: false, trustScore: 1 };
+    state.backlog = [];
+    showNode('n01');
+    curtain.classList.remove('is-black');
+  }, 240);
+}
+
+// Keyboard + Right-Click Support
+document.getElementById('stageFrame').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  toggleHideUi();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+  const anyModalOpen = document.querySelector('.adv-modal-backdrop.is-open');
+  if (e.key === 'Escape') {
+    if (anyModalOpen) { closeModals(); return; }
+    if (state.hiddenUi) { toggleHideUi(false); return; }
+  }
+  if (anyModalOpen) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (document.activeElement?.tagName === 'BUTTON') return;
+    e.preventDefault();
+    handleTextboxAdvance();
+  } else if (e.key.toLowerCase() === 'h') {
+    toggleHideUi();
+  } else if (e.key.toLowerCase() === 'l') {
+    openBacklog();
+  }
+});
+
+// Init
+showNode('n01');
+</script>
+</body>
+</html>

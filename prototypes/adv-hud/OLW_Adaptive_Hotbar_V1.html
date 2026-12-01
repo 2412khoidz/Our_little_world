@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Our Little World — HUD.1 Adaptive Hotbar Prototype V1</title>
+<style>
+  :root {
+    --wood-dark: #492a1b;
+    --wood-mid: #7d4c2d;
+    --wood-light: #e5c393;
+    --wood-cream: #fff3da;
+    --gold: #f5c35b;
+    --ink: #2c170e;
+    --panel-bg: rgba(34, 21, 15, 0.94);
+    --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #17100c; color: #fff4e2;
+    font-family: var(--font-ui); overflow: hidden; user-select: none;
+  }
+
+  .layout-root {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    width: 100%; height: 100%;
+  }
+
+  /* Control Sidebar */
+  .sidebar {
+    background: #201410;
+    border-right: 1px solid rgba(229, 195, 147, 0.25);
+    padding: 12px 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 12.5px;
+  }
+  .sidebar h1 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--gold);
+  }
+  .card {
+    background: rgba(255, 238, 210, 0.05);
+    border: 1px solid rgba(229, 195, 147, 0.2);
+    border-radius: 10px;
+    padding: 10px;
+    display: grid;
+    gap: 8px;
+  }
+  .card h2 {
+    margin: 0;
+    font-size: 12.5px;
+    color: #ffd98e;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill-btn {
+    border: 1px solid rgba(229, 195, 147, 0.35);
+    background: rgba(73, 42, 27, 0.72);
+    color: #fff2db;
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pill-btn.is-on {
+    background: linear-gradient(135deg, #c97c38, #9c4a2b);
+    border-color: var(--gold);
+    color: #fffaf0;
+  }
+
+  .slider-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    align-items: center;
+  }
+  .slider-row input[type="range"] { grid-column: 1 / -1; accent-color: #e7aa4e; width: 100%; }
+
+  .toggle-list { display: grid; gap: 5px; }
+  .toggle-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+  }
+  .toggle-item input { accent-color: #f0b355; }
+
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .metric-box {
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 224, 178, 0.14);
+  }
+  .metric-box strong { display: block; font-size: 13px; color: #ffe09e; }
+
+  /* Canvas Arena */
+  .arena-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: radial-gradient(circle at center, #281b15 0%, #120c09 80%);
+    overflow: hidden;
+  }
+
+  .game-viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid #8c5936;
+    background: #537b44;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    transition: width 220ms ease, height 220ms ease;
+  }
+  .game-viewport[data-vp="compact"] { width: min(1024px, 100%); height: min(640px, 100%); }
+  .game-viewport[data-vp="ultrawide"] { width: min(1440px, 100%); height: min(620px, 100%); }
+  .game-viewport[data-vp="mobile"] { width: min(430px, 100%); height: min(760px, 100%); }
+
+  #farmCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #farmCanvas:active { cursor: grabbing; }
+
+  /* Threshold Overlay Guides */
+  .threshold-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .threshold-line {
+    position: absolute;
+    left: 0; right: 0;
+    border-top: 2px dashed rgba(255, 255, 255, 0.72);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 10px;
+    color: #fff;
+    text-shadow: 0 1px 4px #000;
+  }
+  .threshold-line--top { border-color: #6ee7b7; background: linear-gradient(180deg, rgba(16, 185, 129, 0.14), transparent); }
+  .threshold-line--bottom { border-color: #fbbf24; background: linear-gradient(0deg, rgba(245, 158, 11, 0.16), transparent); }
+
+  /* Simulated Game Top-Left HUD & Clock HUD */
+  .sim-top-left-hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(45, 26, 17, 0.9);
+    border: 2px solid #9f6a41;
+    font-size: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .sim-clock-hud {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 11px;
+    border-radius: 10px;
+    background: rgba(45, 26, 17, 0.9);
+    border: 2px solid #c9944f;
+    font-size: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Simulated Mobile Controls & Overlays */
+  .sim-mobile-controls {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 11;
+    display: none;
+  }
+  .sim-mobile-controls.is-visible { display: block; }
+  .sim-joystick {
+    position: absolute; left: 14px; bottom: 86px;
+    width: 78px; height: 78px; border-radius: 50%;
+    border: 3px solid #c9944f; background: rgba(44, 26, 16, 0.65);
+    display: grid; place-items: center; font-size: 10px;
+  }
+  .sim-action-btn {
+    position: absolute; right: 14px; bottom: 86px;
+    width: 58px; height: 58px; border-radius: 50%;
+    border: 3px solid #ffe082; background: rgba(178, 95, 42, 0.85);
+    display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  }
+
+  .sim-adv-banner {
+    position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%);
+    z-index: 20; width: min(560px, 90%);
+    padding: 12px 16px; border-radius: 14px;
+    background: rgba(44, 20, 24, 0.94);
+    border: 1.5px solid #f4c678;
+    display: none;
+  }
+  .sim-adv-banner.is-open { display: block; }
+
+  .sim-modal-box {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 25; padding: 16px 20px; border-radius: 14px;
+    background: rgba(34, 20, 14, 0.96); border: 2px solid #d9a34a;
+    display: none; text-align: center;
+  }
+  .sim-modal-box.is-open { display: block; }
+
+  /* Adaptive Hotbar — Edge-Only Fade + Local Slide (NEVER crosses screen center!) */
+  .hotbar-dock {
+    position: absolute;
+    left: 50%;
+    z-index: 15;
+    transform: translate(-50%, 0);
+    transition: opacity 150ms ease, transform 150ms ease;
+    max-width: calc(100% - 24px);
+  }
+  .hotbar-dock[data-pos="bottom"] {
+    bottom: 14px;
+    top: auto;
+  }
+  .hotbar-dock[data-pos="top"] {
+    top: 12px;
+    bottom: auto;
+  }
+  /* Narrow viewports push top hotbar cleanly below Left HUD + Clock HUD to prevent any overlap */
+  @media (max-width: 1180px) {
+    .hotbar-dock[data-pos="top"] { top: 56px; }
+  }
+  .game-viewport[data-vp="compact"] .hotbar-dock[data-pos="top"],
+  .game-viewport[data-vp="mobile"] .hotbar-dock[data-pos="top"] {
+    top: 56px;
+  }
+
+  /* Edge-only fade transition phases */
+  .hotbar-dock.is-exiting[data-pos="bottom"] { opacity: 0; transform: translate(-50%, 16px); }
+  .hotbar-dock.is-exiting[data-pos="top"] { opacity: 0; transform: translate(-50%, -16px); }
+  .hotbar-dock.is-entering[data-pos="bottom"] { opacity: 0; transform: translate(-50%, 16px); }
+  .hotbar-dock.is-entering[data-pos="top"] { opacity: 0; transform: translate(-50%, -16px); }
+
+  .reduced-motion .hotbar-dock,
+  .reduced-motion .game-viewport,
+  @media (prefers-reduced-motion: reduce) {
+    .hotbar-dock { transition: opacity 60ms linear !important; transform: translate(-50%, 0) !important; }
+  }
+
+  .hotbar-tray {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #deb98a 0%, #c89c68 100%);
+    border: 3px solid #4d2c1b;
+    box-shadow: 0 8px 22px rgba(18, 9, 4, 0.5), inset 0 1px 0 rgba(255, 246, 224, 0.65);
+    color: var(--ink);
+  }
+
+  .row-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 7px;
+    border-radius: 7px;
+    background: #5b3622;
+    color: #ffe8c2;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid #9f6a40;
+    min-width: 44px;
+    height: 46px;
+  }
+
+  .hb-slot {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+    background: #f5dfb9;
+    border: 2px solid #7d4c2c;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: inset 0 2px 4px rgba(84, 46, 20, 0.22);
+    transition: transform 90ms ease, border-color 90ms ease;
+  }
+  .hb-slot:hover { transform: translateY(-2px); border-color: #a8542a; }
+  .hb-slot.is-selected {
+    background: #fff2cf;
+    border: 2.5px solid #e65c2e;
+    box-shadow: 0 0 0 2px rgba(255, 224, 130, 0.8), inset 0 0 8px rgba(255, 204, 102, 0.45);
+  }
+  .hb-slot__key {
+    position: absolute; top: 2px; left: 4px;
+    font-size: 9.5px; font-weight: 800; color: #5e3820;
+  }
+  .hb-slot__qty {
+    position: absolute; bottom: 1px; right: 4px;
+    font-size: 10px; font-weight: 800; color: #3d1f10;
+    background: rgba(255, 248, 228, 0.78); padding: 0 3px; border-radius: 4px;
+  }
+  .hb-slot svg { width: 26px; height: 26px; image-rendering: pixelated; }
+
+  .state-chip {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 68px;
+    z-index: 14;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(25, 14, 10, 0.82);
+    border: 1px solid rgba(255, 217, 142, 0.4);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .hotbar-dock[data-pos="top"] + .state-chip { bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="layout-root" id="layoutRoot">
+  <!-- Left Interactive QA & Threshold Controls -->
+  <aside class="sidebar">
+    <div>
+      <h1>HUD.1 Adaptive Hotbar V1</h1>
+      <div style="font-size:11.5px;color:#d6b89c;margin-top:3px">
+        WASD / Mũi tên / Kéo avatar lên xuống để test ngưỡng 38% ↔ 72% · Shift đổi hàng · Phím 1–9 chọn ô
+      </div>
+    </div>
+
+    <!-- Live Telemetry -->
+    <div class="card">
+      <h2>Trạng thái máy trạng thái</h2>
+      <div class="telemetry-grid">
+        <div class="metric-box">Vị trí Hotbar<strong id="telPos">BOTTOM</strong></div>
+        <div class="metric-box">Trạng thái<strong id="telState">IDLE</strong></div>
+        <div class="metric-box">Y% Avatar<strong id="telY">50.0%</strong></div>
+        <div class="metric-box">Lý do khóa<strong id="telLock">Không khóa</strong></div>
+      </div>
+    </div>
+
+    <!-- User Preferences (Saved to localStorage) -->
+    <div class="card">
+      <h2>Cài đặt người dùng (localStorage)</h2>
+      <label class="toggle-item">
+        <span>Tự động dời thanh (Dynamic)</span>
+        <input type="checkbox" id="chkDynamic" checked onchange="onPrefChange()" />
+      </label>
+      <div class="btn-row">
+        <button class="pill-btn is-on" id="btnFixedBottom" onclick="setFixedPos('bottom')">Cố định Dưới</button>
+        <button class="pill-btn" id="btnFixedTop" onclick="setFixedPos('top')">Cố định Trên</button>
+        <button class="pill-btn" id="btnOverlay" onclick="toggleOverlay()">Lớp ngưỡng: Bật</button>
+      </div>
+      <label class="toggle-item">
+        <span>Giảm chuyển động (Reduced Motion)</span>
+        <input type="checkbox" id="chkReduced" onchange="onPrefChange()" />
+      </label>
+    </div>
+
+    <!-- Thresholds & Zoom -->
+    <div class="card">
+      <h2>Ngưỡng kích hoạt & Camera</h2>
+      <div class="slider-row">
+        <label for="rngBottom">Ngưỡng đẩy lên Top (%)</label>
+        <span id="lblBottom">72%</span>
+        <input id="rngBottom" type="range" min="55" max="88" value="72" oninput="onPrefChange()" />
+      </div>
+      <div class="slider-row">
+        <label for="rngTop">Ngưỡng trở về Bottom (%)</label>
+        <span id="lblTop">38%</span>
+        <input id="rngTop" type="range" min="18" max="50" value="38" oninput="onPrefChange()" />
+      </div>
+      <div class="slider-row">
+        <label for="rngDwell">Độ trễ ổn định (Dwell ms)</label>
+        <span id="lblDwell">200 ms</span>
+        <input id="rngDwell" type="range" min="80" max="450" step="20" value="200" oninput="onPrefChange()" />
+      </div>
+      <div class="slider-row">
+        <label for="rngZoom">Zoom bản đồ (1× – 3×)</label>
+        <span id="lblZoom">1.8×</span>
+        <input id="rngZoom" type="range" min="1" max="3" step="0.1" value="1.8" oninput="onCameraSetting()" />
+      </div>
+      <div class="btn-row">
+        <button class="pill-btn" onclick="teleportY(0.84)">Đi xuống rìa dưới (84%)</button>
+        <button class="pill-btn" onclick="teleportY(0.54)">Vùng giữa Hysteresis (54%)</button>
+        <button class="pill-btn" onclick="teleportY(0.24)">Đi lên trên (24%)</button>
+      </div>
+    </div>
+
+    <!-- Viewport Presets -->
+    <div class="card">
+      <h2>Kích thước Viewport</h2>
+      <div class="btn-row">
+        <button class="pill-btn is-on" data-vp-btn="desktop" onclick="setViewportPreset('desktop')">Desktop Đầy đủ</button>
+        <button class="pill-btn" data-vp-btn="compact" onclick="setViewportPreset('compact')">1024×640</button>
+        <button class="pill-btn" data-vp-btn="ultrawide" onclick="setViewportPreset('ultrawide')">Ultrawide</button>
+        <button class="pill-btn" data-vp-btn="mobile" onclick="setViewportPreset('mobile')">Mobile</button>
+      </div>
+    </div>
+
+    <!-- Interactive Lock Simulation Toggles -->
+    <div class="card">
+      <h2>Mô phỏng khóa & Thành phần HUD</h2>
+      <div class="toggle-list">
+        <label class="toggle-item"><span>Lock: Đang kéo thả (Drag/Drop)</span><input type="checkbox" id="lkDrag" onchange="evaluateHud()" /></label>
+        <label class="toggle-item"><span>Lock: Đang dùng công cụ (Tool Use)</span><input type="checkbox" id="lkTool" onchange="evaluateHud()" /></label>
+        <label class="toggle-item"><span>Lock: Đang mở ADV Dialogue</span><input type="checkbox" id="lkAdv" onchange="updateSimOverlays()" /></label>
+        <label class="toggle-item"><span>Lock: Đang mở Modal</span><input type="checkbox" id="lkModal" onchange="updateSimOverlays()" /></label>
+        <label class="toggle-item"><span>Hiện Clock HUD & Top-Left</span><input type="checkbox" id="simHud" checked onchange="updateSimOverlays()" /></label>
+        <label class="toggle-item"><span>Bật Mobile Controls (khóa Dynamic)</span><input type="checkbox" id="simMobile" onchange="updateSimOverlays()" /></label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Game Viewport Simulation -->
+  <main class="arena-wrap">
+    <section class="game-viewport" id="gameViewport" data-vp="desktop">
+      <canvas id="farmCanvas"></canvas>
+
+      <!-- Threshold Visualization Overlay -->
+      <div class="threshold-overlay" id="thresholdOverlay">
+        <div class="threshold-line threshold-line--top" id="lineTop" style="top:38%">
+          Ngưỡng về Bottom (≤ 38%)
+        </div>
+        <div class="threshold-line threshold-line--bottom" id="lineBottom" style="top:72%">
+          Ngưỡng lên Top (≥ 72%)
+        </div>
+      </div>
+
+      <!-- Simulated Game HUDs (Verify zero collision) -->
+      <div class="sim-top-left-hud" id="simTopLeft">
+        <span><strong>Đồng ruộng</strong></span>
+        <span style="opacity:.7">· Nắng đang ở gần giếng</span>
+      </div>
+      <div class="sim-clock-hud" id="simClock">
+        <span>☀ N12 Đông · 10:37</span>
+        <span style="color:#ffd875"><strong>388 xu chung</strong></span>
+      </div>
+
+      <div class="sim-mobile-controls" id="simMobileControls">
+        <div class="sim-joystick">Joystick</div>
+        <div class="sim-action-btn">Dùng</div>
+      </div>
+
+      <div class="sim-adv-banner" id="simAdvBanner">
+        <strong style="color:#ffd88a">Bác Hai (ADV Dialogue Đang Mở)</strong>
+        <p style="margin:4px 0 0;font-size:12.5px">Hotbar bị khóa vị trí tại chỗ để không dịch chuyển sau khung hội thoại.</p>
+      </div>
+
+      <div class="sim-modal-box" id="simModalBox">
+        <strong>Cửa sổ Kho / Hộp thư đang mở</strong>
+        <p style="margin:6px 0 0;font-size:12px;color:#e5c9a8">Hotbar được giữ nguyên vị trí cho tới khi đóng modal.</p>
+      </div>
+
+      <!-- Adaptive Hotbar -->
+      <div class="hotbar-dock" id="hotbarDock" data-pos="bottom"
+           onmouseenter="state.hoverHotbar = true; evaluateHud();"
+           onmouseleave="state.hoverHotbar = false; evaluateHud();">
+        <div class="hotbar-tray" id="hotbarTray" data-testid="adaptive-hotbar"></div>
+      </div>
+
+      <div class="state-chip" id="stateChip">Mẹo: Kéo nhân vật hoặc giữ phím S / ↓ để đi xuống dưới vạch vàng 72%</div>
+    </section>
+  </main>
+</div>
+
+<script>
+const STORAGE_KEY = 'olw:hud1-prototype:v1';
+
+// Pixel-art inline SVG icons for 9 hotbar slots across 3 rows
+const ICONS = {
+  hoe: `<svg viewBox="0 0 16 16"><rect x="3" y="3" width="6" height="2" fill="#9fb6c8"/><rect x="7" y="5" width="2" height="8" fill="#7c4724"/><rect x="3" y="5" width="2" height="2" fill="#d0dfe9"/></svg>`,
+  can: `<svg viewBox="0 0 16 16"><rect x="4" y="6" width="7" height="6" fill="#4f8cc9"/><rect x="11" y="7" width="3" height="2" fill="#7ab5eb"/><rect x="5" y="4" width="5" height="2" fill="#7ab5eb"/></svg>`,
+  rod: `<svg viewBox="0 0 16 16"><path d="M3 13 L11 3 L13 5" stroke="#855128" stroke-width="2" fill="none"/><line x1="12" y1="5" x2="12" y2="12" stroke="#e2f1ff" stroke-width="1"/><rect x="11" y="11" width="2" height="3" fill="#e25d5d"/></svg>`,
+  seed: `<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="9" rx="2" fill="#e8cfa2" stroke="#7c4c27" stroke-width="1"/><circle cx="8" cy="9" r="2.2" fill="#d94e67"/></svg>`,
+  bait: `<svg viewBox="0 0 16 16"><path d="M4 11 Q6 5 10 8 Q12 10 13 6" stroke="#ea7f94" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+  fert: `<svg viewBox="0 0 16 16"><rect x="4" y="3" width="8" height="10" fill="#5e9c57" stroke="#2d5428" stroke-width="1"/><rect x="6" y="6" width="4" height="4" fill="#d7f2a8"/></svg>`,
+  wood: `<svg viewBox="0 0 16 16"><rect x="2" y="5" width="12" height="3" fill="#9c6234"/><rect x="2" y="9" width="12" height="3" fill="#b47542"/></svg>`,
+  tart: `<svg viewBox="0 0 16 16"><ellipse cx="8" cy="10" rx="6" ry="3.5" fill="#e5b064"/><circle cx="7" cy="9" r="1.5" fill="#df4862"/><circle cx="10" cy="9" r="1.5" fill="#df4862"/></svg>`,
+  lantern: `<svg viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="2" fill="#4f3322"/><rect x="5" y="4" width="6" height="8" rx="1" fill="#ffd96b" stroke="#613d25" stroke-width="1"/><rect x="6" y="12" width="4" height="2" fill="#4f3322"/></svg>`,
+};
+
+const HOTBAR_ROWS = [
+  [
+    { name: 'Cuốc đất', icon: 'hoe', qty: '' },
+    { name: 'Bình tưới', icon: 'can', qty: '' },
+    { name: 'Cần câu', icon: 'rod', qty: '' },
+    { name: 'Hạt dâu', icon: 'seed', qty: '12' },
+    { name: 'Mồi giun', icon: 'bait', qty: '25' },
+    { name: 'Phân bón', icon: 'fert', qty: '6' },
+    { name: 'Gỗ thông', icon: 'wood', qty: '15' },
+    { name: 'Bánh tart', icon: 'tart', qty: '3' },
+    { name: 'Đèn lồng', icon: 'lantern', qty: '1' },
+  ],
+  [
+    { name: 'Hạt cúc', icon: 'seed', qty: '9' },
+    { name: 'Bình lớn', icon: 'can', qty: '' },
+    { name: 'Phân siêu', icon: 'fert', qty: '4' },
+    { name: 'Mồi bột', icon: 'bait', qty: '18' },
+    { name: 'Bánh đôi', icon: 'tart', qty: '2' },
+    { name: 'Gỗ sồi', icon: 'wood', qty: '8' },
+    { name: 'Cuốc đồng', icon: 'hoe', qty: '' },
+    { name: 'Cần trúc', icon: 'rod', qty: '' },
+    { name: 'Đèn sao', icon: 'lantern', qty: '2' },
+  ],
+  [
+    { name: 'Đèn ấm', icon: 'lantern', qty: '1' },
+    { name: 'Bánh dâu', icon: 'tart', qty: '5' },
+    { name: 'Hạt bí', icon: 'seed', qty: '6' },
+    { name: 'Cuốc vàng', icon: 'hoe', qty: '' },
+    { name: 'Bình sương', icon: 'can', qty: '' },
+    { name: 'Cần sâu', icon: 'rod', qty: '' },
+    { name: 'Mồi tép', icon: 'bait', qty: '10' },
+    { name: 'Phân ấm', icon: 'fert', qty: '5' },
+    { name: 'Ván gỗ', icon: 'wood', qty: '20' },
+  ],
+];
+
+const state = {
+  worldWidth: 1600,
+  worldHeight: 1100,
+  avatarX: 800,
+  avatarY: 550,
+  zoom: 1.8,
+  keys: new Set(),
+  draggingAvatar: false,
+  hoverHotbar: false,
+  selectedSlot: 0,
+  rowIndex: 0,
+  overlayVisible: true,
+  dynamicEnabled: true,
+  fixedPos: 'bottom',
+  bottomThreshold: 72,
+  topThreshold: 38,
+  dwellMs: 200,
+  reducedMotion: false,
+  hotbarPos: 'bottom',
+  fsmState: 'IDLE',
+  dwellTarget: null,
+  dwellStartedAt: 0,
+  transitioning: false,
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (typeof saved.dynamicEnabled === 'boolean') state.dynamicEnabled = saved.dynamicEnabled;
+    if (saved.fixedPos === 'top' || saved.fixedPos === 'bottom') state.fixedPos = saved.fixedPos;
+    if (typeof saved.bottomThreshold === 'number') state.bottomThreshold = saved.bottomThreshold;
+    if (typeof saved.topThreshold === 'number') state.topThreshold = saved.topThreshold;
+    if (typeof saved.dwellMs === 'number') state.dwellMs = saved.dwellMs;
+    if (typeof saved.reducedMotion === 'boolean') state.reducedMotion = saved.reducedMotion;
+  } catch {}
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      dynamicEnabled: state.dynamicEnabled,
+      fixedPos: state.fixedPos,
+      bottomThreshold: state.bottomThreshold,
+      topThreshold: state.topThreshold,
+      dwellMs: state.dwellMs,
+      reducedMotion: state.reducedMotion,
+    }));
+  } catch {}
+}
+
+function syncUiFromPrefs() {
+  document.getElementById('chkDynamic').checked = state.dynamicEnabled;
+  document.getElementById('chkReduced').checked = state.reducedMotion;
+  document.getElementById('rngBottom').value = String(state.bottomThreshold);
+  document.getElementById('rngTop').value = String(state.topThreshold);
+  document.getElementById('rngDwell').value = String(state.dwellMs);
+  document.getElementById('lblBottom').textContent = `${state.bottomThreshold}%`;
+  document.getElementById('lblTop').textContent = `${state.topThreshold}%`;
+  document.getElementById('lblDwell').textContent = `${state.dwellMs} ms`;
+  document.getElementById('btnFixedBottom').classList.toggle('is-on', state.fixedPos === 'bottom');
+  document.getElementById('btnFixedTop').classList.toggle('is-on', state.fixedPos === 'top');
+  document.getElementById('lineTop').style.top = `${state.topThreshold}%`;
+  document.getElementById('lineTop').textContent = `Ngưỡng về Bottom (≤ ${state.topThreshold}%)`;
+  document.getElementById('lineBottom').style.top = `${state.bottomThreshold}%`;
+  document.getElementById('lineBottom').textContent = `Ngưỡng lên Top (≥ ${state.bottomThreshold}%)`;
+  document.getElementById('layoutRoot').classList.toggle('reduced-motion', state.reducedMotion);
+}
+
+function onPrefChange() {
+  state.dynamicEnabled = document.getElementById('chkDynamic').checked;
+  state.reducedMotion = document.getElementById('chkReduced').checked;
+  state.bottomThreshold = Number(document.getElementById('rngBottom').value);
+  state.topThreshold = Math.min(state.bottomThreshold - 10, Number(document.getElementById('rngTop').value));
+  state.dwellMs = Number(document.getElementById('rngDwell').value);
+  savePrefs();
+  syncUiFromPrefs();
+  evaluateHud();
+}
+
+function setFixedPos(pos) {
+  state.fixedPos = pos;
+  if (!state.dynamicEnabled) swapHotbarPosition(pos);
+  savePrefs();
+  syncUiFromPrefs();
+  evaluateHud();
+}
+
+function toggleOverlay() {
+  state.overlayVisible = !state.overlayVisible;
+  document.getElementById('thresholdOverlay').style.display = state.overlayVisible ? 'block' : 'none';
+  document.getElementById('btnOverlay').textContent = `Lớp ngưỡng: ${state.overlayVisible ? 'Bật' : 'Tắt'}`;
+}
+
+function onCameraSetting() {
+  state.zoom = Number(document.getElementById('rngZoom').value);
+  document.getElementById('lblZoom').textContent = `${state.zoom.toFixed(1)}×`;
+}
+
+function setViewportPreset(vp) {
+  document.getElementById('gameViewport').setAttribute('data-vp', vp);
+  document.querySelectorAll('[data-vp-btn]').forEach((b) => b.classList.toggle('is-on', b.dataset.vpBtn === vp));
+  document.getElementById('simMobile').checked = vp === 'mobile';
+  updateSimOverlays();
+}
+
+function updateSimOverlays() {
+  const showHud = document.getElementById('simHud').checked;
+  const advOpen = document.getElementById('lkAdv').checked;
+  const modalOpen = document.getElementById('lkModal').checked;
+  const mobileOn = document.getElementById('simMobile').checked;
+  document.getElementById('simTopLeft').style.display = showHud ? 'flex' : 'none';
+  document.getElementById('simClock').style.display = showHud ? 'flex' : 'none';
+  document.getElementById('simAdvBanner').classList.toggle('is-open', advOpen);
+  document.getElementById('simModalBox').classList.toggle('is-open', modalOpen);
+  document.getElementById('simMobileControls').classList.toggle('is-visible', mobileOn);
+  evaluateHud();
+}
+
+function renderHotbar() {
+  const items = HOTBAR_ROWS[state.rowIndex];
+  const tray = document.getElementById('hotbarTray');
+  tray.innerHTML = `
+    <button class="row-badge" onclick="cycleRow()" title="Bấm Shift để đổi hàng">
+      <span>Hàng</span>
+      <strong style="font-size:12px">${state.rowIndex + 1}/3</strong>
+    </button>
+    ${items.map((it, i) => `
+      <div class="hb-slot ${i === state.selectedSlot ? 'is-selected' : ''}"
+           data-slot-idx="${i}"
+           title="${it.name} (Phím ${i + 1})"
+           onclick="selectSlot(${i})">
+        <span class="hb-slot__key">${i + 1}</span>
+        ${ICONS[it.icon]}
+        ${it.qty ? `<span class="hb-slot__qty">${it.qty}</span>` : ''}
+      </div>
+    `).join('')}
+  `;
+}
+
+function selectSlot(i) { state.selectedSlot = i; renderHotbar(); }
+function cycleRow() { state.rowIndex = (state.rowIndex + 1) % HOTBAR_ROWS.length; renderHotbar(); }
+
+// ========== Camera & Avatar World-to-Screen Projection ==========
+const canvas = document.getElementById('farmCanvas');
+const ctx = canvas.getContext('2d');
+
+function computeCameraTransform() {
+  const vw = canvas.clientWidth || 960;
+  const vh = canvas.clientHeight || 640;
+  const viewW = vw / state.zoom;
+  const viewH = vh / state.zoom;
+  // Scrollable map bounds clamping (clamps camera cleanly near farm edges so avatar reaches screen top/bottom!)
+  const camX = Math.max(0, Math.min(state.worldWidth - viewW, state.avatarX - viewW / 2));
+  const camY = Math.max(0, Math.min(state.worldHeight - viewH, state.avatarY - viewH / 2));
+  const screenX = (state.avatarX - camX) * state.zoom;
+  const screenY = (state.avatarY - camY) * state.zoom;
+  return { vw, vh, viewW, viewH, camX, camY, screenX, screenY, yRatio: screenY / vh };
+}
+
+function teleportY(targetScreenRatio) {
+  const vw = canvas.clientWidth || 960;
+  const vh = canvas.clientHeight || 640;
+  const viewH = vh / state.zoom;
+  // To force screenY ratio even when centered, move avatar inside clamped edge zones
+  if (targetScreenRatio >= 0.72) {
+    state.avatarY = state.worldHeight - viewH * (1 - targetScreenRatio);
+  } else if (targetScreenRatio <= 0.38) {
+    state.avatarY = viewH * targetScreenRatio;
+  } else {
+    state.avatarY = state.worldHeight * 0.5;
+  }
+}
+
+// ========== Edge-Only Swap Transition (Never Crosses Center!) ==========
+function swapHotbarPosition(nextPos) {
+  if (state.hotbarPos === nextPos || state.transitioning) return;
+  const dock = document.getElementById('hotbarDock');
+  const reduced = state.reducedMotion ||
+    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  if (reduced) {
+    state.hotbarPos = nextPos;
+    dock.setAttribute('data-pos', nextPos);
+    return;
+  }
+
+  state.transitioning = true;
+  dock.classList.add('is-exiting');
+  setTimeout(() => {
+    dock.classList.remove('is-exiting');
+    dock.classList.add('is-entering');
+    state.hotbarPos = nextPos;
+    dock.setAttribute('data-pos', nextPos);
+    void dock.offsetWidth;
+    requestAnimationFrame(() => {
+      dock.classList.remove('is-entering');
+      setTimeout(() => { state.transitioning = false; }, 160);
+    });
+  }, 150);
+}
+
+function activeLockReason() {
+  if (document.getElementById('simMobile').checked) return 'Mobile Controls';
+  if (document.getElementById('lkDrag').checked) return 'Drag/Drop';
+  if (document.getElementById('lkTool').checked) return 'Tool Use';
+  if (state.hoverHotbar) return 'Hotbar Hover';
+  if (document.getElementById('lkAdv').checked) return 'ADV Dialogue';
+  if (document.getElementById('lkModal').checked) return 'Modal Mở';
+  return null;
+}
+
+function evaluateHud() {
+  const { yRatio } = computeCameraTransform();
+  const yPct = yRatio * 100;
+  const lock = activeLockReason();
+
+  document.getElementById('telY').textContent = `${yPct.toFixed(1)}%`;
+  document.getElementById('telPos').textContent = state.hotbarPos.toUpperCase();
+  document.getElementById('telLock').textContent = lock || 'Không khóa';
+
+  if (lock) {
+    state.fsmState = 'LOCKED';
+    state.dwellTarget = null;
+    document.getElementById('telState').textContent = 'LOCKED';
+    return;
+  }
+
+  if (!state.dynamicEnabled) {
+    state.fsmState = 'FIXED';
+    state.dwellTarget = null;
+    document.getElementById('telState').textContent = `FIXED (${state.fixedPos.toUpperCase()})`;
+    if (state.hotbarPos !== state.fixedPos) swapHotbarPosition(state.fixedPos);
+    return;
+  }
+
+  let desired = state.hotbarPos;
+  if (state.hotbarPos === 'bottom' && yPct >= state.bottomThreshold) {
+    desired = 'top';
+  } else if (state.hotbarPos === 'top' && yPct <= state.topThreshold) {
+    desired = 'bottom';
+  }
+
+  if (desired === state.hotbarPos) {
+    state.dwellTarget = null;
+    state.fsmState = state.hotbarPos.toUpperCase();
+    document.getElementById('telState').textContent = state.fsmState;
+    return;
+  }
+
+  const now = performance.now();
+  if (state.dwellTarget !== desired) {
+    state.dwellTarget = desired;
+    state.dwellStartedAt = now;
+  }
+  const elapsed = now - state.dwellStartedAt;
+  if (elapsed >= state.dwellMs) {
+    state.dwellTarget = null;
+    swapHotbarPosition(desired);
+    state.fsmState = desired.toUpperCase();
+  } else {
+    state.fsmState = `DWELL -> ${desired.toUpperCase()}`;
+  }
+  document.getElementById('telState').textContent = state.fsmState;
+}
+
+// ========== Render Cozy Farm Map + Avatar ==========
+function drawWorld() {
+  const { vw, vh, camX, camY, screenX, screenY } = computeCameraTransform();
+  if (canvas.width !== vw || canvas.height !== vh) {
+    canvas.width = vw;
+    canvas.height = vh;
+  }
+
+  // Movement step
+  let dx = 0, dy = 0;
+  if (state.keys.has('w') || state.keys.has('arrowup')) dy -= 1;
+  if (state.keys.has('s') || state.keys.has('arrowdown')) dy += 1;
+  if (state.keys.has('a') || state.keys.has('arrowleft')) dx -= 1;
+  if (state.keys.has('d') || state.keys.has('arrowright')) dx += 1;
+  if (dx || dy) {
+    const len = Math.hypot(dx, dy);
+    state.avatarX = Math.max(40, Math.min(state.worldWidth - 40, state.avatarX + (dx / len) * 4.5));
+    state.avatarY = Math.max(40, Math.min(state.worldHeight - 40, state.avatarY + (dy / len) * 4.5));
+  }
+
+  ctx.save();
+  ctx.clearRect(0, 0, vw, vh);
+  ctx.scale(state.zoom, state.zoom);
+  ctx.translate(-camX, -camY);
+
+  // Grass Grid
+  ctx.fillStyle = '#5a8748';
+  ctx.fillRect(0, 0, state.worldWidth, state.worldHeight);
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let gx = 0; gx < state.worldWidth; gx += 48) {
+    for (let gy = 0; gy < state.worldHeight; gy += 48) {
+      if (((gx + gy) / 48) % 2 === 0) ctx.fillRect(gx, gy, 48, 48);
+    }
+  }
+
+  // Upper House + Greenhouse (near top edge)
+  ctx.fillStyle = '#7b412c';
+  ctx.fillRect(190, 80, 180, 120);
+  ctx.fillStyle = '#b4563d';
+  ctx.fillRect(175, 45, 210, 48);
+  ctx.fillStyle = '#a2d9df';
+  ctx.fillRect(460, 75, 210, 125);
+
+  // Center Soil Plots
+  ctx.fillStyle = '#6c4730';
+  ctx.fillRect(540, 390, 520, 290);
+  ctx.fillStyle = '#8b5c3e';
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 9; c++) {
+      ctx.fillRect(564 + c * 54, 415 + r * 52, 42, 38);
+      ctx.fillStyle = '#7fe083';
+      ctx.beginPath();
+      ctx.arc(585 + c * 54, 434 + r * 52, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8b5c3e';
+    }
+  }
+
+  // Southern Riverside / Fruit Trees (near bottom edge — shows why Hotbar should move UP when walking here!)
+  ctx.fillStyle = '#3b84bf';
+  ctx.fillRect(0, 935, state.worldWidth, 165);
+  ctx.fillStyle = '#5aa9e2';
+  ctx.fillRect(0, 940, state.worldWidth, 18);
+
+  // Avatar
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(state.avatarX, state.avatarY + 18, 13, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3b6c61';
+  ctx.fillRect(state.avatarX - 10, state.avatarY - 4, 20, 22);
+  ctx.fillStyle = '#f7d5be';
+  ctx.beginPath();
+  ctx.arc(state.avatarX, state.avatarY - 12, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#38252b';
+  ctx.fillRect(state.avatarX - 11, state.avatarY - 23, 22, 10);
+
+  // Name badge
+  ctx.fillStyle = 'rgba(22, 14, 10, 0.8)';
+  ctx.fillRect(state.avatarX - 20, state.avatarY - 40, 40, 14);
+  ctx.fillStyle = '#fff5e0';
+  ctx.font = 'bold 9px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Mây', state.avatarX, state.avatarY - 30);
+
+  ctx.restore();
+  evaluateHud();
+  requestAnimationFrame(drawWorld);
+}
+
+// Mouse drag / click-to-move on farmCanvas
+canvas.addEventListener('pointerdown', (e) => {
+  state.draggingAvatar = true;
+  moveAvatarToPointer(e);
+});
+window.addEventListener('pointermove', (e) => {
+  if (!state.draggingAvatar) return;
+  moveAvatarToPointer(e);
+});
+window.addEventListener('pointerup', () => { state.draggingAvatar = false; });
+
+function moveAvatarToPointer(e) {
+  const rect = canvas.getBoundingClientRect();
+  const { camX, camY } = computeCameraTransform();
+  const worldX = camX + (e.clientX - rect.left) / state.zoom;
+  const worldY = camY + (e.clientY - rect.top) / state.zoom;
+  state.avatarX = Math.max(40, Math.min(state.worldWidth - 40, worldX));
+  state.avatarY = Math.max(40, Math.min(state.worldHeight - 40, worldY));
+}
+
+// Keyboard Controls (with IME guard!)
+window.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+  const k = e.key.toLowerCase();
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+    state.keys.add(k);
+  } else if (e.key >= '1' && e.key <= '9') {
+    selectSlot(Number(e.key) - 1);
+  } else if (e.key === 'Shift') {
+    cycleRow();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  state.keys.delete(e.key.toLowerCase());
+});
+
+// Init
+loadPrefs();
+syncUiFromPrefs();
+renderHotbar();
+updateSimOverlays();
+requestAnimationFrame(drawWorld);
+</script>
+</body>
+</html>
