@@ -141,6 +141,24 @@ function devMobileTransportOptimize(): Plugin {
   };
 }
 
+function remoteNoPwaStub(): Plugin {
+  const virtualId = 'virtual:pwa-register/react';
+  const resolvedVirtualId = '\0' + virtualId;
+  return {
+    name: 'olw-remote-no-pwa-stub',
+    resolveId(id) {
+      if (id === virtualId) return resolvedVirtualId;
+      return null;
+    },
+    load(id) {
+      if (id === resolvedVirtualId) {
+        return 'export function useRegisterSW() { return { offlineReady: [false, () => {}], needRefresh: [false, () => {}], updateServiceWorker: async () => {} }; }';
+      }
+      return null;
+    },
+  };
+}
+
 function approvedPublicAssets(privateBuild: boolean, existingPrivateAudio: readonly string[]): Plugin {
   const extraFiles = privateBuild ? [...privateArtFiles, ...existingPrivateAudio] : [];
   return {
@@ -160,6 +178,7 @@ function approvedPublicAssets(privateBuild: boolean, existingPrivateAudio: reado
 
 export default defineConfig(({ command, mode }) => {
   const privateBuild = mode === 'private-art';
+  const remoteCoupleBuild = command === 'build' && mode === 'remote-couple';
   const forcePrivateArt =
     process.env.VITE_OLW_PRIVATE_ART === '1' || process.env.VITE_OLW_PRIVATE_ART === 'true';
   const forceExtendedWorld =
@@ -168,14 +187,15 @@ export default defineConfig(({ command, mode }) => {
     process.env.VITE_OLW_DONOR_ECONOMY === '1' || process.env.VITE_OLW_DONOR_ECONOMY === 'true';
   const localAtlasReady = privateArtFiles.every((file) => existsSync(resolve('public', file)));
   const existingPrivateAudio = privateAudioFiles.filter((file) => existsSync(resolve('public', file)));
-  const privateAudioActive = (privateBuild || command === 'serve') && existingPrivateAudio.length > 0;
-  const privatePreviewActive = privateBuild || forcePrivateArt || (command === 'serve' && localAtlasReady);
+  const privateAudioActive = (privateBuild || remoteCoupleBuild || command === 'serve') && existingPrivateAudio.length > 0;
+  const privatePreviewActive = privateBuild || forcePrivateArt || ((command === 'serve' || remoteCoupleBuild) && localAtlasReady);
   if ((privateBuild || forcePrivateArt) && !localAtlasReady) {
     throw new Error('Thiếu atlas riêng. Chạy npm run assets:atlas:private trước hoặc copy owner handoff zip.');
   }
 
   return {
   define: {
+    ...(remoteCoupleBuild ? { 'import.meta.env.DEV': 'true' } : {}),
     'import.meta.env.VITE_OLW_PRIVATE_ART': JSON.stringify(privatePreviewActive),
     'import.meta.env.VITE_OLW_PRIVATE_AUDIO': JSON.stringify(privateAudioActive),
     'import.meta.env.VITE_OLW_EXTENDED_WORLD': JSON.stringify(
@@ -185,15 +205,22 @@ export default defineConfig(({ command, mode }) => {
       forceDonorEconomy || privatePreviewActive,
     ),
   },
-  build: { copyPublicDir: false },
+  build: remoteCoupleBuild
+    ? { outDir: '.olw-remote-dist', copyPublicDir: false, emptyOutDir: true }
+    : { copyPublicDir: false },
   plugins: [
     react(),
     devMobileTransportOptimize(),
-    approvedPublicAssets(privateBuild, existingPrivateAudio),
+    ...(remoteCoupleBuild
+      ? [remoteNoPwaStub()]
+      : [approvedPublicAssets(privateBuild, existingPrivateAudio)]),
     devLanServerPlugin({
       stateFilePath: process.env.OLW_DEV_LAN_STATE_FILE || undefined,
     }),
-    VitePWA({
+    ...(remoteCoupleBuild
+      ? []
+      : [
+          VitePWA({
       registerType: 'prompt',
       // Chỉ thêm file không nằm trong workbox.globPatterns (json/png/svg/webmanifest).
       // Trùng includeAssets + glob gây duplicate URL/revision → add-to-cache-list-conflicting-entries.
@@ -247,6 +274,7 @@ export default defineConfig(({ command, mode }) => {
         enabled: false,
       },
     }),
+        ]),
   ],
   server: {
     port: 5173,

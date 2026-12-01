@@ -36,6 +36,11 @@ type NavigatorKeyboardApi = Navigator & {
   };
 };
 
+function supportsKeyboardEscapeLock(): boolean {
+  const nav = typeof navigator !== 'undefined' ? (navigator as NavigatorKeyboardApi) : null;
+  return typeof nav?.keyboard?.lock === 'function';
+}
+
 function lockAppEscapeKey(): void {
   const nav = typeof navigator !== 'undefined' ? (navigator as NavigatorKeyboardApi) : null;
   void nav?.keyboard?.lock?.(['Escape']).catch(() => undefined);
@@ -479,7 +484,7 @@ export function GlobalViewportProvider({
     if (layoutMode !== 'desktop') return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!rootRef.current || event.defaultPrevented) return;
-      if (event.key === 'F11' && canNativeFullscreen && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+      if (event.key === 'F11' && canNativeFullscreen && supportsKeyboardEscapeLock() && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) toggleAppFullscreen();
       } else if (event.key === 'Escape' && fullscreenOwnerRef.current === 'app' && !hasOpenModalDialog()) {

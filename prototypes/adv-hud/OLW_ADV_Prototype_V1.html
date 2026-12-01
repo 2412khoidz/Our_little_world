@@ -141,10 +141,11 @@
     position: absolute;
     inset: -6%;
     transform-origin: 50% 50%;
-    transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1), filter 360ms ease;
+    will-change: transform;
+    transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .stage-frame[data-tier="quick"] .adv-camera {
-    transition-duration: 180ms;
+    transition-duration: 160ms;
   }
 
   .adv-backdrop-svg {
@@ -158,13 +159,11 @@
   .adv-world-dimmer {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 38%, rgba(255, 206, 152, 0.08) 0%, rgba(24, 11, 13, 0.58) 100%);
-    backdrop-filter: blur(2.5px);
-    transition: opacity 320ms ease;
+    background: radial-gradient(circle at 50% 38%, rgba(255, 206, 152, 0.1) 0%, rgba(22, 10, 12, 0.68) 100%);
+    transition: opacity 240ms ease;
   }
   .stage-frame[data-tier="cinematic"] .adv-world-dimmer {
-    background: radial-gradient(circle at 50% 40%, rgba(255, 210, 165, 0.14) 0%, rgba(16, 7, 10, 0.72) 100%);
-    backdrop-filter: blur(4px);
+    background: radial-gradient(circle at 50% 40%, rgba(255, 210, 165, 0.14) 0%, rgba(14, 6, 9, 0.78) 100%);
   }
 
   .adv-fade-curtain {
@@ -209,10 +208,10 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
+    will-change: transform, opacity;
     transition:
-      opacity 360ms ease,
-      transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
-      filter 320ms ease;
+      opacity 260ms ease,
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .adv-portrait-slot[data-slot="left"] { left: 6%; }
   .adv-portrait-slot[data-slot="center"] { left: 50%; transform: translateX(-50%); }
@@ -220,22 +219,20 @@
 
   .adv-portrait-slot[data-state="hidden"] {
     opacity: 0;
-    transform: translateY(22px) scale(0.96);
+    transform: translateY(20px) scale(0.96);
   }
   .adv-portrait-slot[data-slot="center"][data-state="hidden"] {
-    transform: translate(-50%, 22px) scale(0.96);
+    transform: translate(-50%, 20px) scale(0.96);
   }
   .adv-portrait-slot[data-state="dim"] {
-    opacity: 0.92;
-    filter: brightness(0.72) saturate(0.82);
-    transform: translateY(4px) scale(0.97);
+    opacity: 0.72;
+    transform: translateY(4px) scale(0.96);
   }
   .adv-portrait-slot[data-slot="center"][data-state="dim"] {
-    transform: translate(-50%, 4px) scale(0.97);
+    transform: translate(-50%, 4px) scale(0.96);
   }
   .adv-portrait-slot[data-state="active"] {
     opacity: 1;
-    filter: brightness(1.03) drop-shadow(0 16px 26px rgba(18, 6, 8, 0.55));
     transform: translateY(-4px) scale(1.03);
     z-index: 6;
   }
@@ -293,14 +290,38 @@
     font-weight: 700;
   }
 
-  /* Layer 4: Atmospheric Particles Canvas */
-  #vfxCanvas {
+  /* Layer 4: GPU-only CSS Floating Petals */
+  .adv-petals-layer {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
+    overflow: hidden;
     pointer-events: none;
     z-index: 8;
+  }
+  .stage-frame[data-tier="quick"] .adv-petals-layer { display: none; }
+  .adv-petal {
+    position: absolute;
+    top: -18px;
+    width: 11px;
+    height: 7px;
+    border-radius: 70% 30% 70% 30%;
+    background: rgba(255, 222, 186, 0.52);
+    will-change: transform, opacity;
+    animation: advPetalFall var(--dur, 12s) linear infinite;
+    animation-delay: var(--delay, 0s);
+  }
+  .stage-frame[data-tier="cinematic"] .adv-petal {
+    background: rgba(255, 208, 220, 0.62);
+  }
+  @keyframes advPetalFall {
+    0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    12% { opacity: 0.72; }
+    85% { opacity: 0.55; }
+    100% { transform: translate3d(140px, 760px, 0) rotate(260deg); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .adv-petals-layer { display: none; }
+    .adv-camera, .adv-portrait-slot { transition: opacity 80ms linear !important; transform: none !important; }
   }
 
   /* Couple Mode Companion Status Chip */
@@ -314,12 +335,11 @@
     gap: 8px;
     padding: 6px 12px;
     border-radius: 999px;
-    background: rgba(34, 18, 20, 0.84);
+    background: rgba(34, 18, 20, 0.92);
     border: 1px solid rgba(255, 198, 211, 0.52);
     color: #ffeaf0;
     font-size: 12px;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(8px);
     transition: opacity 200ms ease;
   }
   .stage-frame[data-tier="cinematic"] .couple-chip { top: 44px; }
@@ -451,13 +471,12 @@
     border-radius: 18px;
     border-top-left-radius: 4px;
     background:
-      linear-gradient(180deg, rgba(46, 22, 26, 0.9) 0%, rgba(27, 13, 16, 0.94) 100%);
+      linear-gradient(180deg, rgba(48, 23, 27, 0.96) 0%, rgba(27, 13, 16, 0.98) 100%);
     border: 1.5px solid rgba(244, 198, 120, 0.65);
     box-shadow:
       inset 0 0 0 1px rgba(255, 236, 196, 0.14),
       inset 0 18px 36px rgba(255, 198, 150, 0.06),
       0 20px 44px rgba(8, 2, 4, 0.62);
-    backdrop-filter: blur(12px);
     cursor: pointer;
     display: flex;
     flex-direction: column;
@@ -586,8 +605,7 @@
     position: absolute;
     inset: 0;
     z-index: 30;
-    background: rgba(15, 7, 8, 0.72);
-    backdrop-filter: blur(6px);
+    background: rgba(15, 7, 8, 0.84);
     display: none;
     align-items: center;
     justify-content: center;
@@ -823,8 +841,19 @@
         <div class="adv-portrait-slot" data-slot="right" id="slot-right" data-state="hidden"></div>
       </div>
 
-      <!-- Layer 4: Floating sunset petals -->
-      <canvas id="vfxCanvas"></canvas>
+      <!-- Layer 4: Floating sunset petals (GPU transform/opacity only) -->
+      <div class="adv-petals-layer" aria-hidden="true">
+        <span class="adv-petal" style="left:6%;--dur:11s;--delay:0s"></span>
+        <span class="adv-petal" style="left:16%;--dur:14s;--delay:-3s"></span>
+        <span class="adv-petal" style="left:27%;--dur:10s;--delay:-6s"></span>
+        <span class="adv-petal" style="left:39%;--dur:15s;--delay:-2s"></span>
+        <span class="adv-petal" style="left:49%;--dur:12s;--delay:-8s"></span>
+        <span class="adv-petal" style="left:60%;--dur:13s;--delay:-1s"></span>
+        <span class="adv-petal" style="left:71%;--dur:11s;--delay:-5s"></span>
+        <span class="adv-petal" style="left:82%;--dur:16s;--delay:-9s"></span>
+        <span class="adv-petal" style="left:90%;--dur:12s;--delay:-4s"></span>
+        <span class="adv-petal" style="left:95%;--dur:14s;--delay:-7s"></span>
+      </div>
 
       <!-- Cinematic letterbox & fade curtain -->
       <div class="adv-letterbox adv-letterbox--top"></div>
@@ -1297,48 +1326,7 @@ function startBgmLoop() {
   }, 850);
 }
 
-// ========== 6. Petal Canvas VFX ==========
-const canvas = document.getElementById('vfxCanvas');
-const ctx = canvas.getContext('2d');
-const petals = Array.from({ length: 24 }, (_, i) => ({
-  x: (i * 59) % 1280,
-  y: (i * 83) % 720,
-  vx: 0.45 + (i % 4) * 0.18,
-  vy: 0.55 + (i % 3) * 0.25,
-  r: 4 + (i % 4),
-  rot: i * 0.7,
-}));
-
-function tickVfx() {
-  if (canvas && ctx) {
-    const w = canvas.clientWidth || 1280;
-    const h = canvas.clientHeight || 720;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    ctx.clearRect(0, 0, w, h);
-    if (state.tier !== 'quick') {
-      for (const p of petals) {
-        p.x = (p.x + p.vx) % (w + 20);
-        p.y = (p.y + p.vy) % (h + 20);
-        p.rot += 0.02;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = state.tier === 'cinematic' ? 'rgba(255, 210, 218, 0.58)' : 'rgba(255, 224, 182, 0.42)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.r, p.r * 0.56, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-  }
-  requestAnimationFrame(tickVfx);
-}
-requestAnimationFrame(tickVfx);
-
-// ========== 7. Rendering & Typewriter Core (Click-1 Settle / Click-2 Advance) ==========
+// ========== 6. Rendering & Typewriter Core (Click-1 Settle / Click-2 Advance) ==========
 function resolveText(node) {
   return typeof node.text === 'function' ? node.text(state) : node.text;
 }
@@ -1350,12 +1338,18 @@ function renderPortraits(node) {
     const spec = node.slots?.[s];
     if (!spec) {
       el.setAttribute('data-state', 'hidden');
-      el.innerHTML = '';
+      if (el.dataset.renderedKey !== 'empty') {
+        el.dataset.renderedKey = 'empty';
+        el.innerHTML = '';
+      }
       continue;
     }
     const isSpeaker = spec.id === node.speaker;
     el.setAttribute('data-state', isSpeaker ? 'active' : 'dim');
     const useMissing = state.missingFallbackDemo && spec.id === 'nang';
+    const cacheKey = `${spec.id}:${spec.expr}:${useMissing ? 'missing' : 'svg'}`;
+    if (el.dataset.renderedKey === cacheKey) continue;
+    el.dataset.renderedKey = cacheKey;
     el.innerHTML = useMissing
       ? `<div class="missing-sprite-fallback">
           <span class="missing-badge">Thiếu ảnh gốc — Placeholder an toàn</span>
@@ -1412,7 +1406,7 @@ function stopAutoAndSkipOnChoice() {
 }
 
 function showNode(nodeId) {
-  clearInterval(state.typeTimer);
+  cancelAnimationFrame(state.typeTimer);
   clearTimeout(state.autoTimer);
   clearTimeout(state.skipTimer);
 
@@ -1437,12 +1431,13 @@ function showNode(nodeId) {
   state.shownCount = 0;
   state.isTyping = true;
   document.getElementById('choicesOverlay').style.display = 'none';
-  document.getElementById('dialogueText').textContent = '';
+  const textEl = document.getElementById('dialogueText');
+  textEl.textContent = '';
 
   const finishLine = () => {
-    clearInterval(state.typeTimer);
+    cancelAnimationFrame(state.typeTimer);
     state.shownCount = state.graphemes.length;
-    document.getElementById('dialogueText').textContent = state.graphemes.join('');
+    textEl.textContent = state.graphemes.join('');
     state.isTyping = false;
     state.seenNodes.add(nodeId);
     renderChoices(node);
@@ -1459,19 +1454,30 @@ function showNode(nodeId) {
     document.getElementById('btnSkip').classList.remove('is-on');
   }
 
-  const intervalMs = Math.max(10, Math.round(1000 / state.config.textSpeed));
-  let tickCount = 0;
-  state.typeTimer = setInterval(() => {
-    state.shownCount += 1;
-    tickCount += 1;
-    document.getElementById('dialogueText').textContent = state.graphemes.slice(0, state.shownCount).join('');
-    if (tickCount % 3 === 1) {
-      playTone(char.voiceHz + (tickCount % 5) * 14, 0.045, state.config.voiceVol * 0.4, 'sine');
+  let lastTs = performance.now();
+  let accum = 0;
+  let lastBeepCount = -3;
+  const stepFrame = (now) => {
+    if (!state.isTyping || state.nodeId !== nodeId) return;
+    const dt = Math.min(50, Math.max(0, now - lastTs));
+    lastTs = now;
+    accum += (dt / 1000) * state.config.textSpeed;
+    const nextCount = Math.min(state.graphemes.length, Math.floor(accum));
+    if (nextCount > state.shownCount) {
+      state.shownCount = nextCount;
+      textEl.textContent = state.graphemes.slice(0, nextCount).join('');
+      if (nextCount - lastBeepCount >= 3) {
+        lastBeepCount = nextCount;
+        playTone(char.voiceHz + (nextCount % 5) * 14, 0.04, state.config.voiceVol * 0.35, 'sine');
+      }
     }
     if (state.shownCount >= state.graphemes.length) {
       finishLine();
+      return;
     }
-  }, intervalMs);
+    state.typeTimer = requestAnimationFrame(stepFrame);
+  };
+  state.typeTimer = requestAnimationFrame(stepFrame);
 }
 
 function handleTextboxAdvance() {
@@ -1480,7 +1486,7 @@ function handleTextboxAdvance() {
   const node = SCRIPT_NODES[state.nodeId];
   // Click 1: settle typewriter immediately
   if (state.isTyping) {
-    clearInterval(state.typeTimer);
+    cancelAnimationFrame(state.typeTimer);
     state.shownCount = state.graphemes.length;
     document.getElementById('dialogueText').textContent = state.graphemes.join('');
     state.isTyping = false;

@@ -3,6 +3,7 @@ node_modules/
 dist/
 dist-ssr/
 dist-private/
+.olw-remote-dist/
 
 # Local environment secrets & dev-only LAN state
 .env

@@ -1,10 +1,15 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, MessageCircle, SkipForward, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  HAIR_COLOR_OPTIONS,
-  OUTFIT_COLOR_OPTIONS,
-  SKIN_TONE_OPTIONS,
-} from '../../shared/avatar';
+  BookOpen,
+  EyeOff,
+  FastForward,
+  Heart,
+  MessageCircle,
+  Play,
+  Settings2,
+  SkipForward,
+  X,
+} from 'lucide-react';
 import {
   getNpcRelationship,
   loadNpcRelationshipState,
@@ -18,8 +23,19 @@ import {
   type NpcDialogueContext,
   type NpcMood,
 } from '../../shared/npc/npcDialogueRegistry';
-import type { AvatarConfig, MapId } from '../../shared/types';
+import { splitVietnameseGraphemes } from '../../shared/adv/advGrapheme';
+import {
+  loadAdvConfig,
+  loadSeenAdvNodeIds,
+  markAdvNodeSeen,
+  normalizeAdvConfig,
+  saveAdvConfig,
+} from '../../shared/adv/advSettings';
+import type { AdvBacklogEntry, AdvConfig, AdvTier } from '../../shared/adv/advTypes';
+import type { MapId } from '../../shared/types';
 import { gameAudio } from '../../game/audio/gameAudioManager';
+import { AdvCharacterBust } from '../adv/AdvCharacterBust';
+import '../adv/advStage.css';
 
 interface NpcDialogueOverlayProps {
   npcId: string;
@@ -34,90 +50,28 @@ interface NpcDialogueOverlayProps {
   onClose: () => void;
 }
 
-const NpcPixelPortrait = memo(function NpcPixelPortrait({
-  avatarConfig,
-  mood,
-  accentHex,
-}: {
-  avatarConfig: AvatarConfig;
-  mood: NpcMood;
-  accentHex: string;
-}) {
-  const skin = SKIN_TONE_OPTIONS.find((s) => s.id === avatarConfig.skinTone) ?? SKIN_TONE_OPTIONS[1]!;
-  const hair = HAIR_COLOR_OPTIONS.find((h) => h.id === avatarConfig.hairColor) ?? HAIR_COLOR_OPTIONS[0]!;
-  const outfit = OUTFIT_COLOR_OPTIONS.find((o) => o.id === avatarConfig.outfitColor) ?? OUTFIT_COLOR_OPTIONS[0]!;
+const MOOD_CAMERA: Readonly<Record<NpcMood, { panX: number; panY: number; zoom: number }>> = {
+  warm: { panX: 0, panY: 0, zoom: 1.02 },
+  happy: { panX: -12, panY: 4, zoom: 1.06 },
+  curious: { panX: 12, panY: -4, zoom: 1.05 },
+  thoughtful: { panX: -6, panY: -6, zoom: 1.07 },
+};
 
-  return (
-    <div
-      className="adv-dialogue-portrait"
-      style={{ borderColor: accentHex }}
-      data-testid="npc-dialogue-portrait"
-      aria-hidden
-    >
-      <svg viewBox="0 0 24 24" width={72} height={72} style={{ imageRendering: 'pixelated' }}>
-        {/* Cozy portrait sky glow */}
-        <rect x="0" y="0" width="24" height="24" fill="#fff6e7" rx="3" />
-        {/* Hair back / long lock */}
-        <rect x="5" y="4" width="14" height="10" fill={hair.shadeHex} />
-        {avatarConfig.hairStyle === 'long' && (
-          <rect x="4" y="10" width="16" height="8" fill={hair.baseHex} />
-        )}
-        {/* Shoulders / outfit */}
-        <rect x="4" y="16" width="16" height="8" fill={outfit.baseHex} />
-        <rect x="6" y="17" width="12" height="7" fill={outfit.shadeHex} opacity="0.28" />
-        <rect x="9" y="16" width="6" height="2" fill="#fffaf2" />
-        {/* Head & shading */}
-        <rect x="6" y="6" width="12" height="10" fill={skin.baseHex} />
-        <rect x="6" y="14" width="12" height="2" fill={skin.shadeHex} opacity="0.45" />
-        {/* Front bangs */}
-        <rect x="5" y="3" width="14" height="4" fill={hair.baseHex} />
-        <rect x="5" y="6" width="2" height="4" fill={hair.baseHex} />
-        <rect x="17" y="6" width="2" height="4" fill={hair.baseHex} />
-        {/* Eyes based on mood */}
-        {mood === 'happy' ? (
-          <>
-            <rect x="8" y="10" width="2" height="1" fill="#2d1e1c" />
-            <rect x="14" y="10" width="2" height="1" fill="#2d1e1c" />
-            <rect x="7" y="12" width="2" height="1" fill="#f398ab" opacity="0.7" />
-            <rect x="15" y="12" width="2" height="1" fill="#f398ab" opacity="0.7" />
-          </>
-        ) : (
-          <>
-            <rect x="8" y="9" width="2" height="2" fill="#2d1e1c" />
-            <rect x="14" y="9" width="2" height="2" fill="#2d1e1c" />
-            <rect x="8" y="9" width="1" height="1" fill="#ffffff" />
-            <rect x="14" y="9" width="1" height="1" fill="#ffffff" />
-            <rect x="7" y="12" width="2" height="1" fill="#f398ab" opacity="0.45" />
-            <rect x="15" y="12" width="2" height="1" fill="#f398ab" opacity="0.45" />
-          </>
-        )}
-        {/* Mouth */}
-        {mood === 'curious' ? (
-          <rect x="11" y="13" width="2" height="1" fill="#8b4d42" />
-        ) : (
-          <>
-            <rect x="10" y="13" width="4" height="1" fill="#a85549" />
-            {mood === 'happy' && <rect x="11" y="14" width="2" height="1" fill="#e88782" />}
-          </>
-        )}
-        {/* Accessories */}
-        {avatarConfig.accessory === 'glasses' && (
-          <>
-            <rect x="7" y="9" width="4" height="3" fill="none" stroke="#3b2c26" strokeWidth="0.9" />
-            <rect x="13" y="9" width="4" height="3" fill="none" stroke="#3b2c26" strokeWidth="0.9" />
-            <rect x="11" y="10" width="2" height="1" fill="#3b2c26" />
-          </>
-        )}
-        {avatarConfig.accessory === 'ribbon' && (
-          <>
-            <rect x="15" y="3" width="4" height="2" fill="#f07898" />
-            <rect x="16" y="4" width="2" height="1" fill="#ffe1ea" />
-          </>
-        )}
-      </svg>
-    </div>
-  );
-});
+const TIER_LABELS: Readonly<Record<AdvTier, string>> = {
+  quick: 'Quick',
+  adv: 'ADV',
+  cinematic: 'Cinematic',
+};
+
+const PETALS_STYLE = [
+  { left: '8%', dur: '11s', delay: '0s' },
+  { left: '22%', dur: '14s', delay: '-4s' },
+  { left: '38%', dur: '10s', delay: '-2s' },
+  { left: '54%', dur: '13s', delay: '-6s' },
+  { left: '68%', dur: '12s', delay: '-1s' },
+  { left: '82%', dur: '15s', delay: '-5s' },
+  { left: '92%', dur: '11s', delay: '-3s' },
+] as const;
 
 export function NpcDialogueOverlay({
   npcId,
@@ -153,8 +107,7 @@ export function NpcDialogueOverlay({
   });
   const rel = getNpcRelationship(relMap, profile.id);
   const seenBeforeOpen = useMemo(
-    () =>
-      (rel.seenLineIds ?? []).filter((id) => id !== chosenLineId),
+    () => (rel.seenLineIds ?? []).filter((id) => id !== chosenLineId),
     [rel.seenLineIds, chosenLineId],
   );
 
@@ -174,7 +127,51 @@ export function NpcDialogueOverlay({
   );
 
   const fullText = useMemo(() => node.textVi(fullContext), [node, fullContext]);
+  const graphemes = useMemo(() => splitVietnameseGraphemes(fullText), [fullText]);
   const choices = useMemo(() => node.choices?.(fullContext) ?? [], [node, fullContext]);
+
+  const [advConfig, setAdvConfig] = useState<AdvConfig>(() => loadAdvConfig());
+  const [seenAdvNodes, setSeenAdvNodes] = useState<Set<string>>(() => loadSeenAdvNodeIds());
+  const [autoMode, setAutoMode] = useState(false);
+  const [skipMode, setSkipMode] = useState(false);
+  const [hideUi, setHideUi] = useState(false);
+  const [subPanel, setSubPanel] = useState<'none' | 'backlog' | 'config'>('none');
+
+  const nodeSeenKey = `${profile.id}:${node.id}:${chosenLineId ?? node.id}`;
+  const isCurrentNodeSeen = seenAdvNodes.has(nodeSeenKey);
+
+  const [backlog, setBacklog] = useState<AdvBacklogEntry[]>(() => [
+    {
+      id: `${node.id}:0`,
+      speakerName: profile.nameVi,
+      speakerRole: profile.roleTitleVi,
+      text: fullText,
+      mood: node.mood,
+    },
+  ]);
+
+  const appendBacklogForNode = useCallback(
+    (targetNodeId: string) => {
+      const targetNode = profile.nodes[targetNodeId];
+      if (!targetNode) return;
+      const nextText = targetNode.textVi(fullContext);
+      setBacklog((prev) => {
+        const last = prev[prev.length - 1];
+        if (last && last.id.startsWith(`${targetNode.id}:`) && last.text === nextText) return prev;
+        return [
+          ...prev,
+          {
+            id: `${targetNode.id}:${prev.length}`,
+            speakerName: profile.nameVi,
+            speakerRole: profile.roleTitleVi,
+            text: nextText,
+            mood: targetNode.mood,
+          },
+        ];
+      });
+    },
+    [fullContext, profile.nameVi, profile.nodes, profile.roleTitleVi],
+  );
 
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
@@ -187,12 +184,19 @@ export function NpcDialogueOverlay({
   const [doneRevealKey, setDoneRevealKey] = useState<string | null>(() =>
     prefersReducedMotion ? revealKey : null,
   );
-  const typingDone = prefersReducedMotion || doneRevealKey === revealKey;
+  const typingDone =
+    prefersReducedMotion ||
+    doneRevealKey === revealKey ||
+    (skipMode && isCurrentNodeSeen && choices.length === 0);
+
+  const markCurrentSeen = useCallback(() => {
+    setSeenAdvNodes((prev) => markAdvNodeSeen(nodeSeenKey, prev));
+  }, [nodeSeenKey]);
 
   useEffect(() => {
     const pEl = textRef.current;
     if (!pEl) return;
-    if (prefersReducedMotion || doneRevealKey === revealKey) {
+    if (typingDone) {
       pEl.textContent = fullText;
       return;
     }
@@ -200,19 +204,21 @@ export function NpcDialogueOverlay({
     let shown = 0;
     let accum = 0;
     let lastTs = performance.now();
-    const charsPerMs = 0.095;
+    const speedPerSec = advConfig.tier === 'quick' ? Math.max(85, advConfig.textSpeed) : advConfig.textSpeed;
+    const charsPerMs = speedPerSec / 1000;
     const tick = (now: number) => {
       const dt = Math.min(50, Math.max(0, now - lastTs));
       lastTs = now;
       accum += dt * charsPerMs;
-      const nextCount = Math.min(fullText.length, Math.floor(accum));
+      const nextCount = Math.min(graphemes.length, Math.floor(accum));
       if (nextCount !== shown) {
         shown = nextCount;
-        pEl.textContent = fullText.slice(0, shown);
+        pEl.textContent = graphemes.slice(0, shown).join('');
       }
-      if (shown >= fullText.length) {
+      if (shown >= graphemes.length) {
         rafRef.current = null;
         setDoneRevealKey(revealKey);
+        markCurrentSeen();
         return;
       }
       rafRef.current = window.requestAnimationFrame(tick);
@@ -224,9 +230,52 @@ export function NpcDialogueOverlay({
         rafRef.current = null;
       }
     };
-  }, [revealKey, fullText, prefersReducedMotion, doneRevealKey]);
+  }, [revealKey, fullText, graphemes, advConfig.tier, advConfig.textSpeed, typingDone, markCurrentSeen]);
+
+  const goToNextNode = useCallback(
+    (nextId: string) => {
+      appendBacklogForNode(nextId);
+      setNodeId(nextId);
+    },
+    [appendBacklogForNode],
+  );
+
+  // Auto / Skip Read scheduler (pure UI transition — never triggers gameplay side effects)
+  useEffect(() => {
+    if (!typingDone || choices.length > 0 || subPanel !== 'none' || hideUi) return;
+    if (skipMode) {
+      if (!node.nextNodeId || !profile.nodes[node.nextNodeId]) return;
+      const nextKey = `${profile.id}:${node.nextNodeId}:${chosenLineId ?? node.nextNodeId}`;
+      if (!seenAdvNodes.has(nextKey)) return;
+      const timer = window.setTimeout(() => goToNextNode(node.nextNodeId!), 85);
+      return () => window.clearTimeout(timer);
+    }
+    if (autoMode && node.nextNodeId && profile.nodes[node.nextNodeId]) {
+      const timer = window.setTimeout(() => goToNextNode(node.nextNodeId!), advConfig.autoDelayMs);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [
+    typingDone,
+    choices.length,
+    subPanel,
+    hideUi,
+    skipMode,
+    autoMode,
+    node.nextNodeId,
+    profile.id,
+    profile.nodes,
+    chosenLineId,
+    seenAdvNodes,
+    advConfig.autoDelayMs,
+    goToNextNode,
+  ]);
 
   const handleAdvanceOrSkip = useCallback(() => {
+    if (hideUi) {
+      setHideUi(false);
+      return;
+    }
     if (!typingDone) {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
@@ -236,19 +285,38 @@ export function NpcDialogueOverlay({
         textRef.current.textContent = fullText;
       }
       setDoneRevealKey(revealKey);
+      markCurrentSeen();
       return;
     }
     if (node.nextNodeId && profile.nodes[node.nextNodeId]) {
-      gameAudio.playSfx('ui_select', { volumeScale: 0.45 });
-      setNodeId(node.nextNodeId);
+      if (advConfig.voiceEnabled) {
+        gameAudio.playSfx('ui_select', { volumeScale: 0.45 });
+      }
+      goToNextNode(node.nextNodeId);
     } else if (choices.length === 0) {
       onClose();
     }
-  }, [typingDone, fullText, node.nextNodeId, profile.nodes, choices.length, revealKey, onClose]);
+  }, [
+    hideUi,
+    typingDone,
+    fullText,
+    revealKey,
+    markCurrentSeen,
+    node.nextNodeId,
+    profile.nodes,
+    advConfig.voiceEnabled,
+    goToNextNode,
+    choices.length,
+    onClose,
+  ]);
 
   const handleSelectChoice = useCallback(
     (choice: NpcDialogueChoice) => {
-      gameAudio.playSfx('ui_select', { volumeScale: 0.6 });
+      setAutoMode(false);
+      setSkipMode(false);
+      if (advConfig.voiceEnabled) {
+        gameAudio.playSfx('ui_select', { volumeScale: 0.6 });
+      }
       if (choice.action === 'accept_errand') {
         setDialogueSession((prev) => {
           const next = setNpcErrandStatus(prev.relMap, profile.id, 'active', 0);
@@ -272,21 +340,53 @@ export function NpcDialogueOverlay({
         return;
       }
       if (choice.nextNodeId && profile.nodes[choice.nextNodeId]) {
-        setNodeId(choice.nextNodeId);
+        goToNextNode(choice.nextNodeId);
       }
     },
-    [profile.id, profile.nodes, worldId, userId, onAction, onClose],
+    [advConfig.voiceEnabled, profile.id, profile.nodes, worldId, userId, onAction, onClose, goToNextNode],
   );
+
+  const updateConfig = useCallback((patch: Partial<AdvConfig>) => {
+    setAdvConfig((prev) => saveAdvConfig(normalizeAdvConfig({ ...prev, ...patch })));
+  }, []);
+
+  const cycleTier = useCallback(() => {
+    const order: AdvTier[] = ['quick', 'adv', 'cinematic'];
+    const next = order[(order.indexOf(advConfig.tier) + 1) % order.length]!;
+    updateConfig({ tier: next });
+  }, [advConfig.tier, updateConfig]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.code === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        if (subPanel !== 'none') {
+          setSubPanel('none');
+        } else if (hideUi) {
+          setHideUi(false);
+        } else {
+          onClose();
+        }
+        return;
+      }
+      if (subPanel !== 'none') return;
+      const lower = e.key.toLowerCase();
+      if (lower === 'h') {
+        e.preventDefault();
+        e.stopPropagation();
+        setHideUi((cur) => !cur);
+        return;
+      }
+      if (lower === 'l') {
+        e.preventDefault();
+        e.stopPropagation();
+        setSubPanel((cur) => (cur === 'backlog' ? 'none' : 'backlog'));
         return;
       }
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ') {
+        if (document.activeElement instanceof HTMLButtonElement && e.code === 'Enter') return;
         e.preventDefault();
         e.stopPropagation();
         handleAdvanceOrSkip();
@@ -303,125 +403,352 @@ export function NpcDialogueOverlay({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose, handleAdvanceOrSkip, handleSelectChoice, typingDone, choices]);
+  }, [subPanel, hideUi, onClose, handleAdvanceOrSkip, handleSelectChoice, typingDone, choices]);
 
   const filledHearts = Math.min(5, Math.max(1, Math.ceil(rel.affinity / 2)));
+  const cam = MOOD_CAMERA[node.mood] ?? MOOD_CAMERA.warm;
 
   return (
     <div
-      className="adv-dialogue-backdrop"
+      className="adv-stage-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={`Trò chuyện với ${profile.nameVi}`}
-      onClick={onClose}
+      data-testid="npc-dialogue-overlay"
+      data-adv-tier={advConfig.tier}
+      data-hidden-ui={String(hideUi)}
+      onClick={hideUi ? () => setHideUi(false) : onClose}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setHideUi((cur) => !cur);
+      }}
     >
+      <div className="adv-stage-letterbox adv-stage-letterbox--top" />
+      <div className="adv-stage-letterbox adv-stage-letterbox--bottom" />
+
+      {/* Camera-choreographed standing portrait */}
       <div
-        className="adv-dialogue-panel"
-        data-testid="npc-dialogue-overlay"
-        onClick={(e) => e.stopPropagation()}
+        className="adv-stage-camera"
+        style={
+          advConfig.tier !== 'quick' && !prefersReducedMotion
+            ? { transform: `translate3d(${cam.panX}px, ${cam.panY}px, 0) scale(${cam.zoom})` }
+            : undefined
+        }
       >
-        <NpcPixelPortrait
-          avatarConfig={profile.avatarConfig}
-          mood={node.mood}
-          accentHex={profile.accentHex}
-        />
+        <div className="adv-stage__portrait-anchor">
+          <AdvCharacterBust
+            npcId={profile.id}
+            nameVi={profile.nameVi}
+            avatarConfig={profile.avatarConfig}
+            mood={node.mood}
+            accentHex={profile.accentHex}
+          />
+        </div>
+      </div>
 
-        <div className="adv-dialogue-content">
-          <div className="adv-dialogue-header">
-            <div className="adv-dialogue-nameplate" style={{ borderColor: profile.accentHex }}>
-              <MessageCircle size={13} />
-              <strong>{profile.nameVi}</strong>
-              <span className="adv-dialogue-role">{profile.roleTitleVi}</span>
-            </div>
+      {/* GPU-only atmospheric petals */}
+      <div className="adv-stage__petals" aria-hidden="true">
+        {PETALS_STYLE.map((p, idx) => (
+          <span
+            key={idx}
+            className="adv-stage__petal"
+            style={{
+              left: p.left,
+              ['--petal-dur' as string]: p.dur,
+              ['--petal-delay' as string]: p.delay,
+            }}
+          />
+        ))}
+      </div>
 
-            <div className="adv-dialogue-meta">
-              <span className="adv-dialogue-affinity" title={`Thân thiết cấp ${rel.affinity}/10`}>
-                {Array.from({ length: 5 }, (_, i) => (
-                  <Heart
-                    key={i}
-                    size={12}
-                    fill={i < filledHearts ? '#ec6d8a' : 'transparent'}
-                    color={i < filledHearts ? '#b53f5b' : '#b89f87'}
-                  />
-                ))}
-              </span>
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                data-testid="btn-npc-dialogue-close"
-                aria-label="Đóng hội thoại"
-                onClick={onClose}
-                style={{ minHeight: 30, padding: '4px 9px', fontSize: 12 }}
-              >
-                <X size={13} /> Đóng
-              </button>
-            </div>
+      {hideUi && (
+        <button
+          type="button"
+          className="adv-stage__restore-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setHideUi(false);
+          }}
+        >
+          Hiện lại khung thoại (H)
+        </button>
+      )}
+
+      {/* Branching choices */}
+      {typingDone && choices.length > 0 && !hideUi && (
+        <div
+          className="adv-stage__choices-wrap"
+          data-testid="npc-dialogue-choices"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {choices.map((choice, idx) => (
+            <button
+              key={choice.id}
+              type="button"
+              className={`adv-stage__choice-btn ${choice.action ? 'adv-stage__choice-btn--primary' : ''}`}
+              data-testid={`npc-choice-${choice.id}`}
+              onClick={() => handleSelectChoice(choice)}
+            >
+              <span className="adv-stage__choice-num">{idx + 1}</span>
+              <span>{choice.labelVi}</span>
+              {choice.badgeVi ? (
+                <span className="adv-stage__choice-badge">{choice.badgeVi}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Visual Novel Glass Dialogue Shell */}
+      <div className="adv-stage__shell" onClick={(e) => e.stopPropagation()}>
+        <div className="adv-stage__top-row">
+          <div className="adv-stage__nameplate" style={{ borderColor: profile.accentHex }}>
+            <span className="adv-stage__nameplate-dot" style={{ background: profile.accentHex }} />
+            <MessageCircle size={13} aria-hidden />
+            <strong>{profile.nameVi}</strong>
+            <span className="adv-stage__role">{profile.roleTitleVi}</span>
+            <span className="adv-stage__affinity" title={`Thân thiết cấp ${rel.affinity}/10`}>
+              {Array.from({ length: 5 }, (_, i) => (
+                <Heart
+                  key={i}
+                  size={12}
+                  fill={i < filledHearts ? '#ec6d8a' : 'transparent'}
+                  color={i < filledHearts ? '#ff8ba5' : '#a88370'}
+                />
+              ))}
+            </span>
           </div>
 
+          <div className="adv-stage__quick-menu">
+            <button
+              type="button"
+              className="adv-stage__qbtn"
+              onClick={cycleTier}
+              title="Đổi phong cách hiển thị (Quick / ADV / Cinematic)"
+            >
+              {TIER_LABELS[advConfig.tier]}
+            </button>
+            <button
+              type="button"
+              className={`adv-stage__qbtn ${subPanel === 'backlog' ? 'is-on' : ''}`}
+              data-testid="btn-npc-adv-backlog"
+              onClick={() => setSubPanel((cur) => (cur === 'backlog' ? 'none' : 'backlog'))}
+            >
+              <BookOpen size={12} /> Nhật ký
+            </button>
+            <button
+              type="button"
+              className={`adv-stage__qbtn ${autoMode ? 'is-on' : ''}`}
+              data-testid="btn-npc-adv-auto"
+              onClick={() => setAutoMode((cur) => !cur)}
+            >
+              <Play size={12} /> Auto
+            </button>
+            <button
+              type="button"
+              className={`adv-stage__qbtn ${skipMode ? 'is-on' : ''}`}
+              data-testid="btn-npc-adv-skip"
+              onClick={() => setSkipMode((cur) => !cur)}
+            >
+              <FastForward size={12} /> Skip
+            </button>
+            <button
+              type="button"
+              className="adv-stage__qbtn"
+              data-testid="btn-npc-adv-hide"
+              onClick={() => setHideUi(true)}
+            >
+              <EyeOff size={12} /> Ẩn
+            </button>
+            <button
+              type="button"
+              className={`adv-stage__qbtn ${subPanel === 'config' ? 'is-on' : ''}`}
+              data-testid="btn-npc-adv-config"
+              onClick={() => setSubPanel((cur) => (cur === 'config' ? 'none' : 'config'))}
+            >
+              <Settings2 size={12} />
+            </button>
+            <button
+              type="button"
+              className="adv-stage__qbtn"
+              data-testid="btn-npc-dialogue-close"
+              aria-label="Đóng hội thoại"
+              onClick={onClose}
+            >
+              <X size={13} /> Đóng
+            </button>
+          </div>
+        </div>
+
+        <div className="adv-stage__textbox">
+          <svg className="adv-stage__filigree adv-stage__filigree--tl" viewBox="0 0 24 24" aria-hidden>
+            <path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" strokeWidth="1.6" />
+          </svg>
+          <svg className="adv-stage__filigree adv-stage__filigree--tr" viewBox="0 0 24 24" aria-hidden>
+            <path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" strokeWidth="1.6" />
+          </svg>
+          <svg className="adv-stage__filigree adv-stage__filigree--bl" viewBox="0 0 24 24" aria-hidden>
+            <path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" strokeWidth="1.6" />
+          </svg>
+          <svg className="adv-stage__filigree adv-stage__filigree--br" viewBox="0 0 24 24" aria-hidden>
+            <path d="M2 22V6Q2 2 6 2H22M6 15V8Q6 6 8 6H15" fill="none" stroke="#f7cf86" strokeWidth="1.6" />
+          </svg>
+
           <div
-            className="adv-dialogue-body"
+            className="adv-stage__body"
             data-testid="npc-dialogue-text"
             onClick={handleAdvanceOrSkip}
             role="button"
             tabIndex={0}
           >
-            <p ref={textRef}>{prefersReducedMotion ? fullText : undefined}</p>
+            <p ref={textRef}>{typingDone ? fullText : undefined}</p>
             {!typingDone ? (
-              <span className="adv-dialogue-cursor" aria-hidden>▌</span>
+              <span className="adv-stage__cursor" aria-hidden>▌</span>
             ) : (
-              <span className="adv-dialogue-star" aria-hidden>★</span>
+              <span className="adv-stage__star" aria-hidden>✿</span>
             )}
           </div>
 
-          <div className="adv-dialogue-footer">
+          <div className="adv-stage__footer">
+            <span className="adv-stage__hint">
+              {!typingDone
+                ? 'Nhấn hoặc Space để hiện hết câu'
+                : choices.length > 0
+                  ? 'Chọn một hướng trò chuyện phía trên'
+                  : 'Nhấn hoặc Space để tiếp'}
+            </span>
+
             {!typingDone ? (
               <button
                 type="button"
-                className="adv-choice-btn adv-choice-btn--subtle"
+                className="adv-stage__action-btn"
                 data-testid="btn-npc-dialogue-skip"
                 onClick={handleAdvanceOrSkip}
               >
                 <SkipForward size={13} /> Hiện hết chữ (Space)
               </button>
-            ) : choices.length > 0 ? (
-              <div className="adv-dialogue-choices" data-testid="npc-dialogue-choices">
-                {choices.map((choice, idx) => (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    className={`adv-choice-btn ${choice.action ? 'adv-choice-btn--primary' : ''}`}
-                    data-testid={`npc-choice-${choice.id}`}
-                    onClick={() => handleSelectChoice(choice)}
-                  >
-                    <span className="adv-choice-num">{idx + 1}</span>
-                    <span>{choice.labelVi}</span>
-                    {choice.badgeVi ? (
-                      <span className="adv-choice-badge">{choice.badgeVi}</span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            ) : node.nextNodeId ? (
+            ) : node.nextNodeId && choices.length === 0 ? (
               <button
                 type="button"
-                className="adv-choice-btn adv-choice-btn--primary"
+                className="adv-stage__action-btn adv-stage__action-btn--primary"
                 data-testid="btn-npc-dialogue-next"
                 onClick={handleAdvanceOrSkip}
               >
                 Tiếp tục →
               </button>
-            ) : (
+            ) : choices.length === 0 ? (
               <button
                 type="button"
-                className="adv-choice-btn"
+                className="adv-stage__action-btn"
                 onClick={onClose}
               >
                 Kết thúc trò chuyện
               </button>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
+
+      {/* Backlog Sub-modal (Read-only, zero gameplay side effects) */}
+      {subPanel === 'backlog' && (
+        <div
+          className="adv-stage__submodal-backdrop"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSubPanel('none');
+          }}
+        >
+          <div className="adv-stage__submodal" onClick={(e) => e.stopPropagation()}>
+            <div className="adv-stage__submodal-head">
+              <h3>Nhật ký hội thoại</h3>
+              <button type="button" className="adv-stage__qbtn" onClick={() => setSubPanel('none')}>
+                <X size={13} /> Đóng (Esc)
+              </button>
+            </div>
+            <div className="adv-stage__submodal-body">
+              {backlog.map((entry) => (
+                <div key={entry.id} className="adv-stage__log-entry">
+                  <div className="adv-stage__log-who">{entry.speakerName} · {entry.speakerRole}</div>
+                  <div className="adv-stage__log-text">{entry.text}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Config Sub-modal */}
+      {subPanel === 'config' && (
+        <div
+          className="adv-stage__submodal-backdrop"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSubPanel('none');
+          }}
+        >
+          <div className="adv-stage__submodal" onClick={(e) => e.stopPropagation()}>
+            <div className="adv-stage__submodal-head">
+              <h3>Cài đặt Visual Novel</h3>
+              <button type="button" className="adv-stage__qbtn" onClick={() => setSubPanel('none')}>
+                <X size={13} /> Đóng (Esc)
+              </button>
+            </div>
+            <div className="adv-stage__submodal-body">
+              <div className="adv-stage__cfg-row">
+                <span>Kiểu trình diễn</span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {(['quick', 'adv', 'cinematic'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`adv-stage__qbtn ${advConfig.tier === t ? 'is-on' : ''}`}
+                      onClick={() => updateConfig({ tier: t })}
+                    >
+                      {TIER_LABELS[t]}
+                    </button>
+                  ))}
+                </div>
+                <span />
+              </div>
+              <div className="adv-stage__cfg-row">
+                <label htmlFor="advCfgSpeed">Tốc độ gõ chữ</label>
+                <input
+                  id="advCfgSpeed"
+                  type="range"
+                  min={20}
+                  max={120}
+                  value={advConfig.textSpeed}
+                  onChange={(e) => updateConfig({ textSpeed: Number(e.target.value) })}
+                />
+                <span>{advConfig.textSpeed}/s</span>
+              </div>
+              <div className="adv-stage__cfg-row">
+                <label htmlFor="advCfgAuto">Trễ Auto (ms)</label>
+                <input
+                  id="advCfgAuto"
+                  type="range"
+                  min={600}
+                  max={3500}
+                  step={100}
+                  value={advConfig.autoDelayMs}
+                  onChange={(e) => updateConfig({ autoDelayMs: Number(e.target.value) })}
+                />
+                <span>{advConfig.autoDelayMs}</span>
+              </div>
+              <div className="adv-stage__cfg-row">
+                <label htmlFor="advCfgVoice">Âm báo thoại</label>
+                <input
+                  id="advCfgVoice"
+                  type="checkbox"
+                  checked={advConfig.voiceEnabled}
+                  onChange={(e) => updateConfig({ voiceEnabled: e.target.checked })}
+                />
+                <span>{advConfig.voiceEnabled ? 'Bật' : 'Tắt'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

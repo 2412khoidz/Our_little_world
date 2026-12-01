@@ -1,11 +1,209 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
 import { ensureCloudflaredBinary, waitForTunnelReadiness } from './olwTunnelBinary.mjs';
 
 const upstreamAgent = new http.Agent({ keepAlive: true, maxSockets: 64 });
+const REMOTE_DIST_DIR = path.resolve('.olw-remote-dist');
+const PUBLIC_DIR = path.resolve('public');
+const staticGzipCache = new Map();
+let remoteBuildInFlight = null;
+
+const STATIC_MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
+  '.glb': 'model/gltf-binary',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+};
+
+function latestMtimeMs(dirPath) {
+  let latest = 0;
+  let entries;
+  try {
+    entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const entry of entries) {
+    if (entry.name === 'node_modules' || entry.name === '.git') continue;
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      const sub = latestMtimeMs(full);
+      if (sub > latest) latest = sub;
+    } else if (entry.isFile()) {
+      try {
+        const m = fs.statSync(full).mtimeMs;
+        if (m > latest) latest = m;
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return latest;
+}
+
+export async function ensureRemoteCoupleBundle(forceRebuild = false) {
+  const indexHtmlPath = path.join(REMOTE_DIST_DIR, 'index.html');
+  if (!forceRebuild && fs.existsSync(indexHtmlPath)) {
+    const builtMtime = fs.statSync(indexHtmlPath).mtimeMs;
+    const srcMtime = Math.max(
+      latestMtimeMs(path.resolve('src')),
+      fs.existsSync(path.resolve('index.html')) ? fs.statSync(path.resolve('index.html')).mtimeMs : 0,
+      fs.existsSync(path.resolve('vite.config.ts')) ? fs.statSync(path.resolve('vite.config.ts')).mtimeMs : 0,
+    );
+    if (builtMtime >= srcMtime) {
+      return true;
+    }
+  }
+  if (remoteBuildInFlight) {
+    return remoteBuildInFlight;
+  }
+  remoteBuildInFlight = (async () => {
+    try {
+      const { build } = await import('vite');
+      await build({ mode: 'remote-couple', logLevel: 'warn' });
+      staticGzipCache.clear();
+      return fs.existsSync(indexHtmlPath);
+    } catch (err) {
+      console.warn('[OLW remote-share] Không build được bundle nhanh cho điện thoại, fallback về dev stream:', err);
+      return false;
+    } finally {
+      remoteBuildInFlight = null;
+    }
+  })();
+  return remoteBuildInFlight;
+}
+
+function resolveStaticFile(pathname) {
+  const indexHtmlPath = path.join(REMOTE_DIST_DIR, 'index.html');
+  if (!fs.existsSync(indexHtmlPath)) return null;
+
+  let decoded = '/';
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  if (decoded === '/' || decoded === '/index.html') {
+    return { absPath: indexHtmlPath, cacheControl: 'no-cache' };
+  }
+
+  const rel = decoded.replace(/^\/+/, '');
+  if (!rel || rel.startsWith('api/') || rel.startsWith('__')) return null;
+
+  const distCandidate = path.resolve(REMOTE_DIST_DIR, rel);
+  if (
+    distCandidate.startsWith(REMOTE_DIST_DIR + path.sep) &&
+    fs.existsSync(distCandidate) &&
+    fs.statSync(distCandidate).isFile()
+  ) {
+    const isHashedAsset = rel.startsWith('assets/');
+    return {
+      absPath: distCandidate,
+      cacheControl: isHashedAsset ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+    };
+  }
+
+  const publicCandidate = path.resolve(PUBLIC_DIR, rel);
+  if (
+    publicCandidate.startsWith(PUBLIC_DIR + path.sep) &&
+    fs.existsSync(publicCandidate) &&
+    fs.statSync(publicCandidate).isFile()
+  ) {
+    return {
+      absPath: publicCandidate,
+      cacheControl: 'public, max-age=86400',
+    };
+  }
+
+  return null;
+}
+
+function tryServeRemoteStatic(req, res, parsed) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const hit = resolveStaticFile(parsed.pathname);
+  if (!hit) return false;
+
+  const { absPath, cacheControl } = hit;
+  let stat;
+  try {
+    stat = fs.statSync(absPath);
+  } catch {
+    return false;
+  }
+  const ext = path.extname(absPath).toLowerCase();
+  const ctype = STATIC_MIME[ext] ?? 'application/octet-stream';
+  res.setHeader('Content-Type', ctype);
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('Accept-Ranges', 'bytes');
+
+  const rangeHeader = String(req.headers.range ?? '');
+  if (rangeHeader.startsWith('bytes=')) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+    if (match) {
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(stat.size - 1, Number(match[2])) : stat.size - 1;
+      if (Number.isFinite(start) && Number.isFinite(end) && start <= end && start < stat.size) {
+        res.statusCode = 206;
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        if (req.method === 'HEAD') {
+          res.end();
+          return true;
+        }
+        fs.createReadStream(absPath, { start, end }).pipe(res);
+        return true;
+      }
+    }
+  }
+
+  const compressible =
+    stat.size >= 512 &&
+    /\.(?:html|js|mjs|css|json|svg|txt|md|webmanifest)$/i.test(ext);
+  const acceptsGzip = String(req.headers['accept-encoding'] ?? '').includes('gzip');
+  if (compressible && acceptsGzip) {
+    const cacheKey = `${absPath}:${stat.mtimeMs}`;
+    let gz = staticGzipCache.get(cacheKey);
+    if (!gz) {
+      if (staticGzipCache.size > 200) staticGzipCache.clear();
+      gz = gzipSync(fs.readFileSync(absPath), { level: 5 });
+      staticGzipCache.set(cacheKey, gz);
+    }
+    res.statusCode = 200;
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Content-Length', String(gz.length));
+    res.end(req.method === 'HEAD' ? undefined : gz);
+    return true;
+  }
+
+  res.statusCode = 200;
+  res.setHeader('Content-Length', String(stat.size));
+  if (req.method === 'HEAD') {
+    res.end();
+    return true;
+  }
+  fs.createReadStream(absPath).pipe(res);
+  return true;
+}
 
 const COOKIE_NAME = 'olw_remote_share';
 const DEFAULT_TTL_MS = 12 * 60 * 60 * 1000;
@@ -340,6 +538,9 @@ function bindProxyServer(sessionRef) {
       }
 
       session.lastClientAtMs = Date.now();
+      if (tryServeRemoteStatic(req, res, parsed)) {
+        return;
+      }
           const targetHeaders = {
         ...req.headers,
         host: `127.0.0.1:${session.targetPort}`,
@@ -598,10 +799,12 @@ export async function startRemoteShare(options) {
   }
 
   if (existing && !existing.closed && existing.expiresAtMs > Date.now() && existing.targetPort === targetPort && !options?.refresh) {
+    await ensureRemoteCoupleBundle(false);
     return buildInfo(existing);
   }
 
   await stopRemoteShare();
+  await ensureRemoteCoupleBundle(Boolean(options?.refresh));
 
   const sessionRef = { current: null };
   const { server, port } = await bindProxyServer(sessionRef);

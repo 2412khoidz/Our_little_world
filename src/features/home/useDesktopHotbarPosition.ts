@@ -21,7 +21,7 @@ export function useDesktopHotbarPosition(
   scale: number,
 ): DesktopHotbarPosition {
   const [position, setPosition] = useState<DesktopHotbarPosition>(() => preference === 'top' ? 'top' : 'bottom');
-  const gesture = useRef({ pointers: new Set<number>(), keys: new Set<string>(), dragging: false, revision: 0 });
+  const gesture = useRef({ pointers: new Set<number>(), keys: new Set<string>(), dragging: false, hovering: false, revision: 0 });
 
   useEffect(() => {
     if (!enabled) return;
@@ -30,13 +30,24 @@ export function useDesktopHotbarPosition(
       state.pointers.clear();
       state.keys.clear();
       state.dragging = false;
+      state.hovering = false;
       state.revision++;
     };
+    const isInsideHotbar = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest(HOTBAR_SELECTOR));
     const pointerDown = (event: PointerEvent) => {
       state.pointers.add(event.pointerId);
       state.revision++;
     };
-    const pointerEnd = (event: PointerEvent) => { state.pointers.delete(event.pointerId); };
+    const pointerEnd = (event: PointerEvent) => {
+      state.pointers.delete(event.pointerId);
+      state.hovering = false;
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.buttons === 0) {
+        state.hovering = isInsideHotbar(event.target);
+      }
+    };
     const keyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || !selectionKey.test(event.code)) return;
       state.keys.add(event.code);
@@ -50,6 +61,7 @@ export function useDesktopHotbarPosition(
     const dragEnd = () => { state.dragging = false; };
 
     window.addEventListener('pointerdown', pointerDown, true);
+    window.addEventListener('pointermove', pointerMove, true);
     window.addEventListener('pointerup', pointerEnd, true);
     window.addEventListener('pointercancel', pointerEnd, true);
     window.addEventListener('keydown', keyDown, true);
@@ -62,6 +74,7 @@ export function useDesktopHotbarPosition(
     return () => {
       reset();
       window.removeEventListener('pointerdown', pointerDown, true);
+      window.removeEventListener('pointermove', pointerMove, true);
       window.removeEventListener('pointerup', pointerEnd, true);
       window.removeEventListener('pointercancel', pointerEnd, true);
       window.removeEventListener('keydown', keyDown, true);
@@ -86,7 +99,7 @@ export function useDesktopHotbarPosition(
         resetCandidate();
         revision = state.revision;
       }
-      if (state.pointers.size || state.keys.size || state.dragging || sample.mapId !== mapId) {
+      if (state.pointers.size || state.keys.size || state.dragging || state.hovering || sample.mapId !== mapId) {
         resetCandidate();
         return;
       }
