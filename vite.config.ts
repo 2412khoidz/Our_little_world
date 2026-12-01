@@ -195,7 +195,15 @@ export default defineConfig(({ command, mode }) => {
 
   return {
   define: {
-    ...(remoteCoupleBuild ? { 'import.meta.env.DEV': 'true' } : {}),
+    ...(remoteCoupleBuild
+      ? {
+          'import.meta.env.DEV': 'true',
+          'import.meta.env.VITE_OLW_PHYSICAL_INVENTORY': JSON.stringify(
+            process.env.VITE_OLW_PHYSICAL_INVENTORY ??
+              (process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY === '1' ? '1' : ''),
+          ),
+        }
+      : {}),
     'import.meta.env.VITE_OLW_PRIVATE_ART': JSON.stringify(privatePreviewActive),
     'import.meta.env.VITE_OLW_PRIVATE_AUDIO': JSON.stringify(privateAudioActive),
     'import.meta.env.VITE_OLW_EXTENDED_WORLD': JSON.stringify(

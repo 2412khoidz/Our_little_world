@@ -10,9 +10,38 @@ import { ensureCloudflaredBinary, waitForTunnelReadiness } from './olwTunnelBina
 
 const upstreamAgent = new http.Agent({ keepAlive: true, maxSockets: 64 });
 const REMOTE_DIST_DIR = path.resolve('.olw-remote-dist');
+const REMOTE_META_PATH = path.join(REMOTE_DIST_DIR, '.bundle-meta.json');
 const PUBLIC_DIR = path.resolve('public');
 const staticGzipCache = new Map();
 let remoteBuildInFlight = null;
+
+function currentRemoteBundleEnvSig() {
+  return JSON.stringify({
+    physVite: process.env.VITE_OLW_PHYSICAL_INVENTORY ?? '',
+    physLan: process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY ?? '',
+    privArt: process.env.VITE_OLW_PRIVATE_ART ?? '',
+    extWorld: process.env.VITE_OLW_EXTENDED_WORLD ?? '',
+    donorEcon: process.env.VITE_OLW_DONOR_ECONOMY ?? '',
+  });
+}
+
+function isRemoteBundleFresh() {
+  const indexHtmlPath = path.join(REMOTE_DIST_DIR, 'index.html');
+  if (!fs.existsSync(indexHtmlPath) || !fs.existsSync(REMOTE_META_PATH)) return false;
+  try {
+    const meta = JSON.parse(fs.readFileSync(REMOTE_META_PATH, 'utf8'));
+    if (meta?.envSig !== currentRemoteBundleEnvSig()) return false;
+    const builtMtime = fs.statSync(indexHtmlPath).mtimeMs;
+    const srcMtime = Math.max(
+      latestMtimeMs(path.resolve('src')),
+      fs.existsSync(path.resolve('index.html')) ? fs.statSync(path.resolve('index.html')).mtimeMs : 0,
+      fs.existsSync(path.resolve('vite.config.ts')) ? fs.statSync(path.resolve('vite.config.ts')).mtimeMs : 0,
+    );
+    return builtMtime >= srcMtime;
+  } catch {
+    return false;
+  }
+}
 
 const STATIC_MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -62,24 +91,24 @@ function latestMtimeMs(dirPath) {
 
 export async function ensureRemoteCoupleBundle(forceRebuild = false) {
   const indexHtmlPath = path.join(REMOTE_DIST_DIR, 'index.html');
-  if (!forceRebuild && fs.existsSync(indexHtmlPath)) {
-    const builtMtime = fs.statSync(indexHtmlPath).mtimeMs;
-    const srcMtime = Math.max(
-      latestMtimeMs(path.resolve('src')),
-      fs.existsSync(path.resolve('index.html')) ? fs.statSync(path.resolve('index.html')).mtimeMs : 0,
-      fs.existsSync(path.resolve('vite.config.ts')) ? fs.statSync(path.resolve('vite.config.ts')).mtimeMs : 0,
-    );
-    if (builtMtime >= srcMtime) {
-      return true;
-    }
+  if (!forceRebuild && isRemoteBundleFresh()) {
+    return true;
   }
   if (remoteBuildInFlight) {
     return remoteBuildInFlight;
   }
+  const envSig = currentRemoteBundleEnvSig();
   remoteBuildInFlight = (async () => {
     try {
       const { build } = await import('vite');
       await build({ mode: 'remote-couple', logLevel: 'warn' });
+      if (fs.existsSync(indexHtmlPath)) {
+        fs.writeFileSync(
+          REMOTE_META_PATH,
+          JSON.stringify({ envSig, builtAtMs: Date.now() }),
+          'utf8',
+        );
+      }
       staticGzipCache.clear();
       return fs.existsSync(indexHtmlPath);
     } catch (err) {
@@ -93,8 +122,8 @@ export async function ensureRemoteCoupleBundle(forceRebuild = false) {
 }
 
 function resolveStaticFile(pathname) {
+  if (!isRemoteBundleFresh()) return null;
   const indexHtmlPath = path.join(REMOTE_DIST_DIR, 'index.html');
-  if (!fs.existsSync(indexHtmlPath)) return null;
 
   let decoded = '/';
   try {
@@ -549,10 +578,8 @@ function bindProxyServer(sessionRef) {
       }
 
       session.lastClientAtMs = Date.now();
-      if (tryServeRemoteStatic(req, res, parsed)) {
-        return;
-      }
-          const targetHeaders = {
+      const forwardToUpstream = () => {
+        const targetHeaders = {
         ...req.headers,
         host: `127.0.0.1:${session.targetPort}`,
         'x-olw-remote-share': '1',
@@ -616,6 +643,24 @@ function bindProxyServer(sessionRef) {
       });
 
       req.pipe(proxyReq);
+      };
+
+      const isStaticEligible =
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        !parsed.pathname.startsWith('/api/') &&
+        !parsed.pathname.startsWith('/__');
+
+      if (isStaticEligible && remoteBuildInFlight) {
+        void remoteBuildInFlight.then(() => {
+          if (res.writableEnded) return;
+          if (!tryServeRemoteStatic(req, res, parsed)) forwardToUpstream();
+        });
+        return;
+      }
+      if (isStaticEligible && tryServeRemoteStatic(req, res, parsed)) {
+        return;
+      }
+      forwardToUpstream();
     });
 
     server.on('upgrade', (req, socket, head) => {
