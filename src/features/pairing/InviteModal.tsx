@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, RefreshCw, X } from 'lucide-react';
+import { Check, Copy, QrCode, RefreshCw, X } from 'lucide-react';
 import type { WorldBackend } from '../../lib/backend/types';
 import type { WorldInviteStatus, WorldMember } from '../../shared/types';
 
@@ -7,10 +7,11 @@ interface InviteModalProps {
   backend: WorldBackend;
   worldId: string;
   members: WorldMember[];
+  onOpenRemoteShare?: () => void;
   onClose: () => void;
 }
 
-export function InviteModal({ backend, worldId, members, onClose }: InviteModalProps) {
+export function InviteModal({ backend, worldId, members, onOpenRemoteShare, onClose }: InviteModalProps) {
   const [status, setStatus] = useState<WorldInviteStatus | null>(null);
   const [freshCode, setFreshCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -92,6 +93,12 @@ export function InviteModal({ backend, worldId, members, onClose }: InviteModalP
         </div>
 
         {errorMsg && <div className="cozy-alert cozy-alert--error">{errorMsg}</div>}
+
+        {onOpenRemoteShare && (
+          <button type="button" className="btn btn--secondary" data-testid="btn-remote-share" onClick={onOpenRemoteShare}>
+            <QrCode size={17} /> Link mời từ xa và mã QR
+          </button>
+        )}
 
         {isFull ? (
           <div className="cozy-alert cozy-alert--success">

@@ -4,7 +4,11 @@
 
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
 
-*Cập nhật lần cuối: 29/11/2026*
+*Cập nhật lần cuối: 30/11/2026*
+
+## M0.3 — HUD máy tính
+
+HUD nổi, thanh vật phẩm thích ứng, toàn màn hình và công cụ DEV tách riêng đang chờ chủ dự án nghiệm thu. Xem [bàn giao, kiểm kê lối vào và hướng dẫn chơi thử](handovers/M03_DESKTOP_IMMERSIVE.md).
 
 ## ENV.2 — Hotfix đồng hồ và môi trường
 

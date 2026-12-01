@@ -503,7 +503,7 @@ export function MainGameInteractionLayer({
 
   useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.defaultPrevented) return;
       if (e.code === 'Escape') {
         if (modalOpen || !isEditableInputTarget(e.target)) {
           onCloseTopModal();
@@ -511,7 +511,7 @@ export function MainGameInteractionLayer({
         }
         return;
       }
-      if (e.defaultPrevented || !showHud || isEditableInputTarget(e.target)) return;
+      if (!showHud || isEditableInputTarget(e.target)) return;
       if (e.code === 'KeyI') {
         e.preventDefault();
         onOpenInventory();

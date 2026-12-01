@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Armchair, Compass, Home, Menu, Shirt, Sprout, Trees } from 'lucide-react';
 import { isOutdoorMapUnlocked } from '../../shared/maps';
 import type { MapId } from '../../shared/types';
@@ -14,10 +15,9 @@ const DONOR_WORLD_NAV_IDS: MapId[] = [
   'outdoor',
 ];
 
-interface QuickNavBarProps {
-  hidden?: boolean;
+interface DesktopShortcutsProps {
   currentMapId: MapId;
-  decorateActive: boolean;
+  children?: ReactNode;
   onSelectMap: (mapId: MapId) => void;
   onToggleDecorate: () => void;
   onOpenOutdoorNav?: () => void;
@@ -25,91 +25,97 @@ interface QuickNavBarProps {
   onOpenMenu: () => void;
 }
 
-export function QuickNavBar({
-  hidden = false,
+export function DesktopShortcuts({
   currentMapId,
-  decorateActive,
+  children,
   onSelectMap,
   onToggleDecorate,
   onOpenOutdoorNav,
   onOpenAvatar,
   onOpenMenu,
-}: QuickNavBarProps) {
-  if (hidden) return null;
+}: DesktopShortcutsProps) {
   const outdoorUnlocked = isOutdoorMapUnlocked();
   return (
-    <nav className="quick-nav" aria-label="Điều hướng nhanh">
+    <nav className="desktop-shortcuts" aria-label="Điều hướng nhanh">
       <button
         type="button"
-        className={`nav-btn ${currentMapId === 'home' && !decorateActive ? 'nav-btn--active' : ''}`}
+        className={`nav-btn ${currentMapId === 'home' ? 'nav-btn--active' : ''}`}
         data-testid="nav-home"
+        aria-label="Nhà"
+        title="Nhà"
         onClick={() => onSelectMap('home')}
       >
         <Home size={19} />
-        <span>Nhà</span>
       </button>
 
       <button
         type="button"
-        className={`nav-btn ${currentMapId === 'garden' && !decorateActive ? 'nav-btn--active' : ''}`}
+        className={`nav-btn ${currentMapId === 'garden' ? 'nav-btn--active' : ''}`}
         data-testid="nav-garden"
+        aria-label="Vườn nhà"
+        title="Vườn nhà"
         onClick={() => onSelectMap('garden')}
       >
         <Sprout size={19} />
-        <span>Vườn nhà</span>
       </button>
 
       <button
         type="button"
-        className={`nav-btn ${currentMapId === 'farm' && !decorateActive ? 'nav-btn--active' : ''}`}
+        className={`nav-btn ${currentMapId === 'farm' ? 'nav-btn--active' : ''}`}
         data-testid="nav-farm"
+        aria-label="Trang trại"
+        title="Trang trại"
         onClick={() => onSelectMap('farm')}
       >
         <Trees size={19} />
-        <span>Trang trại</span>
       </button>
 
       {outdoorUnlocked && (
         <button
           type="button"
-          className={`nav-btn ${DONOR_WORLD_NAV_IDS.includes(currentMapId) && !decorateActive ? 'nav-btn--active' : ''}`}
+          className={`nav-btn ${DONOR_WORLD_NAV_IDS.includes(currentMapId) ? 'nav-btn--active' : ''}`}
           data-testid="nav-outdoor"
+          aria-label="Khám phá"
+          title="Khám phá"
           onClick={() => (onOpenOutdoorNav ? onOpenOutdoorNav() : onSelectMap('village'))}
         >
           <Compass size={19} />
-          <span>Khám phá</span>
-        </button>
+          </button>
       )}
 
       <button
         type="button"
-        className={`nav-btn ${decorateActive ? 'nav-btn--active' : ''}`}
+        className="nav-btn"
         data-testid="nav-decorate"
+        aria-label="Trang trí"
+        title="Trang trí"
         onClick={onToggleDecorate}
       >
         <Armchair size={19} />
-        <span>Trang trí</span>
       </button>
 
       <button
         type="button"
         className="nav-btn"
         data-testid="nav-avatar"
+        aria-label="Ngoại hình"
+        title="Ngoại hình"
         onClick={onOpenAvatar}
       >
         <Shirt size={19} />
-        <span>Ngoại hình</span>
       </button>
 
       <button
         type="button"
         className="nav-btn"
         data-testid="nav-menu"
+        aria-label="Menu"
+        title="Menu"
         onClick={onOpenMenu}
       >
         <Menu size={19} />
-        <span>Menu</span>
       </button>
+      {children}
     </nav>
   );
 }

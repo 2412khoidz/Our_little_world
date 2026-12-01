@@ -10,6 +10,10 @@ Tài liệu này cung cấp cái nhìn nhanh; **nguồn chân lý chi tiết** n
 
 RC3 đang chờ nghiệm thu Dev LAN với Inventory Integrity, Billiards V4.1 và Room Lifecycle Fix, M3d đã duyệt, M3e dành nghiệm thu câu cá thủ công cho M3g, INV.2/INV.2d và R1/R1.1. Tiếp theo là [M3g và kế hoạch FARM.0–FARM.5](NEXT_MISSIONS.md#sau-rc3--deep-fishing-và-deep-farming).
 
+## M0.3 — HUD máy tính và ưu tiên tương tác trong thế giới
+
+Bản triển khai đang chờ chủ dự án nghiệm thu. [Kiểm kê lối vào và đích vật lý](handovers/M03_DESKTOP_IMMERSIVE.md#kiểm-kê-lối-vào-gameplay) ghi rõ lối tắt nào còn cần tuyến đi bộ hoặc tương tác thay thế.
+
 ## Bức tranh Tổng thể
 
 | Giai đoạn | Trạng thái | Tóm tắt trọng tâm |

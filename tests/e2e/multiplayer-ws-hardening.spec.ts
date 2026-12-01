@@ -6,11 +6,7 @@ const DEV_LAN = `${BASE}/api/dev-lan`;
 const MAY_ID = '11111111-1111-4111-8111-111111111111';
 
 async function openDiagnostics(page: import('@playwright/test').Page) {
-  await page.getByTestId('connection-pill').click();
-  const mobileDiagBtn = page.getByTestId('btn-mobile-diagnostics');
-  if (await mobileDiagBtn.isVisible().catch(() => false)) {
-    await mobileDiagBtn.click();
-  }
+  await page.keyboard.press('Control+Shift+N');
 }
 
 test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics & recovery', () => {
@@ -109,6 +105,33 @@ test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics &
     }
   });
 
+  test('paired host creates an invite link and QR from the normal menu', async ({ page, request }) => {
+    expect((await request.post(`${DEV_LAN}/seed-couple`, { data: {} })).ok()).toBe(true);
+    const link = 'https://invite.example.invalid/__share/fixture';
+    await page.route('**/api/dev-lan/remote-share', async (route) => {
+      const startsShare = route.request().method() === 'POST';
+      await route.fulfill({ json: {
+        ok: true,
+        data: {
+          active: startsShare,
+          tunnelStatus: startsShare ? 'ready' : 'idle',
+          publicShareUrl: startsShare ? link : null,
+        },
+      } });
+    });
+
+    await page.goto('/');
+    await page.getByTestId('preset-partner-a').click();
+    await page.getByTestId('nav-menu').click();
+    await page.getByTestId('menu-invite').click();
+    const invite = page.getByRole('dialog', { name: 'Mời người thương' });
+    await expect(invite.getByText(/Ghép cặp ngôi nhà \(2\/2\)/)).toBeVisible();
+    await invite.getByTestId('btn-remote-share').click();
+    await page.getByTestId('remote-share-start-btn').click();
+    await expect(page.getByTestId('remote-share-url-input')).toHaveValue(link);
+    await expect(page.getByTestId('remote-share-qr')).toBeVisible();
+  });
+
   test('NET.1.1: clean mobile browser opens /__share/<token> on 1/2 host world, auto-joins as Nắng, connects WS, and preserves session on reload', async ({
     browser,
     request,
@@ -131,11 +154,13 @@ test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics &
       await expect(pageHost.getByTestId('btn-top-invite')).toBeVisible();
 
       // 2. Host opens "Chơi cùng người thương" and waits for the single durable HTTPS tunnel link (never temporary 192.168 LAN IP)
+      await pageHost.getByTestId('btn-top-invite').click();
       await pageHost.getByTestId('btn-remote-share').click();
       await expect(pageHost.getByTestId('remote-share-modal')).toBeVisible();
       await pageHost.getByTestId('remote-share-start-btn').click();
       await expect(pageHost.getByTestId('remote-share-url-input')).toBeVisible({ timeout: 25_000 });
       await expect(pageHost.getByTestId('remote-share-url-input')).toHaveValue(/^https:\/\//);
+      await expect(pageHost.getByTestId('remote-share-qr')).toBeVisible();
       await pageHost.getByTestId('remote-share-modal').getByRole('button', { name: 'Đóng' }).click();
       await expect(pageHost.getByTestId('partner-presence-pill')).toContainText('Nắng');
 
@@ -155,7 +180,9 @@ test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics &
         .toBe(true);
 
       // 3. Clean remote phone (no cookies/storage) opens the /__share/<token> link
+      const remoteSocket = pagePhone.waitForEvent('websocket', (socket) => new URL(socket.url()).pathname === '/api/dev-lan/ws');
       await pagePhone.goto(shareProxyUrl);
+      await remoteSocket;
       await expect(pagePhone.getByTestId('game-canvas-host').locator('canvas')).toHaveAttribute('data-map-id', 'home', {
         timeout: 15_000,
       });
@@ -172,24 +199,22 @@ test.describe('MISSION NET.1 — Two-client WebSocket multiplayer, diagnostics &
       });
       expect(resetStatus).toBe(403);
 
-      // 4. Both players see each other over WebSocket and phone displays live diagnostics
+      // 4. The remote partner connects and can see Mây without exposing the host's sharing controls.
+      await expect(pagePhone.getByTestId('connection-pill')).toHaveAccessibleName(/Trực tuyến/);
+      await expect(pagePhone.getByTestId('partner-presence-pill')).toContainText('Mây');
+      await pagePhone.getByTestId('nav-menu').click();
+      await pagePhone.getByTestId('menu-invite').click();
+      await expect(pagePhone.getByRole('dialog', { name: 'Mời người thương' })).toBeVisible();
+      await expect(pagePhone.getByTestId('btn-remote-share')).toHaveCount(0);
       await openDiagnostics(pageHost);
-      await openDiagnostics(pagePhone);
-      await expect(pagePhone.getByTestId('diag-status')).toHaveText('Connected');
-      await expect(pagePhone.getByTestId('diag-transport')).toHaveText(/WS|WSS/);
-      await expect(pagePhone.getByTestId('diag-players')).toHaveText('2/2');
-      await expect(pagePhone.getByTestId('diag-rtt')).toContainText('ms');
-      await expect(pagePhone.getByTestId('diag-jitter')).toContainText('ms');
-      await expect(pagePhone.getByTestId('diag-remote')).toContainText('home (On map)');
       await expect(pageHost.getByTestId('diag-remote')).toContainText('home (On map)');
 
-      // 5. Refresh preserves partner identity & re-enters world cleanly without onboarding
+      // 5. Refresh preserves partner identity & re-enters world cleanly without onboarding.
       await pagePhone.reload();
       await expect(pagePhone.getByTestId('game-canvas-host').locator('canvas')).toHaveAttribute('data-map-id', 'home', {
         timeout: 15_000,
       });
-      await openDiagnostics(pagePhone);
-      await expect(pagePhone.getByTestId('diag-players')).toHaveText('2/2');
+      await expect(pagePhone.getByTestId('connection-pill')).toHaveAccessibleName(/Trực tuyến/);
 
       expect(errors).toEqual([]);
     } finally {

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Compass,
-  Globe,
   Maximize2,
   Menu,
   Minimize2,
@@ -15,14 +14,13 @@ import { gameAudio, type GameAudioSettings } from '../../../game/audio/gameAudio
 import type { ConnectionStatus } from '../../../lib/backend/types';
 import { getMapDefinition, isOutdoorMapUnlocked } from '../../../shared/maps';
 import { selectLatestPresenceByUser } from '../../../shared/realtime';
-import type { BackendMode, MapId, PresencePayload, WorldMember } from '../../../shared/types';
+import type { MapId, PresencePayload, WorldMember } from '../../../shared/types';
 import { compactWorldDate, type WorldClockPresentation } from '../../../shared/world/worldClock';
 import { useGlobalViewport } from '../../../app/viewport/GlobalViewportContext';
 
 interface MobileTopHudProps {
   worldName: string;
   currentMapId: MapId;
-  backendMode: BackendMode;
   connectionStatus: ConnectionStatus;
   members: WorldMember[];
   localUserId: string;
@@ -30,12 +28,9 @@ interface MobileTopHudProps {
   clockPresentation: WorldClockPresentation | null;
   walletCoins: number | null;
   hidden?: boolean;
-  isRemoteClient?: boolean;
   onOpenMenu: () => void;
   onOpenInvite: () => void;
   onOpenOutdoorNav?: () => void;
-  onOpenRemoteShare?: () => void;
-  onToggleDiagnostics?: () => void;
 }
 
 function WeatherPixelIcon({ kind }: { kind: WorldClockPresentation['weather']['kind'] }) {
@@ -54,7 +49,6 @@ function WeatherPixelIcon({ kind }: { kind: WorldClockPresentation['weather']['k
 
 export function MobileTopHud({
   currentMapId,
-  backendMode,
   connectionStatus,
   members,
   localUserId,
@@ -62,12 +56,9 @@ export function MobileTopHud({
   clockPresentation,
   walletCoins,
   hidden = false,
-  isRemoteClient = false,
   onOpenMenu,
   onOpenInvite,
   onOpenOutdoorNav,
-  onOpenRemoteShare,
-  onToggleDiagnostics,
 }: MobileTopHudProps) {
   const {
     isFullscreenOrExpanded,
@@ -312,33 +303,7 @@ export function MobileTopHud({
               />
             </div>
 
-            {import.meta.env.DEV && backendMode === 'dev-lan' && !isRemoteClient && onOpenRemoteShare && (
-              <button
-                type="button"
-                className="olw-m-wood-btn olw-m-wood-btn--sm"
-                data-testid="btn-remote-share"
-                onClick={() => {
-                  setOpenPopover(null);
-                  onOpenRemoteShare();
-                }}
-              >
-                <Globe size={14} /> Chơi cùng người thương (DEV)
-              </button>
-            )}
 
-            {import.meta.env.DEV && onToggleDiagnostics && (
-              <button
-                type="button"
-                className="olw-m-wood-btn olw-m-wood-btn--sm"
-                data-testid="btn-mobile-diagnostics"
-                onClick={() => {
-                  setOpenPopover(null);
-                  onToggleDiagnostics();
-                }}
-              >
-                Bảng chẩn đoán mạng (DEV)
-              </button>
-            )}
           </div>
         )}
       </div>

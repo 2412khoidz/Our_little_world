@@ -277,6 +277,8 @@ export class WorldScene extends Phaser.Scene {
   private placements: FurniturePlacement[] = [];
   private blockedGrid: Set<string> = new Set();
 
+  private lastDesktopHudSample = -Infinity;
+  private desktopHudAvatarBounds = new Phaser.Geom.Rectangle();
   private localSprite!: Phaser.GameObjects.Sprite;
   private localShadow!: Phaser.GameObjects.Image;
   private localLabel!: Phaser.GameObjects.Container;
@@ -503,6 +505,7 @@ export class WorldScene extends Phaser.Scene {
     this.bindContextEvents();
 
     this.scale.on('resize', this.handleResize, this);
+    this.cameras.main.on(Phaser.Cameras.Scene2D.Events.POST_RENDER, this.emitDesktopHudAvatar, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
 
     this.handleResize();
@@ -2802,6 +2805,28 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     this.syncCameraDataset();
+  }
+
+  private emitDesktopHudAvatar(): void {
+    if (this.renderSuspended || this.petCareMode || this.decorateState.active || !this.localSprite?.visible) return;
+    const now = this.game.loop.now;
+    if (now - this.lastDesktopHudSample < 40 || !gameEventBus.hasListeners('evt:local-avatar-screen-bounds')) return;
+    this.lastDesktopHudSample = now;
+    const camera = this.cameras.main;
+    const canvas = this.game.canvas;
+    const bounds = this.localSprite.getBounds(this.desktopHudAvatarBounds);
+    // The world camera stays axis-aligned. Use its rendered matrix, including follow/zoom and shake.
+    const { a, d, e, f } = camera.matrixCombined;
+    gameEventBus.emit('evt:local-avatar-screen-bounds', {
+      mapId: this.currentMapId,
+      canvas,
+      bounds: {
+        left: (bounds.left * a + e) / this.scale.width,
+        right: (bounds.right * a + e) / this.scale.width,
+        top: (bounds.top * d + f) / this.scale.height,
+        bottom: (bounds.bottom * d + f) / this.scale.height,
+      },
+    });
   }
 
   private syncCameraDataset(): void {
@@ -5112,6 +5137,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.unsubscribes = [];
     this.scale.off('resize', this.handleResize, this);
+    this.cameras.main?.off(Phaser.Cameras.Scene2D.Events.POST_RENDER, this.emitDesktopHudAvatar, this);
   }
 }
 

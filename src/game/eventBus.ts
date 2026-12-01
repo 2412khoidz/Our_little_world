@@ -1,3 +1,4 @@
+import type { ScreenBounds } from '../shared/viewport/desktopHud';
 import type { LivingInteraction, LivingWorldFrame } from '../shared/world/livingWorldState';
 import type { PhysicalDrop } from '../shared/inventory/physicalInventory';
 import type { HeldItemState, InteractableTarget } from '../shared/interaction/interactionTypes';
@@ -263,6 +264,11 @@ export interface GameEventMap {
   'evt:decorate-rotate-placement': { placementId: string };
   'evt:nearby-interactable': NearbyInteractable | null;
   'evt:interaction-frame': InteractionFramePayload;
+  'evt:local-avatar-screen-bounds': {
+    mapId: MapId;
+    canvas: HTMLCanvasElement;
+    bounds: ScreenBounds;
+  };
   'evt:farm-timer-anchor': FarmTimerAnchor | null;
   'evt:diagnostics': GameDiagnosticsSnapshot;
   'evt:touch-farm-request': {
@@ -296,6 +302,10 @@ class TypedEventBus {
     return () => {
       set?.delete(fn as Listener<never>);
     };
+  }
+
+  hasListeners(event: keyof GameEventMap): boolean {
+    return Boolean(this.listeners.get(event)?.size);
   }
 
   emit<K extends keyof GameEventMap>(

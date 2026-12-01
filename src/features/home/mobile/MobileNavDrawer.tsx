@@ -3,29 +3,22 @@ import {
   Armchair,
   Backpack,
   BookOpen,
-  Bug,
   Cat,
   CircleDot,
   ClipboardCheck,
   Compass,
   Factory,
-  Fish,
-  FlaskConical,
   Flower2,
   Gamepad2,
-  Globe,
   Home,
   LogOut,
   Mail,
   Maximize2,
   Minimize2,
-  RotateCcw,
   Shirt,
   Smartphone,
-  Sparkles,
   Sprout,
   Trees,
-  UserCheck,
   UserPlus,
   Volume2,
   VolumeX,
@@ -33,9 +26,8 @@ import {
 } from 'lucide-react';
 import { ART_ATLAS_PATH } from '../../../game/art/atlasProfile';
 import { gameAudio, type GameAudioSettings } from '../../../game/audio/gameAudioManager';
-import type { LocalPresetAccountId } from '../../../lib/backend/types';
 import { isOutdoorMapUnlocked } from '../../../shared/maps';
-import type { BackendMode, MapId } from '../../../shared/types';
+import type { MapId } from '../../../shared/types';
 import { useGlobalViewport } from '../../../app/viewport/GlobalViewportContext';
 
 const OUTDOOR_GROUP_IDS: MapId[] = [
@@ -55,9 +47,7 @@ interface MobileNavDrawerProps {
   worldName: string;
   currentMapId: MapId;
   decorateActive: boolean;
-  backendMode: BackendMode;
   mailboxUnreadCount?: number;
-  isRemoteClient?: boolean;
   onSelectMap: (mapId: MapId) => void;
   onOpenOutdoorNav?: () => void;
   onToggleDecorate: () => void;
@@ -74,13 +64,6 @@ interface MobileNavDrawerProps {
   onOpenOrderBoard?: () => void;
   onOpenPwaGuide: () => void;
   onOpenHudEditor: () => void;
-  onOpenSpikeLab?: () => void;
-  onOpenDevConsole?: () => void;
-  onOpenV03Prototypes?: () => void;
-  onOpenDonorFishing?: () => void;
-  onQuickSwitchDev?: (preset: LocalPresetAccountId) => void;
-  onResetDevWorld?: () => void;
-  onOpenRemoteShare?: () => void;
   onSignOut: () => void;
   onClose: () => void;
 }
@@ -90,9 +73,7 @@ export function MobileNavDrawer({
   worldName,
   currentMapId,
   decorateActive,
-  backendMode,
   mailboxUnreadCount = 0,
-  isRemoteClient = false,
   onSelectMap,
   onOpenOutdoorNav,
   onToggleDecorate,
@@ -109,13 +90,6 @@ export function MobileNavDrawer({
   onOpenOrderBoard,
   onOpenPwaGuide,
   onOpenHudEditor,
-  onOpenSpikeLab,
-  onOpenDevConsole,
-  onOpenV03Prototypes,
-  onOpenDonorFishing,
-  onQuickSwitchDev,
-  onResetDevWorld,
-  onOpenRemoteShare,
   onSignOut,
   onClose,
 }: MobileNavDrawerProps) {
@@ -148,7 +122,6 @@ export function MobileNavDrawer({
   };
 
   const outdoorUnlocked = isOutdoorMapUnlocked();
-  const showDevSection = import.meta.env.DEV && !isRemoteClient;
   const effectiveMuted = audioSettings.muted || audioSettings.masterVolume <= 0.01;
 
   return (
@@ -391,7 +364,7 @@ export function MobileNavDrawer({
                   onOpenInvite();
                 }}
               >
-                <UserPlus size={16} /> <span>Ghép cặp &amp; Mời</span>
+                <UserPlus size={16} /> <span>Mời người thương</span>
               </button>
             </div>
           </section>
@@ -542,115 +515,6 @@ export function MobileNavDrawer({
           </section>
 
           {/* 5. DEV Section (strictly isolated behind import.meta.env.DEV) */}
-          {showDevSection && (
-            <section className="olw-m-drawer__section olw-m-drawer__section--dev">
-              <div className="olw-m-drawer__section-label">Công cụ phát triển (DEV)</div>
-              <div className="olw-m-drawer__grid olw-m-drawer__grid--2col">
-                {backendMode === 'dev-lan' && onOpenRemoteShare && (
-                  <button
-                    type="button"
-                    className="olw-m-wood-btn olw-m-wood-btn--sm"
-                    data-testid="menu-remote-share"
-                    onClick={() => {
-                      onClose();
-                      onOpenRemoteShare();
-                    }}
-                  >
-                    <Globe size={14} /> <span>Link HTTPS</span>
-                  </button>
-                )}
-                {onOpenSpikeLab && (
-                  <button
-                    type="button"
-                    className="olw-m-wood-btn olw-m-wood-btn--sm"
-                    data-testid="menu-spike-lab"
-                    onClick={() => {
-                      onClose();
-                      onOpenSpikeLab();
-                    }}
-                  >
-                    <FlaskConical size={14} /> <span>Spike 0 Lab</span>
-                  </button>
-                )}
-                {onOpenDevConsole && (
-                  <button
-                    type="button"
-                    className="olw-m-wood-btn olw-m-wood-btn--sm"
-                    data-testid="menu-dev-console"
-                    onClick={() => {
-                      onClose();
-                      onOpenDevConsole();
-                    }}
-                  >
-                    <Bug size={14} /> <span>Dev Console</span>
-                  </button>
-                )}
-                {backendMode === 'dev-lan' && onOpenDonorFishing && (
-                  <button
-                    type="button"
-                    className="olw-m-wood-btn olw-m-wood-btn--sm"
-                    data-testid="menu-donor-fishing"
-                    onClick={() => {
-                      onClose();
-                      onOpenDonorFishing();
-                    }}
-                  >
-                    <Fish size={14} /> <span>Thử câu cá</span>
-                  </button>
-                )}
-                {onOpenV03Prototypes && (
-                  <button
-                    type="button"
-                    className="olw-m-wood-btn olw-m-wood-btn--sm"
-                    data-testid="menu-v03-prototypes"
-                    onClick={() => {
-                      onClose();
-                      onOpenV03Prototypes();
-                    }}
-                  >
-                    <Sparkles size={14} /> <span>V0.3 Proto</span>
-                  </button>
-                )}
-                {backendMode === 'dev-lan' && onQuickSwitchDev && (
-                  <>
-                    <button
-                      type="button"
-                      className="olw-m-wood-btn olw-m-wood-btn--sm"
-                      onClick={() => {
-                        onClose();
-                        onQuickSwitchDev('partner-a');
-                      }}
-                    >
-                      <UserCheck size={14} /> <span>Vai Mây</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="olw-m-wood-btn olw-m-wood-btn--sm"
-                      onClick={() => {
-                        onClose();
-                        onQuickSwitchDev('partner-b');
-                      }}
-                    >
-                      <UserCheck size={14} /> <span>Vai Nắng</span>
-                    </button>
-                  </>
-                )}
-                {backendMode === 'dev-lan' && onResetDevWorld && (
-                  <button
-                    type="button"
-                    className="olw-m-wood-btn olw-m-wood-btn--sm"
-                    data-testid="menu-dev-reset"
-                    onClick={() => {
-                      onClose();
-                      onResetDevWorld();
-                    }}
-                  >
-                    <RotateCcw size={14} /> <span>Đặt lại Dev</span>
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
 
           <div className="olw-m-drawer__footer">
             <a

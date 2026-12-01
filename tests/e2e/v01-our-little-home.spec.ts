@@ -322,11 +322,11 @@ test.describe('Spike 0 + V0.1 — Multi-Device LAN E2E (Isolated Browser Context
     await pageB.getByTestId('preset-partner-b').click();
     await expect(pageB.getByTestId('game-canvas-host').locator('canvas')).toBeVisible();
 
-    await pageA.getByTestId('nav-menu').click();
+    await pageA.keyboard.press('Control+Shift+K');
     await pageA.getByTestId('menu-spike-lab').click();
     await pageA.getByTestId('spike-tab-media').click();
 
-    await pageB.getByTestId('nav-menu').click();
+    await pageB.keyboard.press('Control+Shift+K');
     await pageB.getByTestId('menu-spike-lab').click();
     await pageB.getByTestId('spike-tab-media').click();
 

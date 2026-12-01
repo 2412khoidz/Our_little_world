@@ -167,7 +167,7 @@ test.describe('M0 — Mobile-first Game HUD, Touch Controls & Global Fullscreen'
     await context.close();
   });
 
-  test('desktop layout remains unchanged (QuickNavBar + TopStatusBar + WorldClockHud + keycaps)', async ({
+  test('desktop uses a floating HUD with a clock and hotbar keycaps', async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -179,8 +179,8 @@ test.describe('M0 — Mobile-first Game HUD, Touch Controls & Global Fullscreen'
     await enterDevSeededWorld(page, '/');
 
     await expect(page.locator('.app-shell')).toHaveAttribute('data-hud-mode', 'desktop');
-    await expect(page.locator('.quick-nav')).toBeVisible();
-    await expect(page.locator('.top-status-bar')).toBeVisible();
+    await expect(page.getByTestId('desktop-hud')).toBeVisible();
+    await expect(page.locator('.quick-nav, .top-status-bar')).toHaveCount(0);
     await expect(page.getByTestId('world-clock-hud')).toBeVisible();
     await expect(page.getByTestId('touch-joystick')).toHaveCount(0);
     await expect(page.getByTestId('hotbar-slot-8')).toBeVisible();
