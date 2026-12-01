@@ -61,16 +61,42 @@ function getFallbackBinDir() {
   return path.join(os.homedir(), '.local', 'share', 'olw-bin');
 }
 
+function findGitMainRepoRoot(cwd = process.cwd()) {
+  try {
+    const dotGit = path.join(cwd, '.git');
+    if (!fs.existsSync(dotGit) || !fs.statSync(dotGit).isFile()) return null;
+    const content = fs.readFileSync(dotGit, 'utf8');
+    const match = /^gitdir:\s*(.+)$/im.exec(content);
+    if (!match?.[1]) return null;
+    const gitDir = path.resolve(cwd, match[1].trim());
+    if (path.basename(path.dirname(gitDir)) === 'worktrees') {
+      const commonGitDir = path.resolve(gitDir, '..', '..');
+      if (path.basename(commonGitDir) === '.git') {
+        return path.dirname(commonGitDir);
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 export async function findInstalledCloudflared(binDir = getDefaultBinDir()) {
   const asset = resolveCloudflaredAsset();
   const exeName = asset?.filename ?? (process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+  const fallbackBinPath = path.join(getFallbackBinDir(), exeName);
 
   const candidates = [];
   if (process.env.OLW_CLOUDFLARED_PATH?.trim()) {
     candidates.push(path.resolve(process.env.OLW_CLOUDFLARED_PATH.trim()));
   }
   candidates.push(path.join(binDir, exeName));
-  candidates.push(path.join(getFallbackBinDir(), exeName));
+  candidates.push(fallbackBinPath);
+  const mainRepoRoot = findGitMainRepoRoot();
+  if (mainRepoRoot) {
+    candidates.push(path.join(mainRepoRoot, '.olw-bin', exeName));
+  }
+  candidates.push(path.resolve(process.cwd(), '..', 'Our_little_world', '.olw-bin', exeName));
 
   if (process.platform === 'win32') {
     const pf = process.env['ProgramFiles'] || 'C:\\Program Files';
@@ -86,6 +112,14 @@ export async function findInstalledCloudflared(binDir = getDefaultBinDir()) {
   for (const cand of candidates) {
     try {
       if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
+        if (cand !== fallbackBinPath && !fs.existsSync(fallbackBinPath)) {
+          try {
+            fs.mkdirSync(path.dirname(fallbackBinPath), { recursive: true });
+            fs.copyFileSync(cand, fallbackBinPath);
+          } catch {
+            /* best-effort cache */
+          }
+        }
         return cand;
       }
     } catch {
@@ -150,16 +184,16 @@ export async function ensureCloudflaredBinary(options = {}) {
 }
 
 export async function waitForTunnelReadiness(publicOrigin, probePath, options = {}) {
-  const timeoutMs = options.timeoutMs ?? 15_000;
+  const timeoutMs = options.timeoutMs ?? 8_000;
   const deadline = Date.now() + timeoutMs;
-  const url = new URL(probePath, publicOrigin);
+  const url = new URL(probePath, publicOrigin).toString();
+  await new Promise((r) => setTimeout(r, 450));
 
   while (Date.now() < deadline) {
     try {
-      await dns.promises.lookup(url.hostname);
-      const res = await fetch(url.toString(), {
+      const res = await fetch(url, {
         method: 'GET',
-        signal: AbortSignal.timeout(3_000),
+        signal: AbortSignal.timeout(2_500),
       });
       if (res.ok) {
         return true;
@@ -167,7 +201,7 @@ export async function waitForTunnelReadiness(publicOrigin, probePath, options = 
     } catch {
       /* tunnel DNS / edge propagating */
     }
-    await new Promise((r) => setTimeout(r, 450));
+    await new Promise((r) => setTimeout(r, 350));
   }
   return false;
 }

@@ -21,7 +21,7 @@ function devMobileTransportOptimize(): Plugin {
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.method !== 'GET' || !req.url || req.url.startsWith('/api/dev-lan/events')) {
+        if (req.method !== 'GET' || !req.url || req.url.startsWith('/api/')) {
           next();
           return;
         }

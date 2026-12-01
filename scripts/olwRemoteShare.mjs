@@ -429,7 +429,7 @@ async function defaultTunnelSpawner(proxyPort, probeToken, onReady, onError) {
       );
       if (cancelled) return;
       if (cf.ok) {
-        await waitForTunnelReadiness(cf.url, `/__probe/${probeToken}`, { timeoutMs: 15_000 });
+        await waitForTunnelReadiness(cf.url, `/__probe/${probeToken}`, { timeoutMs: 8_000 });
         if (cancelled) return;
         readyEmitted = true;
         onReady(cf.url, 'cloudflared');
@@ -531,8 +531,19 @@ function bindProxyServer(sessionRef) {
 
       if (!verifyCookie(req.headers.cookie, session.id, session.cookieSecret)) {
         res.statusCode = 401;
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
+        if (parsed.pathname.startsWith('/api/')) {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(
+            JSON.stringify({
+              ok: false,
+              code: 'UNAUTHENTICATED',
+              message: 'Phiên link mời đã hết hạn hoặc máy chủ vừa khởi động lại — vui lòng mở lại mã QR mới nhất.',
+            }),
+          );
+          return;
+        }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.end(renderAuthRequiredHtml());
         return;
       }
@@ -799,12 +810,12 @@ export async function startRemoteShare(options) {
   }
 
   if (existing && !existing.closed && existing.expiresAtMs > Date.now() && existing.targetPort === targetPort && !options?.refresh) {
-    await ensureRemoteCoupleBundle(false);
+    void ensureRemoteCoupleBundle(false);
     return buildInfo(existing);
   }
 
   await stopRemoteShare();
-  await ensureRemoteCoupleBundle(Boolean(options?.refresh));
+  void ensureRemoteCoupleBundle(Boolean(options?.refresh));
 
   const sessionRef = { current: null };
   const { server, port } = await bindProxyServer(sessionRef);
