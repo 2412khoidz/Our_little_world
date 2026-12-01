@@ -1,0 +1,7 @@
+.fishing-tackle-shop h3 { display: flex; justify-content: space-between; margin: 0; }
+.fishing-tackle-shop p { margin: 5px 0; }
+.fishing-tackle-shop__items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 8px; }
+.fishing-tackle-shop__items article { display: grid; align-content: start; gap: 4px; border: 1px solid #a77954; border-radius: 5px; padding: 8px; background: #f7e6c8; }
+.fishing-tackle-shop__items header { display: flex; gap: 6px; align-items: center; font-size: .87rem; }
+.fishing-tackle-shop__items small { display: block; }
+.fishing-tackle-shop__items ul { margin: 2px 0; padding-inline-start: 16px; font-size: .77rem; }

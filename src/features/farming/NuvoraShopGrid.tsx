@@ -4,6 +4,7 @@ export interface NuvoraShopGridCell {
   sku: string;
   nameVi: string;
   price: number;
+  noteVi?: string;
   disabled: boolean;
 }
 
@@ -35,6 +36,7 @@ export function NuvoraShopGrid({ cells, busy, quantity = 1, onBuy }: NuvoraShopG
             <CatalogSkuIcon sku={cell.sku} size={32} />
           </span>
           <span className="nuvora-shop-cell__name">{cell.nameVi}</span>
+          {cell.noteVi && <small className="nuvora-shop-cell__note">{cell.noteVi}</small>}
           <span className="nuvora-shop-cell__price" data-testid={`nuvora-shop-price-${cell.sku}`}>
             <span className="nuvora-shop-row__coin" aria-hidden>
               ●

@@ -268,6 +268,8 @@ class GameAudioManager {
     }
   }
 
+  getPlaybackContext(): AudioContext | null { return this.ctx; }
+
   getSettings(): GameAudioSettings {
     return { ...this.settings };
   }

@@ -639,6 +639,110 @@ def pack_shelf_atlas(
     return frames
 
 
+def pack_m3g_fishing(pool: ZipPool, coast_archive: Path) -> None:
+    """Pack the production fishing presentation's selected donor frames."""
+    farm = "FarmRanchLife_v1.0.zip"
+    fish = {
+        "carp_pond": ("carp", 32, 24), "fish_minnow": ("minnow", 24, 16),
+        "fish_catfish": ("catfish", 40, 24), "fish_bass": ("largemouth_bass", 32, 24),
+        "donor_trout_stream": ("rainbow_trout", 32, 24), "koi_pastel": ("mirror_koi", 32, 24),
+        "lotus_trout": ("salmon", 40, 24), "fish_pike": ("pike", 40, 24),
+        "fish_puffer": ("pufferfish", 24, 24), "fish_swordfish": ("swordfish", 48, 32),
+        "fish_golden_koi": ("dragon_koi", 48, 32),
+    }
+    entries = []
+    frame_metadata = {}
+
+    def add(asset_id, image, source, index, tag, duration, pivot, hook=None):
+        if not image.getbbox():
+            raise ValueError(f"Empty fishing frame: {source} #{index}")
+        meta = {"source": source, "sourceFrame": index, "pivot": pivot, "durationMs": duration,
+                "tag": tag, "directions": ["right", "left-mirrored"] if tag == "swim" else ["screen"]}
+        if hook is not None:
+            meta["hook"] = hook
+        frame_metadata[asset_id] = meta
+        entries.append((asset_id, image, {}))
+
+    with zipfile.ZipFile(coast_archive) as archive:
+        for sku, (name, w, h) in fish.items():
+            icon_path = f"CoastBeachFishing/06_Fish/Icons/{name}_16x16.png"
+            swim_path = f"CoastBeachFishing/06_Fish/Swim/{name}_swim_{w}x{h}_4f.png"
+            with archive.open(icon_path) as data:
+                icon = Image.open(BytesIO(data.read())).convert("RGBA")
+            with archive.open(swim_path) as data:
+                strip = Image.open(BytesIO(data.read())).convert("RGBA")
+            if icon.size != (16, 16) or strip.size != (w * 4, h):
+                raise ValueError(f"Unexpected fish art dimensions: {name}")
+            add(sku, icon, icon_path, 0, "icon", 0, [8, 8])
+            for index in range(4):
+                frame = strip.crop((w * index, 0, w * (index + 1), h))
+                bounds = frame.getbbox()
+                if not bounds:
+                    raise ValueError(f"Empty swim frame: {swim_path} #{index}")
+                edge = bounds[2] - 1
+                rows = [y for y in range(h) if frame.getpixel((edge, y))[3]]
+                add(f"{sku}_swim_{index}", frame, swim_path, index, "swim", 105,
+                    [w // 2, h // 2], [edge, rows[len(rows) // 2]])
+
+        props = {
+            "deck": ("03_Docks_Harbour/Pier/wood_deck_set_16x16.png", (16, 0, 32, 16)),
+            "pier_post": ("03_Docks_Harbour/Pier/pier_front_posts_in_water_16x16_4f.png", (0, 0, 16, 16)),
+            "dock_lamp": ("03_Docks_Harbour/Props/dock_lamp_on_12x32.png", None),
+            "seaweed_rock": ("02_Water_Shore_Animated/Sea_Rocks/seaweed_rock_22x18.png", None),
+            "pebble": ("02_Water_Shore_Animated/Sea_Rocks/wet_pebble_14x10.png", None),
+            "driftwood": ("10_Beach_Life_Props/Driftwood/driftwood_1_32x12.png", None),
+            "coral": ("11_Underwater/Coral/coral_staghorn_26x26.png", None),
+        }
+        for asset_id, (path, crop) in props.items():
+            source = "CoastBeachFishing/" + path
+            with archive.open(source) as data:
+                image = Image.open(BytesIO(data.read())).convert("RGBA")
+            if crop:
+                image = image.crop(crop)
+            add(asset_id, image, source, 1 if asset_id == "deck" else 0, "scenery", 0,
+                [image.width // 2, image.height])
+
+        strips = {
+            "kelp": ("11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png", 16, 48, 165),
+            "seagrass": ("11_Underwater/Kelp_Plants/seagrass_18x18_4f.png", 18, 18, 170),
+            "light": ("11_Underwater/Light_Bubbles/light_rays_50x66_4f.png", 50, 66, 180),
+            "bubbles": ("11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png", 10, 26, 135),
+        }
+        for asset_id, (path, w, h, duration) in strips.items():
+            source = "CoastBeachFishing/" + path
+            with archive.open(source) as data:
+                image = Image.open(BytesIO(data.read())).convert("RGBA")
+            if image.size != (w * 4, h):
+                raise ValueError(f"Unexpected fishing scenery dimensions: {path}")
+            for index in range(4):
+                add(f"{asset_id}_{index}", image.crop((w * index, 0, w * (index + 1), h)),
+                    source, index, "scenery", duration, [w // 2, h])
+
+    splash_path = "FarmRanchLife/10_Effects/fish_jump_32x16_4f.png"
+    splash = pool.load_image(farm, splash_path)
+    if splash.size != (128, 16):
+        raise ValueError(f"Unexpected fishing splash strip dimensions: {splash.size}")
+    for index in range(4):
+        add(f"jump_{index}", splash.crop((32 * index, 0, 32 * (index + 1), 16)),
+            splash_path, index, "jump", 72, [16, 12])
+
+    metadata = OUT_PUBLIC / "m3g-fishing.json"
+    pack_shelf_atlas(entries, 256, 1, OUT_PUBLIC / "m3g-fishing.png", metadata, "m3g-fishing.png")
+    atlas = json.loads(metadata.read_text(encoding="utf-8"))
+    for asset_id, frame in atlas["frames"].items():
+        frame.update(frame_metadata[asset_id])
+    atlas["meta"]["sources"] = [
+        {"archive": "CoastBeachFishing_v1.0.zip", "version": "1.0", "palette": "Coast 58 colours",
+         "url": "https://michelclauwaertgmailcom.itch.io/coast-beach-fishing-16x16-pixel-art-asset-pack-free"},
+        {"archive": farm, "version": "1.0", "palette": "Farm & Ranch Life 55 colours",
+         "url": "https://michelclauwaertgmailcom.itch.io/farm-ranch-life-free-16x16-top-down-pixel-art-asset-pack"},
+    ]
+    for source in atlas["meta"]["sources"]:
+        source["license"] = "Publisher game-use license. Personal or commercial integrated game only. No standalone redistribution."
+        source["attribution"] = "Optional. See CREDITS.md."
+    metadata.write_text(json.dumps(atlas, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def pack_ranch_action_atlases(pool: ZipPool) -> None:
     """Keep donor strips contiguous for pixel-perfect Phaser frames and CSS step animations."""
     donor = "FarmRanchLife_v1.0.zip"
@@ -1592,6 +1696,7 @@ Original zip archives stay outside the repository and are not redistributed stan
 | **LPC Crops v2.1** — bluecarrot16, Daniel Eddeland, Joshua Taylor, Jetrel (`crops-v2.1.zip`) | Multi-stage growth frames (`crops-stages.png`) for field crops | CC-BY-SA 3.0 / GPL 3.0 |
 | **LPC Fruit Trees** (`lpc-fruit-trees.zip`) | Multi-stage perennial orchard tree frames (`trees-orchard.png`) | CC-BY-SA 3.0 / GPL 3.0 |
 | **Farm & Ranch Life v1.0** (`FarmRanchLife_v1.0.zip`) | Seeds, saplings, fertilizers, sprinklers, tools, livestock products, crops, machine icons, animated livestock, machines, farm FX and fishing FX | Perpetual commercial/personal game license (no standalone resale) |
+| **Coast, Beach & Fishing v1.0** (Michel Clauwaert) | Fish icons, swim frames, pier and underwater scenery in the integrated M3g fishing atlas | Personal/commercial game use only. No standalone redistribution. |
 | **Cabacos + Tidefall Phaser** (OLW vendored assets) | Cabacos pond tile repeat, Tidefall water ripples and small-fish shadow loop in `ranch-fishing.png` | See the Cabacos vendor credits and Tidefall Phaser MIT license |
 | **Shikashi's Fantasy Icons Pack v2** (`Shikashi's Fantasy Icons Pack v2.zip`) | Powders, spices, candles, yarn, wool knitwear, basket, scrolls | Personal & commercial project license |
 | **16x16 Food / OpenGameArt (`food.zip`, `food-ocal.zip`, `food-glitch.zip`, `food-bluecarrot16_20201221.zip`)** | Vegetables, cheese, zucchini, cabbage, broccoli, soups, yogurt, olive oil, vinegar, walnuts, cocoa beans, bait | CC0 / Public Domain (FGA/OCAL/Glitch/Bluecarrot16) |
@@ -1612,8 +1717,19 @@ Original zip archives stay outside the repository and are not redistributed stan
 def main() -> None:
     parser = argparse.ArgumentParser(description="Pack real farming sprite atlases for OLW.")
     parser.add_argument("--source-dir", type=Path, default=DEFAULT_SRC_DIR)
+    parser.add_argument('--m3g-fishing-only', action='store_true')
+    parser.add_argument('--coast-archive', type=Path, help='Local CoastBeachFishing_v1.0.zip from its publisher')
     args = parser.parse_args()
-    build_all(args.source_dir)
+    if args.m3g_fishing_only:
+        if args.coast_archive is None:
+            parser.error('--m3g-fishing-only requires --coast-archive')
+        pool = ZipPool(args.source_dir)
+        try:
+            pack_m3g_fishing(pool, args.coast_archive)
+        finally:
+            pool.close()
+    else:
+        build_all(args.source_dir)
 
 
 if __name__ == "__main__":

@@ -147,6 +147,7 @@ import { IosInstallModal } from '../features/pwa/IosInstallModal';
 import { PwaStatusBanner } from '../features/pwa/PwaStatusBanner';
 import { getIslandZoneMeta } from '../shared/world/worldGraph';
 
+const DevLanFishing = import.meta.env.DEV ? lazy(() => import('../features/fishing/DevLanFishingModal')) : null;
 const PhysicalTrade = import.meta.env.DEV ? lazy(() => import('../features/inventory/PhysicalTrade')) : null;
 const PhysicalInventoryPilot = import.meta.env.DEV
   ? lazy(() => import('../features/inventory/PhysicalInventoryPilot'))
@@ -583,6 +584,7 @@ function MainCoupleApp({
     const id = window.setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [currentMapId, backend.farm, farmClockAnchor]);
+  const [donorFishingFacing, setDonorFishingFacing] = useState<Direction>('down');
   const [donorChillFishingSpot, setDonorChillFishingSpot] = useState<DonorFishingSpotId>('meadow_pond');
   const [initialWorkshopId, setInitialWorkshopId] = useState<WorkshopId>();
   const [donorWorkshopFocus, setDonorWorkshopFocus] = useState<DonorWorkshopFocus | undefined>(undefined);
@@ -2559,6 +2561,7 @@ function MainCoupleApp({
         });
       },
       openFishing(spotId = 'meadow_pond') {
+        setDonorFishingFacing(localTileRef.current.facing);
         setDonorChillFishingSpot(parseDonorFishingSpot(spotId));
         setActiveModal('donor_fishing');
       },
@@ -3249,6 +3252,7 @@ function MainCoupleApp({
         onOpenHomeStorage={backend.inventory?.physical ? () => setActiveModal('home_storage') : undefined}
         onCloseTopModal={() => {
           if (activeNpcDialogue) setActiveNpcDialogue(null);
+          else if (DevLanFishing && backend.inventory?.physical && activeModal === 'donor_fishing') gameEventBus.emit('cmd:fishing-close');
           else if (activeModal) setActiveModal(null);
           else if (previewNotice) setPreviewNotice(null);
         }}
@@ -3332,6 +3336,7 @@ function MainCoupleApp({
         onOpenDonorFishing={
           donorLanPlayable && worldId
             ? (spotId) => {
+                setDonorFishingFacing(localTileRef.current.facing);
                 setDonorChillFishingSpot(parseDonorFishingSpot(spotId));
                 setActiveModal('donor_fishing');
               }
@@ -3678,6 +3683,7 @@ function MainCoupleApp({
                 setActiveModal('donor_workshop');
               } },
               { id: 'menu-donor-fishing', label: 'Thử câu cá', run: () => {
+                setDonorFishingFacing(localTileRef.current.facing);
                 setDonorChillFishingSpot('meadow_pond');
                 setActiveModal('donor_fishing');
               } },
@@ -4023,7 +4029,17 @@ function MainCoupleApp({
         </>
       )}
 
-      {donorLanPlayable && activeModal === 'donor_fishing' && worldId && (
+      {DevLanFishing && donorLanPlayable && backend.inventory?.physical && activeModal === 'donor_fishing' && worldId && (
+        <Suspense fallback={null}><DevLanFishing worldId={worldId} spot={donorChillFishingSpot}
+          avatar={localMember?.avatarConfig ?? DEFAULT_AVATAR_PARTNER_A} facing={donorFishingFacing}
+          onClose={() => {
+            gameEventBus.emit('cmd:fishing-visual', { spotId: donorChillFishingSpot, phase: 'idle' });
+            setActiveModal(null);
+          }}
+          onInventoryRefresh={refreshInventorySnapshot} onWalletChanged={setFarmWalletCoins} /></Suspense>
+      )}
+
+      {donorLanPlayable && !backend.inventory?.physical && activeModal === 'donor_fishing' && worldId && (
         <ChillFishingModal
           worldId={worldId}
           spotId={donorChillFishingSpot}
@@ -4042,6 +4058,12 @@ function MainCoupleApp({
             <FarmEconomyPanel
               mode={activeModal === 'farm_market' ? 'shop' : 'shipping'}
               shopKind={farmShopKind}
+              fishingWorldId={donorLanPlayable && backend.inventory?.physical ? worldId ?? undefined : undefined}
+              onFishingShopChanged={(coins) => {
+                setFarmWalletCoins(coins);
+                if (worldId) void refreshInventorySnapshot(worldId);
+                gameAudio.playSfx('shop_buy');
+              }}
               walletCoins={farmWalletCoins}
               inventory={inventorySnapshot}
               busy={farmBusy}

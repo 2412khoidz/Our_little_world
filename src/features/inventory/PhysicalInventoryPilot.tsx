@@ -6,6 +6,7 @@ import { Archive, ArrowLeftRight, Backpack, ChevronLeft, ChevronRight, MoreHoriz
 import type { PhysicalInventoryBackend } from '../../lib/backend/types';
 import { BACKPACK_ROW_SIZE, BACKPACK_TIERS, BACKPACK_UPGRADE_COSTS, physicalHotbarIndices, type PhysicalCommand, type PhysicalShortcut, type PhysicalSlotAddress } from '../../shared/inventory/physicalInventory';
 import { INITIAL_HOME_STORAGE_QUERY, INITIAL_PHYSICAL_QUERY, preferPhysicalSnapshot, type PhysicalInventoryView, type PhysicalSlotView } from '../../shared/inventory/physicalInventoryApi';
+import { createUuidV4 } from '../../shared/uuid';
 import { loadInventoryLayout } from '../../shared/inventory/inventoryLayoutStore';
 import { CatalogSkuIcon } from '../../ui/components/CatalogSkuIcon';
 import { gameEventBus } from '../../game/eventBus';
@@ -136,7 +137,7 @@ export default function PhysicalInventoryPilot({
     try {
       const request = ++sequence.current;
       const result = await backend.apply({
-        worldId, query, version: view.version, command, idempotencyKey: crypto.randomUUID(),
+        worldId, query, version: view.version, command, idempotencyKey: createUuidV4(),
       });
       if (result.ok) {
         if (request === sequence.current) setView((old) => preferPhysicalSnapshot(old, result.data));
@@ -583,7 +584,7 @@ export default function PhysicalInventoryPilot({
                   <button type="button" className="physical-control" disabled={busy}
                     onClick={() => void apply({ kind: 'lock_slot', at: held.address })}>Khóa ô</button>
                   {!toolDisposal && !currentStack.favorite && !view.definitions[currentStack.itemSku]?.essential && <>
-                    {view.saleChannel && (
+                    {view.saleChannel && !currentStack.metadata?.fishingRewardPaid && (
                       <button type="button" className="physical-control" disabled={busy}
                         onClick={() => void apply({ kind: 'sell', from: held.address, qty: held.qty,
                           stackId: held.stackId, channel: view.saleChannel! })}>

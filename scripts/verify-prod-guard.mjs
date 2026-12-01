@@ -87,6 +87,9 @@ for (const file of productionPublicFiles) {
   if (file.startsWith('assets/unified/') && !precache.includes(file)) {
     leaks.push('Thiếu tài nguyên atlas trong precache: ' + file);
   }
+  if (file.startsWith('assets/farming/m3g-fishing.') && precache.includes(file)) {
+    leaks.push('Atlas M3g phải tải khi mở lượt câu: ' + file);
+  }
 }
 if (/asset-candidates|local-licensed|private-unified|private-audio|sample-cozy-sync\.mp4|\.dev-lan-state/i.test(precache)) {
   leaks.push('Precache chứa tài nguyên local hoặc video.');

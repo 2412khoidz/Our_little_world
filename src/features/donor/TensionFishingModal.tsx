@@ -10,6 +10,7 @@ import { resolveCanonicalFishByCritterId } from '../../shared/donor/fishing/cano
 import type { DonorFishingSpotId } from '../../lib/backend/donorDevLanClient';
 import { postDonorFishingResolve, postDonorFishingStart, postDonorFishingSync } from '../../lib/backend/donorDevLanClient';
 import { gameEventBus } from '../../game/eventBus';
+import { createFishingCastId } from '../../shared/fishing/fishingCastId';
 import { buildWorldAvatarCanvas, loadAvatarAtlas } from '../../game/art/worldAvatarCanvas';
 import type { AvatarConfig } from '../../shared/types';
 import { CatchRevealCard, FishingFishArt, FishingModalFrame, type FishingCatchPresentation } from './FishingModalFrame';
@@ -100,7 +101,7 @@ export function TensionFishingModal({
     setError('');
     setOutcome(null);
     try {
-      pendingCastId.current ??= crypto.randomUUID();
+      pendingCastId.current ??= createFishingCastId();
       const data = await postDonorFishingStart(worldId, spotId, physicalSource, pendingCastId.current);
       pendingCastId.current = undefined;
       const { seed, preview } = data;

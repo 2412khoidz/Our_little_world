@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PackageCheck, Plus, Trash2 } from 'lucide-react';
 import { computeSellPriceBp, getItem, requireItem } from '../../shared/economy/catalogConfig';
 import { resolveCanonicalFishBySku } from '../../shared/donor/fishing/canonicalFishRegistry';
@@ -23,6 +23,8 @@ import { NuvoraShopSeedRow } from './NuvoraShopSeedRow';
 import { NuvoraShopGrid } from './NuvoraShopGrid';
 import '../inventory/nuvora/nuvoraInventorySkin.css';
 
+const FishingTackleShop = import.meta.env.DEV ? lazy(() => import('../fishing/FishingTackleShop')) : null;
+
 export interface FarmEconomyPanelProps {
   walletCoins: number;
   inventory: InventorySnapshot | null;
@@ -30,6 +32,8 @@ export interface FarmEconomyPanelProps {
   farmClockContext?: FarmWorldClockFarmContext | null;
   mode: 'shop' | 'shipping';
   shopKind?: FarmShopKind;
+  fishingWorldId?: string;
+  onFishingShopChanged?: (coins: number) => void;
   onBuyStoreItem: (itemSku: string, qty: number) => Promise<void>;
   onShip: (sku: string, qty: number, quality: 'normal' | 'silver' | 'gold') => Promise<void>;
   onClose: () => void;
@@ -102,6 +106,8 @@ export function FarmEconomyPanel({
   farmClockContext,
   mode,
   shopKind = 'seed',
+  fishingWorldId,
+  onFishingShopChanged,
   onBuyStoreItem,
   onShip,
   onClose,
@@ -358,6 +364,10 @@ export function FarmEconomyPanel({
               .filter((c): c is NonNullable<typeof c> => c !== null)}
             onBuy={(sku) => void onBuyStoreItem(sku, buyQty)}
           />
+        )}
+
+        {FishingTackleShop && fishingWorldId && onFishingShopChanged && mode === 'shop' && shopKind === 'tool' && (
+          <Suspense fallback={<p>Đang tải đồ câu…</p>}><FishingTackleShop worldId={fishingWorldId} onChanged={onFishingShopChanged} /></Suspense>
         )}
 
         {mode === 'shipping' && (

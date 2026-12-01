@@ -1,4 +1,6 @@
 import { isPhysicalTool, lastToolDisposalReason } from '../shared/inventory/physicalToolPolicy';
+import { FISHING_TACKLE_ECONOMY } from '../shared/fishing/progression/career';
+import { FISHING_SHOP_LIST } from '../shared/fishing/fishingShop';
 import { claimStarterTools, pendingStarterTools } from './devLanStarterTools';
 import type { OrchardState } from '../shared/farming/orchard';
 import { DEFAULT_ORCHARD_SLOT_TILES } from '../shared/farming/farmEntityTiles';
@@ -8,6 +10,8 @@ import type { FurniturePlacement, MapId } from '../shared/types';
 import { z } from 'zod';
 import { physicalHasKibble } from './devLanPhysicalGameplay';
 export { isPhysicalGameplayRoute, preparePhysicalGameplay } from './devLanPhysicalGameplay';
+export const isFishingTackleSku = (value: unknown) => typeof value === 'string' && Object.hasOwn(FISHING_TACKLE_ECONOMY, value);
+export { runDevLanWorldFishing } from './fishing/devLanWorldFishing';
 import { canReachHomeStorage } from '../shared/interaction/mainGameWorldAnchors';
 import type { FarmShippingMeta } from '../shared/farming/farmShipping';
 import { editPhysicalEconomy, physicalSaleChannel, toolResaleCoins } from '../shared/inventory/physicalInventoryEconomy';
@@ -21,6 +25,15 @@ import type {
   PhysicalStorageQuery, PhysicalInventoryView, PhysicalSlotView,
 } from '../shared/inventory/physicalInventoryApi';
 import type { InventoryCatalogItem, InventoryEntry, InventorySnapshot } from '../shared/inventory/inventoryTypes';
+
+const fishingCatalogCache = new WeakMap<readonly InventoryCatalogItem[], readonly InventoryCatalogItem[]>();
+export function withFishingShopInventory(entries: readonly InventoryCatalogItem[]): readonly InventoryCatalogItem[] {
+  const cached = fishingCatalogCache.get(entries);
+  if (cached) return cached;
+  const result = [...new Map([...entries, ...FISHING_SHOP_LIST].map((entry) => [entry.sku, entry])).values()];
+  fishingCatalogCache.set(entries, result);
+  return result;
+}
 
 const kind = z.enum(['backpack', 'home', 'overflow']);
 const shelf = z.enum(['home', 'overflow']);

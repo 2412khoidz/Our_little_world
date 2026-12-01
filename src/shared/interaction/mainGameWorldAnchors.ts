@@ -10,6 +10,7 @@ export function canReachHomeStorage(position: { mapId: string; x?: number; y?: n
 
 /** Pixel anchors for diegetic interactables (kept in sync with WorldScene Demo E accents). */
 export const MAIN_GAME_WORLD_ANCHORS = {
+  forest: { streamBankPx: { x: 21.5 * TILE_SIZE, y: 7.5 * TILE_SIZE } },
   home: {
     foodBowlPx: { x: 198, y: 162 },
     waterBowlPx: { x: 210, y: 162 },

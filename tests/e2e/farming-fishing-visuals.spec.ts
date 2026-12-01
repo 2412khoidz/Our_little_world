@@ -52,3 +52,25 @@ test('both fishing modes restore shared focus and keep controls reachable on rot
 interface CaptureWindow extends Window {
   __OLW_VQG?: { openFishing: (id: 'meadow_pond' | 'east_stream') => void };
 }
+
+test('current world casts over LAN HTTP without the secure-context UUID API', async ({ page, request, isMobile }) => {
+  const base = process.env.PLAYWRIGHT_BASE_URL;
+  test.skip(!isMobile || !base || !process.env.OLW_FISHING_LAN_TEST_URL);
+  await request.post(`${base}/api/dev-lan/reset`, { data: {} });
+  await request.post(`${base}/api/dev-lan/seed-couple`, { data: {} });
+  await page.goto('/?vqg-capture=1');
+  expect(await page.evaluate(() => ({ secure: isSecureContext, uuid: typeof crypto.randomUUID })))
+    .toEqual({ secure: false, uuid: 'undefined' });
+  const preset = page.getByTestId('preset-partner-a');
+  const game = page.getByTestId('game-canvas-host').locator('canvas');
+  await expect(preset.or(game).first()).toBeVisible({ timeout: 45_000 });
+  if (await preset.isVisible()) await preset.tap();
+  await expect(game).toBeVisible({ timeout: 45_000 });
+  await page.waitForFunction(() => Boolean((window as CaptureWindow).__OLW_VQG?.openFishing));
+  await page.evaluate(() => (window as CaptureWindow).__OLW_VQG?.openFishing('meadow_pond'));
+  const responsePromise = page.waitForResponse((response) => response.url().includes('/donor/fishing/start'));
+  await page.getByTestId('tidefall-cast-btn').tap();
+  const response = await responsePromise;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().castId).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+});

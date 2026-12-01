@@ -1080,7 +1080,7 @@ export function createDevLanWsHub({
       if (!slot || slot.closing || slot.superseded) return null;
       const packet = room.lastMovementByUser.get(userId);
       return packet?.mapId === present.mapId && packet.sessionId === present.sessionId
-        ? { mapId: present.mapId, x: packet.x, y: packet.y, facing: packet.facing, connectionId: slot.connectionId }
+        ? { mapId: present.mapId, x: packet.x, y: packet.y, facing: packet.facing, connectionId: slot.connectionId, atMs: slot.lastMovementAtMs }
         : { mapId: present.mapId };
     },
     getRoomDebugStats(worldId) {

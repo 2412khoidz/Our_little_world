@@ -76,6 +76,9 @@ export function editPhysicalEconomy(
     edit.take(container, command.from.index, stack, command.qty);
     return { coins };
   }
+  if (stack.metadata?.fishingRewardPaid) {
+    physicalError('PROTECTED', 'Mẻ cá này đã được trả xu theo cơ chế cũ.');
+  }
   // The legacy pricing functions work on a temporary projection of this one exact slot.
   const projected: InventoryEntry[] = [{
     worldId: ctx.worldId, itemSku: stack.itemSku, ownerScope: 'shared', quality: stack.quality,

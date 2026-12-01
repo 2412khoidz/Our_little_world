@@ -24,6 +24,8 @@ import {
   stepEmergentSnail,
   stepNpcRoutine,
 } from '../../src/shared/world/emergentWorldBehavior';
+import { getMapDefinition } from '../../src/shared/maps';
+import { getParsedTiledWorld } from '../../src/shared/world/tiledMapRegistry';
 import farmMapData from '../../src/assets/maps/farm.json';
 import { farmPlotIndexForTile } from '../../src/shared/farming/farmPlotIndex';
 
@@ -75,6 +77,13 @@ describe('Checkpoint D1 & D2: ADV NPC dialogue & observable living animals/NPCs'
     rel = setNpcErrandStatus(rel, 'bac_hai', 'done', 2);
     expect(getNpcRelationship(rel, 'bac_hai').errandStatus).toBe('done');
     expect(getNpcRelationship(rel, 'bac_hai').affinity).toBe(4);
+  });
+
+  it('spawns the fishing guide on a walkable bank and resolves his fishing dialogue', () => {
+    const guide = getParsedTiledWorld('forest')?.npcSpawns.find(({ id }) => id === 'bac_loc');
+    expect(guide).toBeDefined();
+    expect(getMapDefinition('forest').isStaticBlocked(guide!.tileX, guide!.tileY)).toBe(false);
+    expect(resolveNpcProfile(guide!.id)).toMatchObject({ nameVi: 'Bác Lộc', nodes: { habitats: {}, equipment: {} } });
   });
 
   it('drives living chickens with visible seed attraction, sprinting hop reaction, collision & night roost', () => {

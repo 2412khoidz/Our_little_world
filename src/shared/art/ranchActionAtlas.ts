@@ -64,6 +64,7 @@ export type FishingStrip = 'bobber_float' | 'bobber_bite' | 'fishing_spot_bubble
 export interface FishingVisualCue {
   spotId: import('../donor/donorFishingSpots').DonorFishingSpotId;
   phase: FishingVisualPhase;
+  waterTarget?: { x: number; y: number };
   spriteUrl?: string;
   reelProgress?: number;
   activelyPulling?: boolean;

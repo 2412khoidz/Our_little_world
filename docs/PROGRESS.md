@@ -111,6 +111,13 @@ HUD nổi, thanh vật phẩm thích ứng, toàn màn hình và công cụ DEV 
 - Gate tích hợp đã qua lint (4 cảnh báo có sẵn), typecheck, build, production guard, Vitest (933/933 test, 204 suite) và 7 ca Chromium desktop về hai client, kho/xưởng và kết nối lại, kể cả remote join. Hai ca đã qua khi chạy lại riêng sau lỗi WebGL và bước chờ link tunnel. PostgreSQL nhúng chạy đủ 29 migration, với 15/15 script cài mới và 16/16 script nâng cấp.
 - Còn chờ iPhone Safari/PWA thật qua Quick Tunnel (Wi-Fi ↔ 5G và khóa màn hình/mở lại) và kiểm tra migration cùng giao dịch đồng thời trên Supabase Cloud.
 
+## M3g — Câu cá chuyên sâu
+
+- Phase A có 5 cơ chế trong sandbox DEV, hồ sơ cá, độ bền, bộ sinh lượt theo trọng số, lượt nhiều chặng và bộ kiểm tra replay phía server cô lập. [Bàn giao và số liệu mô phỏng](handovers/M3G_FISHING_PHASE_A.md).
+- Phase B có lớp trình bày production chung cho năm kiểu câu, atlas cá và hoạt ảnh trên nhánh riêng. Bàn nghiệm thu DEV dùng module này với hard mode v7. Còn duyệt cảm quan, kiểm trên iPhone và ghép world, phiên có thẩm quyền, phần thưởng và nhật ký trong M3g-C. [Hướng dẫn chạy và số liệu](handovers/M3G_FISHING_PHASE_B.md).
+- Phase C1 đã ghép năm lối câu vào world Dev LAN dùng INV.2, giữ cân bằng v8 tăng vùng xanh 18%, thêm wear, thưởng và Sổ cá lưu qua restart. Đã kiểm hai client và Chromium cảm ứng qua LAN HTTP. C2 Cloud cần adapter physical inventory, authority vị trí và giao dịch Supabase. [Bàn giao Phase C](handovers/M3G_FISHING_PHASE_C.md).
+- C1.2 có bản thử v9 với vùng xanh rộng hơn, áp lực cá thoát, điều kiện trang bị theo loài hiếm và Quầy dụng cụ qua INV.2. Đang chờ duyệt độ khó trên thiết bị thật. [Bàn giao C1.2](handovers/M3G_C1_2_FISHING_BALANCE.md).
+
 ## CANONICAL RC2 INTEGRATION (`integration/olw-canonical-rc2` → `main`)
 
 - **Hợp nhất thống nhất Canonical RC2 (`M0 Phase 1` + `M1 Billiards V4.1` + `M3a–M3c.2` + Multiplayer Maintenance):**

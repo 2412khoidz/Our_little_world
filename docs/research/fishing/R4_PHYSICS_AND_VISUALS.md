@@ -1,0 +1,24 @@
+# R4 — Vật lý và tín hiệu hình ảnh
+
+M3g-B đã có Canvas nhỏ, atlas cá bốn khung, hand/grip và đầu cần theo hướng, dây Bézier, splash/phao theo pha, audio dùng chung và HUD đọc tension thật. Phần vẽ ở src/features/fishing/fishingScene.ts, fishingAnimation.ts, fishingHud.ts và fishingAssets.ts. Giữ nội dung và palette Phase B. Chỉ đưa dữ liệu thẩm mỹ qua renderer, không thêm sai khác replay vì hiệu ứng. [Độ phủ ảnh hiện tại](../../art/M3G_FISHING_ASSET_COVERAGE.md)
+
+## Đề xuất theo giá trị
+
+| Ưu tiên | Hiệu ứng | Cách làm nhẹ |
+| --- | --- | --- |
+| 1 | **Cần cong và dây căng theo hướng cá** | Học bendAt và damping theo tốc độ từ Tidewater. Giữ một đường dây, thêm 2–3 điểm sampling vào hướng đầu cần chứ không dùng solver. Grip đứng yên, tip đi theo đường vẽ cần, miệng cá/điểm phao là đầu kia. Hai hướng cong khác nhau cho slack và pull. M3g tiếp tục lấy số lực trực tiếp từ state. [FishingRod.js](https://github.com/dgreenheck/tidewater/blob/4811ba48d795197de5621985f404e765c0b7c0ef/src/game/FishingRod.js) |
+| 2 | **Phao nhận biết cắn và cảnh báo kéo** | Giữ dải phao atlas hiện tại. Mỗi cạnh phase tạo một gợn, scale/dip theo cường độ, thoát thì hãm nhịp. Quãng chìm và độ nghiêng giúp phân biệt rỉa/cắn. Dùng slot hữu hạn và không rung camera lúc giữ thao tác. [Tideline bobber.js](https://github.com/lingting-only/tideline-fish/blob/fbde9b760bf35ca3129333b3d5d88c8303fe6603/src/gameplay/bobber.js) · [jm-wltr script.js](https://github.com/jm-wltr/fishing-game/blob/9ccb03995c560a27283a031e7f70ec06147a99fe/script.js) |
+| 3 | **Cá quay, vùng và rơi nước** | Dùng strip và mouth anchor sẵn có, xoay nhỏ theo vận tốc, đổi hướng sau vài tick vùng đệm để sprite không lật rung. Áp dụng một vòng splash và bóng ngay khi cá đổi pha; cung nhảy sin ngắn cho cá thực sự ra mặt nước, cá rơi đúng điểm dây. Nếu cá chỉ rỉa, chỉ đánh động nước. [Tideline ReelFight.tryJump/updateJump](https://github.com/lingting-only/tideline-fish/blob/fbde9b760bf35ca3129333b3d5d88c8303fe6603/src/gameplay/reelMinigame.js) |
+| 4 | **Độ sâu và độ rõ của lưỡi** | Giảm tương phản đá/rong trang trí, giữ viền lưỡi, fish silhouette và vùng va chạm đủ rõ. Tô bóng theo depth chuẩn hóa, giữ pad riêng khi xoay ngang. Nguồn Sea Fishing tách shadow/aura theo swimmer, có thể dùng ý niệm trên sprite hiện tại. [FishSwimmer.cs](https://github.com/masafykun/sea-fishing/blob/e8f4e1ed5966d2c5ea6b771135dd03aa7f428baf/src/Scripts/FishSwimmer.cs) |
+| 5 | **Đứt dây, gãy cần, sổng và khoe cá** | Ngắt tại đầu dây với một pose ngắn, cho phao/cá thoát theo phía cá. Dùng sự kiện có ID/sequence để đoạn animation phát một lần khi reconnect hoặc đổi chặng. Chọn distinct clip cho line snap so với water splash. Giữ nút đóng dùng được, reduced motion và không dùng màu/âm duy nhất để báo. |
+
+### Âm thanh và quyền sử dụng
+
+Ưu tiên âm OLW đã có để so A/B. Tidewater ghi quyền CC0 1.0 theo clip cho rod_swish, fish_splash, line_snap, fish_flop. Ba trang tác giả bên dưới xác nhận CC0. Chỉ chọn 1–2 âm nếu người thử phân biệt được kết quả rõ hơn. Lưu provenance cho từng clip nén lại. Mỗi cảnh báo có cooldown và gộp repeat. Không lấy file âm từ các bản mod hoặc screenshot donor. [Tidewater audio credits](https://github.com/dgreenheck/tidewater/blob/4811ba48d795197de5621985f404e765c0b7c0ef/public/audio/CREDITS.md) · [Âm cần](https://freesound.org/people/mwchristian95/sounds/725426/) · [Âm đứt dây](https://freesound.org/people/khenshom/sounds/537084/) · [Âm cá vẫy](https://freesound.org/people/paulprit/sounds/507094/)
+
+### Ngân sách đề xuất để nghiệm thu
+
+- Một renderer 2D đang có. Hai avatar cùng câu có thể nội suy riêng mỗi phía. Hình học dây tính cục bộ theo snapshot. Giới hạn 1 bộ curve và khoảng 4–8 ripple hoạt động trong cảnh trước khi cân nhắc tăng. Tái dùng sprite và bộ phát âm; không gửi line mesh, từng hạt hay vị trí kéo 60 Hz.
+- So p95 frame-time giữa bản gốc và bản thêm FX trong một fight kéo dài và khi hai người cùng nhìn cảnh. Mục tiêu tăng dưới 1 ms p95 so với baseline cùng thiết bị và tần số, không có cuộn trang hay đổi hướng làm giữ nút. Đo thời gian chạm → tín hiệu, frame, heap mở/đóng 20 lượt. Đo gốc Phase B p95 16,7 ms ở pose cầm cần chỉ là tham chiếu desktop.
+- Kiểm iPhone Safari/PWA và Android Chrome thật, có loa/tắt âm, ngang/dọc, pointercancel, đổi app/reconnect và reduced motion. Trình điều khiển không có haptic vẫn đọc được. Dùng replay v7/v8 so chính xác kết quả cùng trace trước/sau nhánh FX.
+- Unity VerletLine là tham chiếu cho case dây vướng thật trong tương lai. Bản gốc chi phí tỉ lệ số điểm × số vòng giải, trong khi curve hiện hành ít trạng thái và rẻ. Chưa có tình huống chơi nào biện minh thêm rope solver, soft body, shader biển 3D hoặc boids toàn bản đồ. [VerletLine.cs](https://github.com/Kevin-Kwan/Unity3D-FishingRodMotion/blob/1bb595e544e84772923aaf4c5ec810b506f8b2d4/Assets/Scripts/VerletLine.cs)

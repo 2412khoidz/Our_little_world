@@ -1,0 +1,2795 @@
+{
+  "frames": {
+    "carp_pond": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/carp_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "carp_pond_swim_0": {
+      "frame": {
+        "x": 17,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/carp_swim_32x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        13
+      ]
+    },
+    "carp_pond_swim_1": {
+      "frame": {
+        "x": 50,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/carp_swim_32x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        13
+      ]
+    },
+    "carp_pond_swim_2": {
+      "frame": {
+        "x": 83,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/carp_swim_32x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        13
+      ]
+    },
+    "carp_pond_swim_3": {
+      "frame": {
+        "x": 116,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/carp_swim_32x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        13
+      ]
+    },
+    "fish_minnow": {
+      "frame": {
+        "x": 149,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/minnow_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "fish_minnow_swim_0": {
+      "frame": {
+        "x": 166,
+        "y": 0,
+        "w": 24,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/minnow_swim_24x16_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        12,
+        8
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        16,
+        8
+      ]
+    },
+    "fish_minnow_swim_1": {
+      "frame": {
+        "x": 191,
+        "y": 0,
+        "w": 24,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/minnow_swim_24x16_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        12,
+        8
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        16,
+        8
+      ]
+    },
+    "fish_minnow_swim_2": {
+      "frame": {
+        "x": 216,
+        "y": 0,
+        "w": 24,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/minnow_swim_24x16_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        12,
+        8
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        16,
+        8
+      ]
+    },
+    "fish_minnow_swim_3": {
+      "frame": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/minnow_swim_24x16_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        12,
+        8
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        16,
+        8
+      ]
+    },
+    "fish_catfish": {
+      "frame": {
+        "x": 25,
+        "y": 25,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/catfish_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "fish_catfish_swim_0": {
+      "frame": {
+        "x": 42,
+        "y": 25,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/catfish_swim_40x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        15
+      ]
+    },
+    "fish_catfish_swim_1": {
+      "frame": {
+        "x": 83,
+        "y": 25,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/catfish_swim_40x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        15
+      ]
+    },
+    "fish_catfish_swim_2": {
+      "frame": {
+        "x": 124,
+        "y": 25,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/catfish_swim_40x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        15
+      ]
+    },
+    "fish_catfish_swim_3": {
+      "frame": {
+        "x": 165,
+        "y": 25,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/catfish_swim_40x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        15
+      ]
+    },
+    "fish_bass": {
+      "frame": {
+        "x": 206,
+        "y": 25,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/largemouth_bass_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "fish_bass_swim_0": {
+      "frame": {
+        "x": 223,
+        "y": 25,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/largemouth_bass_swim_32x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "fish_bass_swim_1": {
+      "frame": {
+        "x": 0,
+        "y": 50,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/largemouth_bass_swim_32x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "fish_bass_swim_2": {
+      "frame": {
+        "x": 33,
+        "y": 50,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/largemouth_bass_swim_32x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "fish_bass_swim_3": {
+      "frame": {
+        "x": 66,
+        "y": 50,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/largemouth_bass_swim_32x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "donor_trout_stream": {
+      "frame": {
+        "x": 99,
+        "y": 50,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/rainbow_trout_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "donor_trout_stream_swim_0": {
+      "frame": {
+        "x": 116,
+        "y": 50,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/rainbow_trout_swim_32x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "donor_trout_stream_swim_1": {
+      "frame": {
+        "x": 149,
+        "y": 50,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/rainbow_trout_swim_32x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "donor_trout_stream_swim_2": {
+      "frame": {
+        "x": 182,
+        "y": 50,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/rainbow_trout_swim_32x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "donor_trout_stream_swim_3": {
+      "frame": {
+        "x": 215,
+        "y": 50,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/rainbow_trout_swim_32x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        25,
+        12
+      ]
+    },
+    "koi_pastel": {
+      "frame": {
+        "x": 0,
+        "y": 75,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/mirror_koi_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "koi_pastel_swim_0": {
+      "frame": {
+        "x": 17,
+        "y": 75,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/mirror_koi_swim_32x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        26,
+        13
+      ]
+    },
+    "koi_pastel_swim_1": {
+      "frame": {
+        "x": 50,
+        "y": 75,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/mirror_koi_swim_32x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        26,
+        13
+      ]
+    },
+    "koi_pastel_swim_2": {
+      "frame": {
+        "x": 83,
+        "y": 75,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/mirror_koi_swim_32x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        26,
+        13
+      ]
+    },
+    "koi_pastel_swim_3": {
+      "frame": {
+        "x": 116,
+        "y": 75,
+        "w": 32,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/mirror_koi_swim_32x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        26,
+        13
+      ]
+    },
+    "lotus_trout": {
+      "frame": {
+        "x": 149,
+        "y": 75,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/salmon_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "lotus_trout_swim_0": {
+      "frame": {
+        "x": 166,
+        "y": 75,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/salmon_swim_40x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        12
+      ]
+    },
+    "lotus_trout_swim_1": {
+      "frame": {
+        "x": 207,
+        "y": 75,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/salmon_swim_40x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        12
+      ]
+    },
+    "lotus_trout_swim_2": {
+      "frame": {
+        "x": 0,
+        "y": 100,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/salmon_swim_40x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        12
+      ]
+    },
+    "lotus_trout_swim_3": {
+      "frame": {
+        "x": 41,
+        "y": 100,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/salmon_swim_40x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        33,
+        12
+      ]
+    },
+    "fish_pike": {
+      "frame": {
+        "x": 82,
+        "y": 100,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/pike_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "fish_pike_swim_0": {
+      "frame": {
+        "x": 99,
+        "y": 100,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pike_swim_40x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        35,
+        11
+      ]
+    },
+    "fish_pike_swim_1": {
+      "frame": {
+        "x": 140,
+        "y": 100,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pike_swim_40x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        35,
+        11
+      ]
+    },
+    "fish_pike_swim_2": {
+      "frame": {
+        "x": 181,
+        "y": 100,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pike_swim_40x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        35,
+        11
+      ]
+    },
+    "fish_pike_swim_3": {
+      "frame": {
+        "x": 0,
+        "y": 125,
+        "w": 40,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 40,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 40,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pike_swim_40x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        20,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        35,
+        11
+      ]
+    },
+    "fish_puffer": {
+      "frame": {
+        "x": 41,
+        "y": 125,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/pufferfish_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "fish_puffer_swim_0": {
+      "frame": {
+        "x": 58,
+        "y": 125,
+        "w": 24,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pufferfish_swim_24x24_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        12,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        17,
+        11
+      ]
+    },
+    "fish_puffer_swim_1": {
+      "frame": {
+        "x": 83,
+        "y": 125,
+        "w": 24,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pufferfish_swim_24x24_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        12,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        17,
+        11
+      ]
+    },
+    "fish_puffer_swim_2": {
+      "frame": {
+        "x": 108,
+        "y": 125,
+        "w": 24,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pufferfish_swim_24x24_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        12,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        17,
+        11
+      ]
+    },
+    "fish_puffer_swim_3": {
+      "frame": {
+        "x": 133,
+        "y": 125,
+        "w": 24,
+        "h": 24
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 24
+      },
+      "sourceSize": {
+        "w": 24,
+        "h": 24
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/pufferfish_swim_24x24_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        12,
+        12
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        17,
+        11
+      ]
+    },
+    "fish_swordfish": {
+      "frame": {
+        "x": 158,
+        "y": 125,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/swordfish_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "fish_swordfish_swim_0": {
+      "frame": {
+        "x": 175,
+        "y": 125,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/swordfish_swim_48x32_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        43,
+        15
+      ]
+    },
+    "fish_swordfish_swim_1": {
+      "frame": {
+        "x": 0,
+        "y": 158,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/swordfish_swim_48x32_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        43,
+        15
+      ]
+    },
+    "fish_swordfish_swim_2": {
+      "frame": {
+        "x": 49,
+        "y": 158,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/swordfish_swim_48x32_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        43,
+        15
+      ]
+    },
+    "fish_swordfish_swim_3": {
+      "frame": {
+        "x": 98,
+        "y": 158,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/swordfish_swim_48x32_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        43,
+        15
+      ]
+    },
+    "fish_golden_koi": {
+      "frame": {
+        "x": 147,
+        "y": 158,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/06_Fish/Icons/dragon_koi_16x16.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        8
+      ],
+      "durationMs": 0,
+      "tag": "icon",
+      "directions": [
+        "screen"
+      ]
+    },
+    "fish_golden_koi_swim_0": {
+      "frame": {
+        "x": 164,
+        "y": 158,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/dragon_koi_swim_48x32_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        42,
+        15
+      ]
+    },
+    "fish_golden_koi_swim_1": {
+      "frame": {
+        "x": 0,
+        "y": 191,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/dragon_koi_swim_48x32_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        42,
+        15
+      ]
+    },
+    "fish_golden_koi_swim_2": {
+      "frame": {
+        "x": 49,
+        "y": 191,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/dragon_koi_swim_48x32_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        42,
+        15
+      ]
+    },
+    "fish_golden_koi_swim_3": {
+      "frame": {
+        "x": 98,
+        "y": 191,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/06_Fish/Swim/dragon_koi_swim_48x32_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        24,
+        16
+      ],
+      "durationMs": 105,
+      "tag": "swim",
+      "directions": [
+        "right",
+        "left-mirrored"
+      ],
+      "hook": [
+        42,
+        15
+      ]
+    },
+    "deck": {
+      "frame": {
+        "x": 147,
+        "y": 191,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/03_Docks_Harbour/Pier/wood_deck_set_16x16.png",
+      "sourceFrame": 1,
+      "pivot": [
+        8,
+        16
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "pier_post": {
+      "frame": {
+        "x": 164,
+        "y": 191,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      },
+      "source": "CoastBeachFishing/03_Docks_Harbour/Pier/pier_front_posts_in_water_16x16_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        16
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "dock_lamp": {
+      "frame": {
+        "x": 181,
+        "y": 191,
+        "w": 12,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 12,
+        "h": 32
+      },
+      "source": "CoastBeachFishing/03_Docks_Harbour/Props/dock_lamp_on_12x32.png",
+      "sourceFrame": 0,
+      "pivot": [
+        6,
+        32
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seaweed_rock": {
+      "frame": {
+        "x": 194,
+        "y": 191,
+        "w": 22,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 22,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 22,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/02_Water_Shore_Animated/Sea_Rocks/seaweed_rock_22x18.png",
+      "sourceFrame": 0,
+      "pivot": [
+        11,
+        18
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "pebble": {
+      "frame": {
+        "x": 217,
+        "y": 191,
+        "w": 14,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 14,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 14,
+        "h": 10
+      },
+      "source": "CoastBeachFishing/02_Water_Shore_Animated/Sea_Rocks/wet_pebble_14x10.png",
+      "sourceFrame": 0,
+      "pivot": [
+        7,
+        10
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "driftwood": {
+      "frame": {
+        "x": 0,
+        "y": 224,
+        "w": 32,
+        "h": 12
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 12
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 12
+      },
+      "source": "CoastBeachFishing/10_Beach_Life_Props/Driftwood/driftwood_1_32x12.png",
+      "sourceFrame": 0,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "coral": {
+      "frame": {
+        "x": 33,
+        "y": 224,
+        "w": 26,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 26,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 26,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Coral/coral_staghorn_26x26.png",
+      "sourceFrame": 0,
+      "pivot": [
+        13,
+        26
+      ],
+      "durationMs": 0,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_0": {
+      "frame": {
+        "x": 60,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_1": {
+      "frame": {
+        "x": 77,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_2": {
+      "frame": {
+        "x": 94,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "kelp_3": {
+      "frame": {
+        "x": 111,
+        "y": 224,
+        "w": 16,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 48
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/kelp_ribbon_16x48_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        8,
+        48
+      ],
+      "durationMs": 165,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_0": {
+      "frame": {
+        "x": 128,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_1": {
+      "frame": {
+        "x": 147,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_2": {
+      "frame": {
+        "x": 166,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "seagrass_3": {
+      "frame": {
+        "x": 185,
+        "y": 224,
+        "w": 18,
+        "h": 18
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 18,
+        "h": 18
+      },
+      "sourceSize": {
+        "w": 18,
+        "h": 18
+      },
+      "source": "CoastBeachFishing/11_Underwater/Kelp_Plants/seagrass_18x18_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        9,
+        18
+      ],
+      "durationMs": 170,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_0": {
+      "frame": {
+        "x": 204,
+        "y": 224,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_1": {
+      "frame": {
+        "x": 0,
+        "y": 291,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_2": {
+      "frame": {
+        "x": 51,
+        "y": 291,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "light_3": {
+      "frame": {
+        "x": 102,
+        "y": 291,
+        "w": 50,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 50,
+        "h": 66
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/light_rays_50x66_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        25,
+        66
+      ],
+      "durationMs": 180,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_0": {
+      "frame": {
+        "x": 153,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_1": {
+      "frame": {
+        "x": 164,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_2": {
+      "frame": {
+        "x": 175,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "bubbles_3": {
+      "frame": {
+        "x": 186,
+        "y": 291,
+        "w": 10,
+        "h": 26
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 26
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 26
+      },
+      "source": "CoastBeachFishing/11_Underwater/Light_Bubbles/bubble_column_10x26_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        5,
+        26
+      ],
+      "durationMs": 135,
+      "tag": "scenery",
+      "directions": [
+        "screen"
+      ]
+    },
+    "jump_0": {
+      "frame": {
+        "x": 197,
+        "y": 291,
+        "w": 32,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 16
+      },
+      "source": "FarmRanchLife/10_Effects/fish_jump_32x16_4f.png",
+      "sourceFrame": 0,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 72,
+      "tag": "jump",
+      "directions": [
+        "screen"
+      ]
+    },
+    "jump_1": {
+      "frame": {
+        "x": 0,
+        "y": 358,
+        "w": 32,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 16
+      },
+      "source": "FarmRanchLife/10_Effects/fish_jump_32x16_4f.png",
+      "sourceFrame": 1,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 72,
+      "tag": "jump",
+      "directions": [
+        "screen"
+      ]
+    },
+    "jump_2": {
+      "frame": {
+        "x": 33,
+        "y": 358,
+        "w": 32,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 16
+      },
+      "source": "FarmRanchLife/10_Effects/fish_jump_32x16_4f.png",
+      "sourceFrame": 2,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 72,
+      "tag": "jump",
+      "directions": [
+        "screen"
+      ]
+    },
+    "jump_3": {
+      "frame": {
+        "x": 66,
+        "y": 358,
+        "w": 32,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 16
+      },
+      "source": "FarmRanchLife/10_Effects/fish_jump_32x16_4f.png",
+      "sourceFrame": 3,
+      "pivot": [
+        16,
+        12
+      ],
+      "durationMs": 72,
+      "tag": "jump",
+      "directions": [
+        "screen"
+      ]
+    }
+  },
+  "meta": {
+    "app": "olw-pack-farming-atlases",
+    "version": "1.0",
+    "image": "m3g-fishing.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 255,
+      "h": 374
+    },
+    "scale": "1",
+    "sources": [
+      {
+        "archive": "CoastBeachFishing_v1.0.zip",
+        "version": "1.0",
+        "palette": "Coast 58 colours",
+        "url": "https://michelclauwaertgmailcom.itch.io/coast-beach-fishing-16x16-pixel-art-asset-pack-free",
+        "license": "Publisher game-use license. Personal or commercial integrated game only. No standalone redistribution.",
+        "attribution": "Optional. See CREDITS.md."
+      },
+      {
+        "archive": "FarmRanchLife_v1.0.zip",
+        "version": "1.0",
+        "palette": "Farm & Ranch Life 55 colours",
+        "url": "https://michelclauwaertgmailcom.itch.io/farm-ranch-life-free-16x16-top-down-pixel-art-asset-pack",
+        "license": "Publisher game-use license. Personal or commercial integrated game only. No standalone redistribution.",
+        "attribution": "Optional. See CREDITS.md."
+      }
+    ]
+  }
+}

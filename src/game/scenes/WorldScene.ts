@@ -2398,8 +2398,16 @@ export class WorldScene extends Phaser.Scene {
           playDonorToolUseAnim(this, this.localSprite, this.avatarScale(), this.localFacing, 'fish');
         }
       }),
+
+      gameEventBus.on('cmd:fishing-position', () => this.emitLocalMovement('idle', true)),
       gameEventBus.on('evt:donor-fishing-sync', (session) => {
-        if (session.anglerUserId === this.localUserId) return;
+        if (session.mapId && session.mapId !== this.currentMapId) return;
+        if (session.anglerUserId === this.localUserId) {
+          if (session.waterTarget && this.ranchFishing?.sync(this.localUserId, session, this.localSprite) && session.phase === 'casting') {
+            playDonorToolUseAnim(this, this.localSprite, this.avatarScale(), this.localFacing, 'fish');
+          }
+          return;
+        }
         const remote = this.remoteEntities.get(session.anglerUserId);
         if (remote?.mapId !== this.currentMapId) return;
         if (this.ranchFishing?.sync(session.anglerUserId, { ...session, reelProgress: session.progressPermille / 1000 }, remote.sprite, true) && session.phase === 'casting') {

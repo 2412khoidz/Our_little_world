@@ -15,6 +15,7 @@ export function createDevLanHandler(options?: {
   getTryHandleFarmDevLan?: () => unknown;
   getTryHandleDonorDevLan?: () => unknown;
   getTryHandlePhysicalInventory?: () => unknown;
+  worldFishingEnabled?: boolean;
   getCreateLivingWorld?: () => unknown;
   getWorldAdminRules?: () => unknown;
   adminEnvironment?: NodeJS.ProcessEnv;

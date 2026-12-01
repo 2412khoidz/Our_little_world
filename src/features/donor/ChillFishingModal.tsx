@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { gameAudio } from '../../game/audio/gameAudioManager';
 import { gameEventBus } from '../../game/eventBus';
+import { createFishingCastId } from '../../shared/fishing/fishingCastId';
 import type { AvatarConfig } from '../../shared/types';
 import {
   beginTidefallCast,
@@ -555,7 +556,7 @@ function ChillFishingGame({
     setObserveMode(false);
     spectatorTargetRef.current = null;
     try {
-      pendingCastRef.current ??= crypto.randomUUID();
+      pendingCastRef.current ??= createFishingCastId();
       const data = await postDonorFishingStart(worldId, spotId as SpotId, physicalSource, pendingCastRef.current);
       pendingCastRef.current = undefined;
       if (!mounted.current) return;

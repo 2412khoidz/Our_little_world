@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Câu cá · Our Little World</title>
+</head>
+<body>
+  <main>
+    <header><h1>Bên bờ nước</h1><p>Our Little World · Phòng thử nghiệm DEV</p></header>
+    <section class="layout">
+      <aside aria-label="Thiết lập lượt câu">
+        <label>Kiểu câu<select id="mode"></select></label>
+        <label>Địa điểm<select id="location"></select></label>
+        <label>Loài cá<select id="fish"></select></label>
+        <label>Cần câu<select id="rod"></select></label>
+        <label id="follow-up-field" hidden>Chặng sau (DEV)<select id="follow-up"></select></label>
+        <div class="pair">
+          <label>Dây câu<select id="line"></select></label>
+          <label>Lưỡi câu<select id="hook"></select></label>
+        </div>
+        <div class="pair">
+          <label>Mồi<select id="bait"></select></label>
+          <label>Tình trạng cần<select id="condition">
+            <option value="1">Nguyên vẹn</option>
+            <option value=".5">Còn một nửa</option>
+            <option value=".015">Sắp gãy</option>
+          </select></label>
+        </div>
+        <div class="pair">
+          <label>Mã lượt<input id="seed" type="number" value="23" min="0" max="4294967295"></label>
+          <button id="reset" type="button">Đặt lại lượt</button>
+        </div>
+      </aside>
+      <section class="game" aria-label="Màn chơi">
+        <div class="scene">
+          <canvas id="water" width="480" height="310" aria-label="Mặt nước và dây câu"></canvas>
+          <div class="scene-info"><span id="location-name"></span><span id="cue" role="status"></span></div>
+        </div>
+        <div class="readout">
+          <div class="dev-difficulty" id="dev-difficulty" aria-label="Thông số độ khó DEV"></div>
+          <div class="metrics">
+            <div><span id="meter-label">Tiến độ</span><strong id="meter-number">0%</strong></div>
+            <div><span>Độ bền cần</span><strong id="durability"></strong></div>
+          </div>
+          <div class="meter" id="meter" aria-hidden="true"><i id="safe-zone"></i><b id="marker"></b></div>
+          <button class="action" id="action" type="button">Quăng câu</button>
+          <div class="tension-panel" id="tension-panel" hidden>
+            <div class="tension-status"><span class="zone-pill" id="tension-zone">Vùng an toàn</span><span id="tension-input-state">Đang thả dây</span></div>
+            <div class="sub-meters">
+              <div class="sub-meter"><span>Kéo vào bờ</span><div class="mini-bar"><i id="tension-progress-bar"></i></div><strong id="tension-progress-value">0%</strong></div>
+              <div class="sub-meter"><span>Sức cá</span><div class="mini-bar stamina"><i id="tension-stamina-bar"></i></div><strong id="tension-stamina-value">100%</strong></div>
+              <div class="sub-meter"><span>Quá tải dây</span><div class="mini-bar stress"><i id="tension-stress-bar"></i></div><strong id="tension-stress-value">0%</strong></div>
+            </div>
+          </div>
+          <p id="instruction"></p>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

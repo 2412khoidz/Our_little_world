@@ -60,6 +60,8 @@ const DEV_LAN_LEGACY_EXTRAS = [
   { sku: 'tool_hoe', nameVi: 'Cuốc gỗ', descriptionVi: 'Cuốc đất vườn.', purpose: 'ingredient', stackLimit: 1, tradeable: false },
   { sku: 'tool_watering_can', nameVi: 'Bình tưới', descriptionVi: 'Tưới cây ngoài vườn.', purpose: 'ingredient', stackLimit: 1, tradeable: false },
   { sku: 'rod_basic', nameVi: 'Cần câu cơ bản', descriptionVi: 'Cầm trên tay rồi tới ao/suối — bấm J.', purpose: 'ingredient', stackLimit: 1, tradeable: false },
+  { sku: 'line_basic', nameVi: 'Dây câu thường', descriptionVi: 'Dây cho bộ câu cơ bản.', purpose: 'tool', stackLimit: 1, tradeable: false },
+  { sku: 'hook_standard', nameVi: 'Lưỡi câu thường', descriptionVi: 'Lưỡi cho bộ câu cơ bản.', purpose: 'tool', stackLimit: 1, tradeable: false },
   { sku: 'bait_free_worm', nameVi: 'Mồi giun miễn phí', descriptionVi: 'Thu hoạch / câu cá donor preview.', purpose: 'ingredient', stackLimit: 999, tradeable: false },
   { sku: 'water_pitcher', nameVi: 'Bình nước', descriptionVi: 'Múc nước / đổ bát uống.', purpose: 'ingredient', stackLimit: 1, tradeable: false },
   { sku: 'seed_wheat', nameVi: 'Hạt lúa mì', descriptionVi: 'Gieo nhanh, vụ đầu dễ.', purpose: 'seed', stackLimit: 99, tradeable: false },
@@ -372,6 +374,7 @@ export async function handleV015Route({
   getCalendarCutover,
   tryHandleDonorDevLan = null,
   physicalGameplay = null,
+  fishingGearShop = false,
 }) {
   const v015 = ensureV015Db(db);
 
@@ -412,6 +415,7 @@ export async function handleV015Route({
   }
   if (tryHandleFarmDevLan && (route.startsWith('/farm') || route === '/farm')) {
     const handled = await tryHandleFarmDevLan({
+      fishingGearShop,
       getFarmPlayerPosition,
       getFarmNowMs,
       getWorldConditions,

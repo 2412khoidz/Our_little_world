@@ -256,6 +256,7 @@ export class PhysicalInventoryEdit {
     checkPhysicalIndex(container, address.index);
     const stack = container.slots[address.index];
     if (!stack || stack.id !== stackId) physicalError('VERSION_CONFLICT', 'Món đồ ở ô này vừa thay đổi.');
+    if (stack.metadata?.reserved) physicalError('PROTECTED', 'Món đồ đang được giữ cho một giao dịch.');
     if (!allowLocked && container.locked[address.index]) physicalError('PROTECTED', 'Ô này đang được khóa.');
     checkAmount(qty, stack.qty);
     return { container, stack };
@@ -372,7 +373,8 @@ export function normalizePhysicalStacks(previous: PhysicalInventory, catalog: Ph
   for (const [id, original] of Object.entries(previous.containers)) {
     const kind = (id === 'home' ? 'home' : id.slice(0, id.indexOf(':'))) as ContainerKind;
     const owner = id === 'home' ? '' : id.slice(id.indexOf(':') + 1);
-    const oversized = physicalSlots(original).filter(({ stack }) => stack.qty > physicalStackLimit(stack, catalog)
+    // Keep reservations bound to their original stack until settlement.
+    const oversized = physicalSlots(original).filter(({ stack }) => !stack.metadata?.reserved && stack.qty > physicalStackLimit(stack, catalog)
       && !(kind !== 'backpack' && stack.legacyParcel && stack.qty > physicalStackLimit(stack, catalog) * STORAGE_PAGE_SIZE));
     if (!oversized.length) continue;
     const edit = new PhysicalInventoryEdit(state, owner, catalog, true);
@@ -481,8 +483,22 @@ export function editBasicPhysicalInventory(edit: PhysicalInventoryEdit, command:
   checkPhysicalIndex(dest, command.to.index);
   if (dest.locked[command.to.index]) physicalError('PROTECTED', 'Ô đích đang được khóa.');
   const target = dest.slots[command.to.index];
-  if (target?.metadata?.starterOwner && command.from.container !== 'backpack')
+  if (target?.metadata?.reserved) physicalError('PROTECTED', 'Món đồ đang được giữ cho một giao dịch.');
+  if (target?.metadata?.starterOwner && command.from.container !== 'backpack') {
+    if (command.from.container === 'home' && command.to.container === 'backpack'
+      && stack.itemSku.startsWith('rod_') && command.qty === 1
+      && (!stack.metadata?.starterOwner || stack.metadata.starterOwner === edit.userId)
+      && target.metadata.starterOwner === edit.userId) {
+      const free = Array.from({ length: BACKPACK_TIERS[edit.player().tier]! }, (_, index) => index)
+        .find((index) => !dest.slots[index] && !dest.locked[index]);
+      if (free === undefined) physicalError('FULL', 'Ba lô đầy. Hãy chừa một ô cho dụng cụ đang ở vị trí này.');
+      dest.slots[free] = target;
+      dest.slots[command.to.index] = edit.span(stack, 1, stack.qty === 1);
+      edit.take(source, command.from.index, stack, 1);
+      return;
+    }
     physicalError('PROTECTED', 'Dụng cụ cơ bản gắn với ba lô của bạn.');
+  }
   if (target && !canStackPhysical(stack, target, edit.catalog)) {
     if (command.qty !== stack.qty || stack.legacyParcel || target.legacyParcel) {
       physicalError('INVALID', 'Cần chọn cả chồng thường để đổi chỗ.');

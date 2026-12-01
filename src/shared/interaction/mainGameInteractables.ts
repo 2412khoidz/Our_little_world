@@ -135,7 +135,7 @@ export function buildMainGameInteractables(input: MainGameInteractableInput): In
         maxRadiusPx: 52,
         donorPlayable: true,
       });
-      targets.push({
+      if (!input.physicalHomeStorage) targets.push({
         id: 'outdoor_stream',
         kind: 'fishing_spot',
         labelVi: 'Suối phía Đông — câu cá',
@@ -172,6 +172,12 @@ export function buildMainGameInteractables(input: MainGameInteractableInput): In
       y: anchors.farmGatePx.y,
       maxRadiusPx: 48,
     });
+  }
+
+  if (mapId === 'forest' && donorEconomyDev && input.physicalHomeStorage) {
+    const { x, y } = MAIN_GAME_WORLD_ANCHORS.forest.streamBankPx;
+    targets.push({ id: 'forest_stream_fishing', kind: 'fishing_spot', labelVi: 'Câu cá ở suối',
+      x, y, maxRadiusPx: 48, fishingSpotId: 'east_stream', donorPlayable: true });
   }
 
   if (mapId === 'garden') {
