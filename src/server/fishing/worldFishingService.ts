@@ -57,6 +57,8 @@ export interface WorldFishingRepository {
 export interface WorldFishingSnapshot {
   encounter: FishingEncounter;
   state: FishingState;
+  walletCoins?: number;
+  baitFee?: number;
   receipt: FishingAuthoritySession['receipt'];
 }
 

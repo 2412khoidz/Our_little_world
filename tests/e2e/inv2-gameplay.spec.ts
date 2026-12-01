@@ -83,6 +83,7 @@ test('J tills, sows and starts fishing from the real equipped slots', async ({ p
   await expect.poll(async () => (await readFarm()).plots[0].soil).toBe('tilled');
   await page.keyboard.press('2');
   await expect(action).toContainText('Gieo');
+  await expect(action).toBeEnabled();
   await page.keyboard.press('j');
   await expect.poll(async () => (await readFarm()).plots[0].soil).toBe('planted');
   const planted = await readBag();
@@ -101,6 +102,7 @@ test('J tills, sows and starts fishing from the real equipped slots', async ({ p
   await fishing.getByRole('button', { name: 'Quăng cần' }).click();
   const active = page.getByTestId('m3g-fishing-production');
   await expect(active).toBeVisible();
+  expect((await active.locator('.ranch-fishing__panel').boundingBox())?.width).toBeGreaterThan(950);
   await expect.poll(async () => (await readBag()).backpack[2]?.stack?.metadata?.reserved).toBe(true);
   await active.getByRole('button', { name: 'Đóng' }).click();
   await expect(active).toBeHidden();
@@ -196,7 +198,7 @@ test('two Dev LAN players keep independent encounters across reload and cancella
     const baseline = profile ? await sampleWorldPerformance(page) : null;
     await startFishing(page);
     const first = await session(headers);
-    expect(first.encounter.version).toBe(20);
+    expect(first.encounter.version).toBe(21);
     expect(['common', 'uncommon']).toContain(first.encounter.fish.rarity);
     await startFishing(other);
     const second = await session(secondHeaders);
@@ -297,7 +299,7 @@ test('mobile world withdraws the same rod, casts over HTTP, and releases touch i
   await context.tap();
   const preparation = page.getByTestId('m3g-world-fishing');
   await expect(preparation.locator('select')).toHaveCount(0);
-  await expect(preparation.getByText('Mồi giun · 0 xu/lượt')).toBeVisible();
+  await expect(preparation.getByText(/Mồi giun: còn \d+ · trừ 1 khi lượt kết thúc/)).toBeVisible();
   await preparation.getByRole('button', { name: 'Tầm ném: gần bờ' }).tap();
   await expect(preparation.getByText(/Nhắm vùng nước xa nhất/)).toBeVisible();
   await preparation.getByRole('button', { name: 'Tầm ném: xa bờ' }).tap();
@@ -316,6 +318,11 @@ test('mobile world withdraws the same rod, casts over HTTP, and releases touch i
   const fishing = page.getByTestId('m3g-fishing-production');
   const input = fishing.locator('.m3g-fishing__action');
   await expect(input).toBeEnabled();
+  const portrait = await fishing.locator('.ranch-fishing__panel').boundingBox();
+  expect(portrait?.width).toBeGreaterThan(400);
+  expect(portrait?.height).toBeGreaterThan(800);
+  const buttonBox = await input.boundingBox();
+  expect(Math.abs(buttonBox!.width - buttonBox!.height)).toBeLessThan(2);
   await page.context().setOffline(true);
   try {
     await expect(fishing.getByText('Mất kết nối · Lượt câu đang tạm dừng.')).toBeVisible();

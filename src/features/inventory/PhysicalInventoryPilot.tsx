@@ -583,7 +583,7 @@ export default function PhysicalInventoryPilot({
                   <button type="button" className="physical-control" disabled={busy}
                     onClick={() => void apply({ kind: 'lock_slot', at: held.address })}>Khóa ô</button>
                   {!currentStack.favorite && !view.definitions[currentStack.itemSku]?.essential && <>
-                    {view.saleChannel && (
+                    {view.saleChannel && !currentStack.metadata?.fishingRewardPaid && (
                       <button type="button" className="physical-control" disabled={busy}
                         onClick={() => void apply({ kind: 'sell', from: held.address, qty: held.qty,
                           stackId: held.stackId, channel: view.saleChannel! })}>

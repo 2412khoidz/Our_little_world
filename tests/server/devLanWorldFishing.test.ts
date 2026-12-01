@@ -123,7 +123,14 @@ describe('M3g-C Dev LAN fishing', () => {
     const shore = { ...POS, y: 12.5 * 16 };
     expect(resolveFishingSite(shore, NOW, 'meadow_pond', .43, [], beside).tile).toEqual(beside);
     expect(() => resolveFishingSite(shore, NOW, 'meadow_pond', .43, [obstacle], beside)).toThrow('vật cản');
-    expect(resolveFishingSite({ ...POS, mapId: 'forest', x: 344, y: 120 }, NOW, 'east_stream', .43, []).mapId).toBe('forest');
+    const forestBank = { ...POS, mapId: 'forest', x: 344, y: 120 };
+    const forestNear = resolveFishingSite(forestBank, NOW, 'east_stream', .65, []);
+    const forestFar = resolveFishingSite(forestBank, NOW, 'east_stream', .65, [], undefined, .65);
+    expect(forestNear.mapId).toBe('forest');
+    expect(forestFar.depth).toBeGreaterThan(forestNear.depth);
+    expect(forestFar.tile.x).toBeGreaterThanOrEqual(23);
+    expect(forestFar.tile.x).toBeLessThanOrEqual(25);
+    expect(() => resolveFishingSite(forestBank, NOW, 'east_stream', .65, [], { x: 26, y: 8 })).toThrow('vật cản');
     const coast = { ...POS, mapId: 'beach', x: 552, y: 264 };
     const shoreDepth = resolveFishingSite(coast, NOW, 'gull_bay', .43, []);
     const farDepth = resolveFishingSite(coast, NOW, 'gull_bay', .87, [], undefined, .70);
@@ -140,7 +147,7 @@ describe('M3g-C Dev LAN fishing', () => {
     await expect(call({ ...forged, version: 8, rarity: 'legendary' })).rejects.toThrow();
     const a = await call(cast(), { conditions: () => ({ ...CONDITIONS, weather: WEATHER_DEFS.snow }) });
     const aSnapshot = snapshot(a);
-    expect(aSnapshot.encounter.version).toBe(20);
+    expect(aSnapshot.encounter.version).toBe(21);
     expect(['common', 'uncommon']).toContain(aSnapshot.encounter.fish.rarity);
     expect(aSnapshot.encounter.environment.weather).toBe('clear');
     expect(aSnapshot.encounter.depth).toBeLessThan(.43);

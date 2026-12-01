@@ -31,6 +31,7 @@ interface TackleContext {
   coins: number;
 }
 
+const isStockBait = (sku: FishingTackleSku) => sku === 'bait_free_worm' || sku === 'bait_lure';
 const isRod = (sku: FishingTackleSku): sku is keyof typeof RODS => Object.hasOwn(RODS, sku);
 
 export function fishingTackleStatus(ctx: TackleContext): FishingTackleStatus {
@@ -42,23 +43,25 @@ export function fishingTackleStatus(ctx: TackleContext): FishingTackleStatus {
     coins: ctx.coins, xp: ctx.career.xp, level: fishingLevel(ctx.career.xp),
     items: (Object.keys(FISHING_TACKLE_ECONOMY) as FishingTackleSku[]).map((sku) => {
       const spec = FISHING_TACKLE_ECONOMY[sku];
-      const bait = 'fee' in spec;
-      const owned = Boolean(ctx.career.licenses[sku]) || sku === 'bait_free_worm';
+      const stockBait = isStockBait(sku);
+      const bait = 'fee' in spec && !stockBait;
+      const owned = Boolean(ctx.career.licenses[sku]);
       const matching = [...bag, ...overflow, ...home].filter(({ stack }) => stack.itemSku === sku);
       const unavailable = matching.length > 0 || Object.values(ctx.inventory.drops ?? {}).some(({ stack }) =>
         stack.itemSku === sku && (stack.metadata?.fishingOwner === ctx.userId || stack.metadata?.starterOwner === ctx.userId));
       const unlocked = owned || unavailable;
       const requirements = fishingTackleRequirements(ctx.career, ctx.journal, sku);
-      const price = unlocked && 'replacement' in spec ? spec.replacement : spec.price;
+      const price = sku === 'bait_free_worm' ? 5 : sku === 'bait_lure' && unlocked ? 16
+        : unlocked && 'replacement' in spec ? spec.replacement : spec.price;
       const service = isRod(sku) ? bag.filter(({ stack }) => stack.itemSku === sku && !stack.metadata?.reserved)
         .map(({ index, stack }) => {
           const maximum = RODS[sku].maximum;
           const durability = stack.metadata?.durability ?? maximum;
           return { index, stackId: stack.id, maximum, durability, price: fishingRepairCost(sku, durability, maximum) };
         }) : [];
-      return { sku, owned: unlocked, price, ...('fee' in spec ? { fee: spec.fee } : {}),
+      return { sku, owned: unlocked, price, ...('fee' in spec && !stockBait ? { fee: spec.fee } : {}),
         ...('replacement' in spec ? { replacement: spec.replacement } : {}), requirements, service,
-        canBuy: ctx.coins >= price && (unlocked || requirements.every(({ met }) => met)) && (bait ? !owned : !unavailable) };
+        canBuy: ctx.coins >= price && (unlocked || requirements.every(({ met }) => met)) && (stockBait || (bait ? !owned : !unavailable)) };
     }),
   };
 }
@@ -81,12 +84,14 @@ export function applyFishingTackle(ctx: TackleContext, command: TackleCommand) {
   }
   const listing = fishingTackleStatus(ctx).items.find(({ sku }) => sku === command.sku)!;
   if (!listing.canBuy) throw new RangeError(listing.requirements.find(({ met }) => !met)?.label ?? 'Món này đã có hoặc chưa đủ xu.');
-  if (!Object.hasOwn(BAITS, command.sku)) {
+  const physical = isStockBait(command.sku) || !Object.hasOwn(BAITS, command.sku);
+  if (physical) {
     const id = edit.newId();
-    const stack = { id, itemSku: command.sku, qty: 1, quality: 'normal' as const,
-      metadata: { instanceId: 'tackle-' + id, fishingOwner: ctx.userId } };
-    if (edit.insert(bag, stack) !== 1) throw new RangeError('Ba lô đầy.');
+    const qty = command.sku === 'bait_free_worm' ? 5 : 1;
+    const stack = { id, itemSku: command.sku, qty, quality: 'normal' as const,
+      ...(!isStockBait(command.sku) ? { metadata: { instanceId: 'tackle-' + id, fishingOwner: ctx.userId } } : {}) };
+    if (edit.insert(bag, stack) !== qty) throw new RangeError('Ba lô đầy.');
   }
   const career = { ...ctx.career, licenses: { ...ctx.career.licenses, [command.sku]: true as const } };
-  return { inventory: Object.hasOwn(BAITS, command.sku) ? ctx.inventory : edit.finish(), career, coins: ctx.coins - listing.price };
+  return { inventory: physical ? edit.finish() : ctx.inventory, career, coins: ctx.coins - listing.price };
 }

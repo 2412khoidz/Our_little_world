@@ -55,6 +55,9 @@ export function editPhysicalEconomy(
   if (stack.metadata?.starterOwner || isProtectedPhysicalStack(stack) || edit.catalog.get(stack.itemSku)?.essential) {
     physicalError('PROTECTED', 'Món này đang được bảo vệ.');
   }
+  if (stack.metadata?.fishingRewardPaid) {
+    physicalError('PROTECTED', 'Mẻ cá này đã được trả xu theo cơ chế cũ.');
+  }
   // The legacy pricing functions work on a temporary projection of this one exact slot.
   const projected: InventoryEntry[] = [{
     worldId: ctx.worldId, itemSku: stack.itemSku, ownerScope: 'shared', quality: stack.quality,

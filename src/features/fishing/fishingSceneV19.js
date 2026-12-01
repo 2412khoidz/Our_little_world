@@ -4,6 +4,7 @@ import { OUTFIT_COLOR_OPTIONS, SKIN_TONE_OPTIONS } from '../../shared/avatar';
 import { fishingAtlasFrame, ranchFishingFrame } from '../../shared/art/ranchActionAtlas';
 import { fishingReelMotion } from '../../shared/art/fishingReelMotion';
 import { clamp } from '../../shared/fishing/progression/encounter';
+import { FISHING_V21 } from '../../shared/fishing/progression/career';
 import { RODS } from '../../shared/fishing/progression/catalog';
 import { FISH_MANEUVER_RESPONSE, FISH_MANEUVER_WARNING } from '../../shared/fishing/progression/fishManeuver';
 import { sideRandom } from '../../shared/fishing/progression/sidePressure';
@@ -44,7 +45,7 @@ function createSideScene(ctx, e) {
     const q = state.activity?.mode === 'side' ? state.activity.state : null, fighting = state.phase === 'fight', landed = state.phase === 'landed', escape = state.phase === 'escaped';
     const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
     last = now;
-    clock += dt * (q ? 4 + Math.abs(q.vx) * 12 : 4);
+    clock += dt * (q ? (e.version >= FISHING_V21 && q.stamina <= 0 ? 1 : 4 + Math.abs(q.vx) * 12) : 4);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = grad;
@@ -98,7 +99,7 @@ function createSideScene(ctx, e) {
     if (fighting && q) {
       if (prev && q.cycle !== prev.cycle)
         flash = now;
-      if (!reduced && now - stamp > 65) {
+      if (!reduced && (e.version < FISHING_V21 || q.stamina > 0) && now - stamp > 65) {
         stamp = now;
         trail.push({ x: fx, y: fy, t: now });
         if (Math.abs(q.vx) > .24 || q.good > .8) {
@@ -174,7 +175,7 @@ function createSideScene(ctx, e) {
       ctx.ellipse(fx + 2, fy + 5, 12 + q.z * 4, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      if (!reduced) {
+      if (!reduced && (e.version < FISHING_V21 || q.stamina > 0)) {
         const speed = Math.min(1, Math.abs(q.vx) * 1.8), d = q.vx < 0 ? 1 : -1;
         ctx.globalAlpha = .34 + .30 * speed;
         for (let i = 0; i < 3; i++) {
@@ -220,7 +221,7 @@ function createSideScene(ctx, e) {
         text('ĐANG THU DÂY', 160, 35, '#c4f2b0', 'center', 9);
       }
       else if (Math.abs(rod) < .15) {
-        text('Giữ ← hoặc →', 160, 35, '#f8ead0', 'center', 9);
+        text('Ghìm ngược hướng cá', 160, 35, '#f8ead0', 'center', 9);
       }
     }
     else if (state.phase === 'prepare') {
@@ -233,7 +234,7 @@ function createSideScene(ctx, e) {
 }
 function createStandardScene(ctx, encounter, avatar, facing) {
   const [sky, bank, water, deep] = BANKS[encounter.location];
-  const direction = fishingDirection(facing);
+  const direction = fishingDirection(facing) === 'left' ? 'left' : 'right';
   const side = direction === "left" ? -1 : 1;
   const origin = side < 0 ? 274 : 46;
   const feet = 69;

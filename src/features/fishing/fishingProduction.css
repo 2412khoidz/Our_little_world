@@ -1,6 +1,6 @@
 .m3g-fishing { display: grid; gap: 8px; color: #402e21; min-width: 0; }
 .m3g-fishing__controls { display: grid; gap: 8px; min-width: 0; }
-.m3g-fishing__steer-pad { display: none; touch-action: none; user-select: none; min-height: 62px; place-items: center; background: #ead5af; border: 2px dashed #815b3e; border-radius: 6px; font-weight: 650; }
+.m3g-fishing__steer-pad { display: none; touch-action: none; user-select: none; place-items: center; }
 .m3g-fishing__action, .m3g-fishing__steer-pad, .m3g-fishing canvas { -webkit-touch-callout: none; }
 .m3g-fishing [hidden] { display: none; }
 .m3g-fishing__scene { position: relative; border: 2px solid #694632; border-radius: 8px; overflow: hidden; background: #285650; }
@@ -24,16 +24,6 @@
 .m3g-fishing__progress label { display: grid; flex: 1 1 75px; font-size: .8rem; }
 .m3g-fishing__progress progress { width: 100%; accent-color: #537d51; }
 .m3g-fishing__catch { margin: 0; font-weight: 700; text-align: center; }
-@media (pointer: coarse) {
-  .m3g-fishing[data-steer="true"] .m3g-fishing__action { display: none; }
-  .m3g-fishing__steer-pad:not([hidden]) { display: grid; }
-}
-@media (orientation: landscape) and (max-height: 510px) {
-  .ranch-fishing[data-testid="m3g-fishing-production"] { --ranch-fishing-width: 760px; align-items: center; }
-  .m3g-fishing { grid-template-columns: minmax(0, 1.45fr) minmax(175px, 1fr); align-items: start; }
-  .m3g-fishing__controls { align-self: center; }
-}
-
 .m3g-fishing[data-side="true"] canvas[data-side-scene] { touch-action: none; }
 .m3g-fishing__side-pad { display: flex; gap: 8px; }
 .m3g-fishing__side-pad button { flex: 1; touch-action: none; min-height: 44px; background: #f4d399; border: 2px solid #815b3e; border-radius: 6px; }
@@ -43,3 +33,86 @@
 .m3g-fishing__meter[data-surge="true"] b { inset-inline-start: 0; width: 100%; background: linear-gradient(90deg, #8cb385, #e0c571 67%, #d96e5a 88%, #9b3d39); clip-path: inset(0 calc(100% - var(--tension, 0%)) 0 0); }
 .m3g-fishing__rare-bite { position: absolute; inset: 34% 17% auto; padding: 8px; color: #ffedbf; border: 2px solid #dbaf66; background: #49312b; text-align: center; pointer-events: none; }
 .m3g-fishing__catch canvas[data-trophy] { width: min(100%, 160px); margin-inline: auto; }
+
+
+.ranch-fishing[data-testid="m3g-world-fishing"] { --ranch-fishing-width: 800px; }
+.ranch-fishing[data-testid="m3g-fishing-production"] { --ranch-fishing-width: 1060px; }
+.ranch-fishing[data-testid="m3g-fishing-production"][data-focus-expanded="1"] { --ranch-fishing-width: 1360px; }
+.m3g-fishing__notice { margin: 0; font-size: .8rem; }
+.m3g-fishing__scene > canvas {
+  max-height: min(64dvh, 720px);
+  object-fit: contain;
+}
+.m3g-fishing__scene:has(canvas[data-steer="true"]) > canvas {
+  max-width: min(100%, calc(64dvh * 1.71), 1230px);
+  margin-inline: auto;
+}
+.m3g-fishing[data-side="true"] .m3g-fishing__scene > canvas {
+  max-width: min(100%, calc(64dvh * 1.43), 1029px);
+  margin-inline: auto;
+}
+
+@media (pointer: coarse) {
+  .ranch-fishing[data-testid="m3g-fishing-production"] {
+    inset: 0;
+    width: 100%;
+    height: var(--olw-vvh, 100dvh);
+    padding: 0;
+    align-items: stretch;
+    overscroll-behavior: none;
+  }
+  .ranch-fishing[data-testid="m3g-fishing-production"] .ranch-fishing__panel {
+    width: 100%;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    padding: max(5px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    overflow: hidden;
+    touch-action: none;
+  }
+  .ranch-fishing[data-testid="m3g-fishing-production"] .ranch-fishing__header { margin-bottom: 4px; }
+  .ranch-fishing[data-testid="m3g-fishing-production"] [data-testid="fishing-fullscreen-btn"] { display: none; }
+  .m3g-fishing { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
+  .m3g-fishing:has(.m3g-fishing__notice) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .m3g-fishing__scene { display: grid; place-items: center; min-height: 0; }
+  .m3g-fishing .m3g-fishing__scene > canvas { width: 100%; height: 100%; max-width: 100%; max-height: 100%; min-height: 0; }
+  .m3g-fishing__controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .m3g-fishing__meters, .m3g-fishing__progress, .m3g-fishing__catch { grid-column: 1; }
+  .m3g-fishing__action, .m3g-fishing__steer-pad {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    justify-self: end;
+    width: clamp(65px, 18vw, 88px);
+    aspect-ratio: 1;
+    border: 2px solid #815b3e;
+    border-radius: 50%;
+    padding: 4px;
+    font-size: .72rem;
+  }
+  .m3g-fishing__steer-pad:not([hidden]) { display: grid; background: #ead5af; }
+  .m3g-fishing__steer-pad span {
+    width: 43%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #916a46;
+    border: 2px solid #67432a;
+    pointer-events: none;
+  }
+  .m3g-fishing[data-steer="true"] .m3g-fishing__action, .m3g-fishing .m3g-fishing__side-pad { display: none; }
+  .m3g-fishing__catch canvas[data-trophy] { width: min(100%, 92px); }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .m3g-fishing, .m3g-fishing:has(.m3g-fishing__notice) {
+    grid-template-columns: minmax(0, 1fr) minmax(185px, .6fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .m3g-fishing:has(.m3g-fishing__notice) { grid-template-rows: auto minmax(0, 1fr); }
+  .m3g-fishing__notice { grid-column: 1 / -1; }
+  .m3g-fishing__controls { align-self: center; }
+}

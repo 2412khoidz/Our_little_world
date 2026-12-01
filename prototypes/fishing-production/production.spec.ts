@@ -11,7 +11,7 @@ for (const mode of modes) {
     if (hasTouch) await page.getByLabel('Dùng ngoại hình Nắng').check();
     await page.getByRole('button', { name: mode, exact: true }).click();
     const dialog = page.getByTestId('m3g-fishing-production');
-    const canvas = dialog.locator('canvas');
+    const canvas = dialog.getByLabel('Mặt nước câu cá');
     const view = dialog.locator('.m3g-fishing');
     const act = dialog.locator('.m3g-fishing__action');
     await expect(canvas).toHaveAttribute('data-assets', 'ready');
@@ -100,7 +100,7 @@ test('customized players have distinct rendered avatar palettes', async ({ page,
     if (partner) await page.getByLabel('Dùng ngoại hình Nắng').check();
     await page.getByRole('button', { name: 'Thư giãn', exact: true }).click();
     const dialog = page.getByTestId('m3g-fishing-production');
-    const canvas = dialog.locator('canvas');
+    const canvas = dialog.getByLabel('Mặt nước câu cá');
     await expect(canvas).toHaveAttribute('data-assets', 'ready');
     const colors = await canvas.evaluate(async (node, x) => {
       await new Promise(requestAnimationFrame);
@@ -128,7 +128,7 @@ test('follow-up stages and reconnect preserve the production canvas and release 
   await page.goto(path);
   await page.getByRole('button', { name: 'Hai chặng', exact: true }).click();
   const dialog = page.getByTestId('m3g-fishing-production');
-  const canvas = dialog.locator('canvas');
+  const canvas = dialog.getByLabel('Mặt nước câu cá');
   const action = dialog.locator('.m3g-fishing__action');
   await expect(dialog.locator('[data-stage]')).toHaveText('Thư giãn · 1/2');
   await canvas.evaluate((node) => { node.dataset.originalCanvas = 'yes'; });
@@ -176,18 +176,37 @@ test('LAN HTTP supports casting, hold and drag without obstructing the HUD', asy
   await page.setViewportSize({ width: 932, height: 430 });
   await page.getByRole('button', { name: 'Dẫn lưỡi', exact: true }).tap();
   await action.tap();
-  const pad = dialog.getByLabel('Bàn rê lưỡi câu');
+  const pad = dialog.getByLabel('Analog dẫn lưỡi câu');
   await expect(pad).toBeVisible();
   const bounds = (await pad.boundingBox())!;
-  const scene = (await dialog.locator('canvas').boundingBox())!;
+  const scene = (await dialog.getByLabel('Mặt nước câu cá').boundingBox())!;
   expect(bounds.x).toBeGreaterThan(scene.x + scene.width);
   expect(bounds.y + bounds.height).toBeLessThan(430);
   const originalScroll = await page.evaluate(() => scrollY);
   await touch('touchStart', [{ x: bounds.x + 16, y: bounds.y + 12 }]);
   await touch('touchMove', [{ x: bounds.x + bounds.width - 14, y: bounds.y + bounds.height - 10 }]);
   await expect(view).toHaveAttribute('data-aiming', 'true');
+  await expect(pad.locator('span')).not.toHaveCSS('transform', 'none');
   await touch('touchCancel');
   await expect(view).not.toHaveAttribute('data-aiming', 'true');
+  await expect(pad.locator('span')).toHaveCSS('transform', 'none');
   expect(await page.evaluate(() => scrollY)).toBe(originalScroll);
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).tap();
+  await expect(dialog).toHaveCount(0);
+
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.getByRole('button', { name: 'Ghìm hướng', exact: true }).tap();
+  await action.tap();
+  await expect(view).toHaveAttribute('data-phase', 'bite');
+  await action.tap();
+  const sideStick = dialog.getByLabel('Analog ghìm hướng');
+  await expect(sideStick).toBeVisible();
+  const side = (await sideStick.boundingBox())!;
+  await touch('touchStart', [{ x: side.x + side.width / 2, y: side.y + side.height / 2 }]);
+  await touch('touchMove', [{ x: side.x + side.width - 5, y: side.y + side.height / 2 }]);
+  await expect(sideStick.locator('span')).not.toHaveCSS('transform', 'none');
+  await touch('touchEnd');
+  await expect(sideStick.locator('span')).toHaveCSS('transform', 'none');
+  await expect(view).not.toHaveAttribute('data-aiming', 'true');
   await cdp.detach();
 });

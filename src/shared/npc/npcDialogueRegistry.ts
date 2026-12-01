@@ -1,6 +1,6 @@
 import type { AvatarConfig, MapId } from '../types';
 
-export type NpcId = 'bac_hai' | 'co_lan' | 'chu_tu' | 'be_na' | 'ong_minh' | 'thi_truong';
+export type NpcId = 'bac_hai' | 'co_lan' | 'chu_tu' | 'be_na' | 'ong_minh' | 'thi_truong' | 'bac_loc';
 export type NpcMood = 'warm' | 'happy' | 'curious' | 'thoughtful';
 
 export type NpcDialogueActionKind =
@@ -440,6 +440,10 @@ export const NPC_DIALOGUE_POOLS: Readonly<Record<NpcId, readonly HadesDialogueLi
     },
   ],
 
+  bac_loc: [{
+    id: 'bac_loc_stream', category: 'context',
+    textVi: () => 'Hồ này ăn nước từ Suối phía Đông. Cháu nhìn hướng cá lao rồi ghìm sang phía ngược lại nhé.',
+  }],
   ong_minh: [
     {
       id: 'om_couple_1',
@@ -919,6 +923,44 @@ export const NPC_PROFILES: Readonly<Record<NpcId, NpcProfile>> = {
         errandProgressVi: 'Nhìn mấy bảng mũi tên sáng nhẹ ở đầu đường & cầu gỗ là nhận ra ngay lối đi.',
         errandDoneVi: 'Hai bạn thuộc hết đường trên đảo rồi đấy! Đảo mình càng ngày càng ấm áp.',
       }),
+    },
+  },
+
+  bac_loc: {
+    id: 'bac_loc',
+    nameVi: 'Bác Lộc',
+    roleTitleVi: 'Người chỉ nghề câu ở Rừng thông',
+    errandTitleVi: 'Làm quen nghề câu',
+    errandHintVi: 'Gặp Bác Lộc gần suối phía Đông.',
+    accentHex: '#427b68',
+    avatarConfig: { skinTone: 'tan', hairStyle: 'short', hairColor: 'espresso', outfitStyle: 'sweater', outfitColor: 'sage', accessory: 'none' },
+    entryNodeId: 'root',
+    nodes: {
+      root: {
+        id: 'root', mood: 'warm',
+        textVi: (ctx) => selectHadesDialogueLine('bac_loc', ctx)!.textVi(ctx),
+        choices: () => [
+          { id: 'habitats', labelVi: 'Ao và suối khác nhau thế nào?', nextNodeId: 'habitats' },
+          { id: 'equipment', labelVi: 'Chăm đồ câu thế nào?', nextNodeId: 'equipment' },
+          { id: 'selling', labelVi: 'Bán cá ở đâu?', nextNodeId: 'selling' },
+          { id: 'bye', labelVi: 'Cháu đi câu đây', closesDialogue: true },
+        ],
+      },
+      habitats: {
+        id: 'habitats', mood: 'thoughtful',
+        textVi: () => 'Ao nông trại có nhiều cá chép và những lượt Thư giãn. Suối có cá hồi suối, nhiều cá trê hơn và thường phải ghìm hướng hoặc ghìm dây. Từ cấp nghề 3 là cháu có thể thử suối.',
+        choices: () => [{ id: 'back', labelVi: 'Quay lại', nextNodeId: 'root' }],
+      },
+      selling: {
+        id: 'selling', mood: 'warm',
+        textVi: () => 'Cứ để cá trong ba lô rồi ghé chợ nông sản, hoặc gửi cá vào thùng hàng ở nông trại. Bán xong tiền mới vào ví.',
+        choices: () => [{ id: 'back', labelVi: 'Quay lại', nextNodeId: 'root' }],
+      },
+      equipment: {
+        id: 'equipment', mood: 'thoughtful',
+        textVi: () => 'Giun và mồi tươi mỗi lượt dùng một phần. Dây, lưỡi và cần đều hao theo sức cá. Quầy dụng cụ có mồi, dây thay và chỗ sửa cần.',
+        choices: () => [{ id: 'back', labelVi: 'Quay lại', nextNodeId: 'root' }],
+      },
     },
   },
 

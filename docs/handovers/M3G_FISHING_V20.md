@@ -1,5 +1,6 @@
 # Bàn giao câu cá V20
 
+Các thay đổi sau playtest nằm trong [bàn giao V21](./M3G_FISHING_V21.md).
 Bản tích hợp dùng `OLW_Fishing_scene_v20.html` làm nguồn về gameplay, animation, âm thanh và kinh tế. Hai JSON đi kèm là dữ liệu QA và benchmark tham chiếu. Worktree `C:/Users/admin/Downloads/OLW-feat-m3g-c1-2-fishing-escape-balance`, nhánh `feat/m3g-c1-2-fishing-escape-balance`, baseline `f21b2cacbe5a72eeca6c4717f02ed14abbb58296`, `origin/main` `67cf29cd9741ec5d74b372dd784bb7d6101ac9ed`.
 
 ## Lượt câu và cách chơi

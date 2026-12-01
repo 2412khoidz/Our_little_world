@@ -46,6 +46,7 @@ export function resolveFishingSite(
 
   const raw = TILED_MAP_RAW_JSON_BY_PHASER_KEY['map-' + mapId];
   const layer = (name: string) => raw?.layers.find((entry) => entry.name.toLowerCase() === name)?.data;
+  const canopy = layer('above player');
   const water = layer(mapId === 'beach' ? 'sea' : 'water');
   const land = layer('land');
   const paths = layer('paths');
@@ -54,6 +55,8 @@ export function resolveFishingSite(
     if (tx < 0 || ty < 0 || tx >= map.widthTiles || ty >= map.heightTiles || !map.isStaticBlocked(tx, ty)) return false;
     if (mapId === 'outdoor') return tx >= 23 && tx <= 29 && ty >= 28 && ty <= 30 && ty !== 29;
     const index = ty * map.widthTiles + tx;
+    // The Tuxemon water layer also contains banks and reeds with no water at their centers.
+    if (mapId === 'forest') return (water?.[index] ?? 0) >= 12212 && (water?.[index] ?? 0) <= 12553;
     return Boolean(water?.[index] && (mapId !== 'beach' || !land?.[index]) && !paths?.[index] && !buildings?.[index]);
   };
   const blocked = buildMovementCollisionGrid(mapId, placements);
@@ -65,15 +68,21 @@ export function resolveFishingSite(
   const rangePx = range * size * DEPTH_IN_TILES;
   function candidate(tile: CastTile) {
     if (!wet(tile.x, tile.y)) return null;
+    if (mapId === 'forest') {
+      const at = tile.y * map.widthTiles + tile.x;
+      if (![12354, 12355, 12356].includes(water?.[at] ?? 0) || canopy?.[at]) return null;
+    }
     const dx = (tile.x + .5) * size - x;
     const dy = (tile.y + .5) * size - y;
     const distance = Math.hypot(dx, dy);
     if (distance > rangePx) return null;
     const samples = Math.ceil(distance / (size / 4));
+    let enteredWater = false;
     for (let i = 1; i < samples; i++) {
       const tx = Math.floor((x + dx * i / samples) / size);
       const ty = Math.floor((y + dy * i / samples) / size);
-      if (blocked.has(`${tx},${ty}`) && !wet(tx, ty)) return null;
+      if (wet(tx, ty)) enteredWater = true;
+      else if (enteredWater || blocked.has(`${tx},${ty}`)) return null;
     }
     return { tile, point: { x: x + dx, y: y + dy }, depth: distance / (size * DEPTH_IN_TILES), mapId };
   }

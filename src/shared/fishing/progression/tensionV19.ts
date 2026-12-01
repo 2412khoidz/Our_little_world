@@ -1,5 +1,5 @@
 // Adapted from the v19 owner's tuning build. Donor notice in LICENSE-FISHING_V20-TENSION.
-import { fishingRodStats } from './balanceV19';
+import { FISHING_V21, fishingRodStats } from './balanceV19';
 import { FISH_BEHAVIORS, LINES } from './catalog';
 import { clamp, type FishingEncounter } from './encounter';
 export interface V19TensionParameters {
@@ -15,6 +15,7 @@ export interface V19TensionParameters {
   reelSpeed: number;
   rarity: string;
   species: string;
+  stopAtExhaustion?: boolean;
 }
 export interface V19TensionState {
   frame: number;
@@ -47,7 +48,7 @@ export function v19TensionParameters(e: FishingEncounter): V19TensionParameters 
     control: 1 + .38 * grade + .28 * clamp((rod.control - .43) / .51),
     lineStrength: 1 + 1.05 * clamp((line.capacity - .91) / .32),
     reelSpeed: 1 + .50 * grade + .45 * clamp((rod.reelSpeed - .77) / .40),
-    rarity: fish.rarity, species: fish.sku,
+    rarity: fish.rarity, species: fish.sku, stopAtExhaustion: e.version >= FISHING_V21,
   };
 }
 function random(s: number): [
@@ -75,11 +76,13 @@ export function stepV19Tension(old: V19TensionState, p: V19TensionParameters, ho
   const rarity = Math.max(0, ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(p.rarity)), hard = clamp((Math.max(p.strength, p.heft) - 1.15) / 1.35);
   const trickster = ['koi', 'goldentrout', 'fish_puffer', 'koi_pastel'].includes(p.species);
   const priorFatigue = old.fatigue ?? 0, tired = priorFatigue >= 1;
-  const strength = p.strength * (1 - .13 * hard) * (1 - .37 * priorFatigue) * (trickster ? 1.19 : 1);
+  const strength = p.strength * (1 - .13 * hard) * (1 - (p.stopAtExhaustion ? .77 : .37) * priorFatigue) * (trickster ? 1.19 : 1);
   // Fish tires from actual controlled work, not just surviving the clock.
   s.fatigue = clamp(priorFatigue + dt * (hold && old.tension < 86 ? 1.20 : old.surge === 'active' ? .83 : .36) / Math.max(5, p.stamina * (1 - .20 * hard)));
   s.timer -= dt;
-  if (s.timer <= 0) {
+  if (p.stopAtExhaustion && s.fatigue >= 1) {
+    s.surge = 'calm';
+  } else if (s.timer <= 0) {
     if (s.surge === 'calm') {
       s.surge = 'telegraph';
       s.timer = rarity === 0 ? .90 : .77;
@@ -110,7 +113,7 @@ export function stepV19Tension(old: V19TensionState, p: V19TensionParameters, ho
     s.progress -= dt * 5.2 * strength * (1 - .34 * hard) * (surge ? 1.4 : .85);
   }
   // Weak gear under high fish load loses authority quickly, regardless of perfect timing.
-  const mismatch = rarity >= 2 ? Math.max(0, p.strength / (p.lineStrength * p.control) - 1.12) : 0;
+  const mismatch = rarity >= 2 ? Math.max(0, (p.stopAtExhaustion ? strength : p.strength) / (p.lineStrength * p.control) - 1.12) : 0;
   s.overload = clamp((old.overload ?? 0) + dt * (mismatch * .37 - (hold && s.tension < 65 ? .015 : 0)));
   s.slack = clamp((old.slack ?? 0) + dt * (s.tension < 4 && !hold ? .31 : hold ? -.34 : -.06));
   const shake = surge && s.surgeAge > .42 && hold && s.tension > 32;

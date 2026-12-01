@@ -4,7 +4,7 @@ import '../../src/styles/app.css';
 import { DEFAULT_AVATAR_PARTNER_A, DEFAULT_AVATAR_PARTNER_B } from '../../src/shared/avatar';
 import { createFishingCastId } from '../../src/shared/fishing/fishingCastId';
 import { STARTER_LOADOUT, RODS, type FishingMode } from '../../src/shared/fishing/progression/catalog';
-import { FISHING_HZ, type FishingEncounter } from '../../src/shared/fishing/progression/encounter';
+import { FISHING_HZ, FISHING_SIM_VERSION, type FishingEncounter } from '../../src/shared/fishing/progression/encounter';
 import { createFishingState, isFishingTerminal, NEUTRAL_CONTROLS, stepFishing } from '../../src/shared/fishing/progression/engine';
 import { createFishingScenarioForDev } from '../fishing/scenario';
 
@@ -78,19 +78,19 @@ export function Session({ encounter, partner, leave }: { encounter: FishingEncou
 }
 
 export function Acceptance() {
-  const [active, setActive] = useState<FishingMode | 'two-stage' | null>(null);
+  const [active, setActive] = useState<FishingMode | 'side' | 'two-stage' | null>(null);
   const [partner, setPartner] = useState(false);
   const encounter = useMemo(() => {
     if (!active) return null;
-    const mode = active === 'two-stage' ? 'relaxed' : active;
-    const [location, sku] = recipes[mode];
+    const mode = active === 'two-stage' ? 'relaxed' : active === 'side' ? 'tracking' : active;
+    const [location, sku] = active === 'side' ? ['meadow_pond', 'carp_pond'] as const : recipes[mode];
     const equipment = active === 'tension' ? { ...STARTER_LOADOUT, rod: 'rod_deep' as const, line: 'line_heavy' as const,
       hook: 'hook_large' as const, durability: RODS.rod_deep.maximum } : STARTER_LOADOUT;
     return createFishingScenarioForDev({
       sessionId: createFishingCastId(), worldId: 'local-fixture', anglerId: partner ? 'nang' : 'may',
       seed: 23, location, mode, depth: .30, equipment,
       environment: { weather: 'clear', light: 'dusk', season: 'summer' },
-    }, sku, active === 'two-stage' ? ['precision'] : []);
+    }, sku, active === 'two-stage' ? ['precision'] : [], active === 'side' ? FISHING_SIM_VERSION : undefined);
   }, [active, partner]);
   return (
     <div style={{ padding: 20 }}>
@@ -99,6 +99,7 @@ export function Acceptance() {
         <label><input type="checkbox" checked={partner} onChange={(event) => setPartner(event.target.checked)} /> Dùng ngoại hình Nắng</label>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
           {Object.entries(recipes).map(([id, data]) => <button key={id} type="button" onClick={() => setActive(id as FishingMode)}>{data[2]}</button>)}
+          <button type="button" onClick={() => setActive('side')}>Ghìm hướng</button>
           <button type="button" onClick={() => setActive('two-stage')}>Hai chặng</button>
         </div>
       </>}

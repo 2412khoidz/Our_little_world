@@ -1,6 +1,7 @@
 import { PROGRESSION_FISH, type FishingLoadout, type FishingLocation, type FishingMode, type ProgressionFish } from './catalog';
 
 export const FISHING_V20 = 20;
+export const FISHING_V21 = 21;
 
 export const FISHING_XP = [0, 30, 60, 115, 180, 260, 350, 470, 600, 750, 920, 1100, 1350, 1650, 2000, 2400, 2850, 3400, 4150, 5000];
 export const FISHING_SITE_LEVEL: Readonly<Record<FishingLocation, number>> = { meadow_pond: 1, east_stream: 3, gull_bay: 7 };
@@ -27,7 +28,7 @@ export const FISHING_OTHER_ECONOMY = {
   hook_small: { price: 20, replacement: 5, level: 1 },
   hook_large: { price: 70, replacement: 12, level: 4 },
   hook_deep: { price: 180, replacement: 16, level: 7 },
-  bait_free_worm: { price: 0, fee: 0, level: 1 },
+  bait_free_worm: { price: 1, fee: 1, level: 1 },
   bait_insect: { price: 15, fee: 3, level: 2 },
   bait_dough: { price: 20, fee: 3, level: 2 },
   bait_shrimp: { price: 45, fee: 6, level: 4 },
@@ -47,6 +48,13 @@ export interface FishingCareer {
 
 export const INITIAL_FISHING_CAREER: FishingCareer = { xp: 0, modeCatches: {}, locationCatches: {}, licenses: {} };
 export const fishingLevel = (xp: number) => FISHING_XP.filter((threshold) => xp >= threshold).length;
+export const FISHING_LINE_DURABILITY = { line_basic: 18, line_flexible: 24, line_reinforced: 32, line_heavy: 40 } satisfies Record<FishingLoadout['line'], number>;
+export const FISHING_HOOK_DURABILITY = { hook_small: 16, hook_standard: 21, hook_large: 27, hook_deep: 34 } satisfies Record<FishingLoadout['hook'], number>;
+export function tackleRemaining(current: number, strength: number, rodWear: number, kind: 'line' | 'hook') {
+  const use = kind === 'line' ? .32 + strength * .28 + rodWear * .63 : .24 + strength * .23 + rodWear * .48;
+  return Math.max(0, Math.round((current - use) * 100) / 100);
+}
+
 export const fishingBaitFee = (bait: FishingLoadout['bait']) => FISHING_OTHER_ECONOMY[bait].fee;
 
 export function fishingRepairCost(rod: FishingLoadout['rod'], durability: number, maximum: number) {

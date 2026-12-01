@@ -1,5 +1,5 @@
 import type { FishBehavior, FishingLocation, FishingMode, ProgressionFish } from './catalog';
-import { FISHING_V20, V19_ARCHETYPE_WEIGHTS, V19_FOLLOW_UP, V19_RARITY_MODE_WEIGHTS, V19_SECOND_PHASE_CHANCE, V19_SPECIES_WEIGHTS } from './balanceV19';
+import { FISHING_V20, FISHING_V21, V19_ARCHETYPE_WEIGHTS, V19_FOLLOW_UP, V19_RARITY_MODE_WEIGHTS, V19_SECOND_PHASE_CHANCE, V19_SPECIES_WEIGHTS } from './balanceV19';
 import type { FishingEnvironment, FishingSimVersion } from './encounter';
 import { getCompatibleModes } from './encounter';
 import { createRng, deriveSeed } from '../../rng';
@@ -45,13 +45,16 @@ const FOLLOW_UP = {
 } as const satisfies Record<FishingLocation, Partial<Record<FishingMode, FishingMode>>>;
 
 export function getFishingModeWeights(fish: ProgressionFish, location: FishingLocation, environment: FishingEnvironment, version: FishingSimVersion = 11) {
-  const rarity: ModeWeights = (version === FISHING_V20 ? V19_RARITY_MODE_WEIGHTS : RARITY_MODES)[fish.rarity];
-  const archetype = version === FISHING_V20 ? V19_ARCHETYPE_WEIGHTS : ARCHETYPE_MODES;
-  const species = version === FISHING_V20 ? V19_SPECIES_WEIGHTS : SPECIES_MODES;
+  const rarity: ModeWeights = (version >= FISHING_V20 ? V19_RARITY_MODE_WEIGHTS : RARITY_MODES)[fish.rarity];
+  const archetype = version >= FISHING_V20 ? V19_ARCHETYPE_WEIGHTS : ARCHETYPE_MODES;
+  const species = version >= FISHING_V20 ? V19_SPECIES_WEIGHTS : SPECIES_MODES;
   return getCompatibleModes(fish, location, version).map((mode) => {
     const weather = environment.weather === 'rain' && mode === 'tension' ? 1.2 : 1;
     const light = environment.light === 'night' && mode === 'underwater' ? .82 : 1;
-    const habitat = location === 'east_stream' && mode === 'tracking' ? 1.17 : 1;
+    const habitat = version >= FISHING_V21
+      ? (location === 'east_stream' ? ({ relaxed: .25, precision: 1, tracking: 1.7, tension: 1.35, underwater: .85 })[mode]
+        : location === 'meadow_pond' ? ({ relaxed: 2.35, precision: 1, tracking: .80, tension: .66, underwater: .91 })[mode] : 1)
+      : location === 'east_stream' && mode === 'tracking' ? 1.17 : 1;
     return { value: mode, weight: (archetype[fish.behavior][mode] ?? 1) * (species[fish.sku]?.[mode] ?? 1)
       * (rarity[mode] ?? 1) * weather * light * habitat };
   });
@@ -67,8 +70,8 @@ export function chooseFishingStages(
 ): readonly [FishingMode, ...FishingMode[]] {
   const rng = createRng(deriveSeed(seed, 'mode-profile', fish.sku, location));
   const first = rng.weighted(getFishingModeWeights(fish, location, environment, version));
-  const followUp = version === FISHING_V20 ? V19_FOLLOW_UP[location][first] : compatibleFishingFollowUp(location, first);
-  const canFollow = followUp && (version !== FISHING_V20 || getCompatibleModes(fish, location, version).includes(followUp));
-  const chance = (version === FISHING_V20 ? V19_SECOND_PHASE_CHANCE : COMPLEXITY_CHANCE)[fish.rarity];
+  const followUp = version >= FISHING_V20 ? V19_FOLLOW_UP[location][first] : compatibleFishingFollowUp(location, first);
+  const canFollow = followUp && (version < FISHING_V20 || getCompatibleModes(fish, location, version).includes(followUp));
+  const chance = (version >= FISHING_V20 ? V19_SECOND_PHASE_CHANCE : COMPLEXITY_CHANCE)[fish.rarity];
   return canFollow && rng.chance(chance) ? [first, followUp] : [first];
 }

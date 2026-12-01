@@ -1,3 +1,4 @@
+import { FISHING_V21 } from '../../shared/fishing/progression/career';
 import { RODS, type FishingMode } from '../../shared/fishing/progression/catalog';
 import { clamp, type FishingEncounter } from '../../shared/fishing/progression/encounter';
 import type { FishingState } from '../../shared/fishing/progression/engine';
@@ -92,7 +93,8 @@ export function fishingHud(encounter: FishingEncounter, state: FishingState): Fi
         case 'side': {
           const q = activity.state;
           const risk = Math.max(q.risk, q.load, q.gripLoss);
-          const cue = q.load > .45 ? 'Cần quá yếu · Quá tải!' : q.gripLoss > .65 ? 'Lưỡi câu sắp tuột · Ghìm đúng hướng!'
+          const cue = encounter.version >= FISHING_V21 && q.stamina <= 0 ? 'Cá đã mệt · Thu dây'
+            : q.load > .45 ? 'Cần quá yếu · Quá tải!' : q.gripLoss > .65 ? 'Lưỡi câu sắp tuột · Ghìm đúng hướng!'
             : q.risk > .78 ? 'Cá sắp thoát!' : q.stale ? 'Đổi hướng ghìm theo cá!' : q.near ? 'Tránh rong đá!'
             : q.warning ? 'Cá sắp đổi hướng…' : q.dir < 0 ? 'Cá lao trái · Ghìm phải' : 'Cá lao phải · Ghìm trái';
           return { cue, action: 'Ghìm trái / phải', disabled: true, meter: null, progress: q.progress, stamina: q.stamina,

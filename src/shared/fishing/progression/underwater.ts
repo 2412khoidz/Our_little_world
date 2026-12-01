@@ -52,7 +52,7 @@ export function createUnderwater(encounter: FishingEncounter, wear: number): Und
   };
 }
 export function stepUnderwater(old: UnderwaterState, encounter: FishingEncounter, target: Point): UnderwaterState {
-  const v19 = encounter.version === FISHING_V20;
+  const v19 = encounter.version >= FISHING_V20;
   const rod = fishingRodStats(encounter.equipment.rod, encounter.version);
   const line = LINES[encounter.equipment.line];
   const tier = ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(encounter.fish.rarity);

@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { expandForestFishingPond, forestAnglerSpawn } from './lib/forestFishingPond.mjs';
 import { MAP_RECOVERY_MODE, RECOVERY_SLICE } from './lib/mapRecoveryMode.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..');
@@ -213,7 +214,7 @@ function patchForestInteractables(forest) {
         height: TW,
         properties: [
           { name: 'kind', type: 'string', value: 'fishing_spot' },
-          { name: 'labelVi', type: 'string', value: 'Suối rừng — câu cá thư giãn' },
+          { name: 'labelVi', type: 'string', value: 'Suối phía Đông — câu cá' },
           { name: 'maxRadiusPx', type: 'int', value: 56 },
           { name: 'donorPlayable', type: 'bool', value: true },
           { name: 'fishingSpotId', type: 'string', value: 'east_stream' },
@@ -333,6 +334,11 @@ function main() {
 
   const forest = loadJson(FOREST_JSON);
   patchForestInteractables(forest);
+  expandForestFishingPond(forest);
+  if (forest.width === 28 && forest.height === 40) {
+    forest.layers.find((layer) => layer.name === 'NPCSpawns')?.objects.push(forestAnglerSpawn);
+    forest.nextobjectid = Math.max(forest.nextobjectid ?? 1, forestAnglerSpawn.id + 1);
+  }
   if (MAP_RECOVERY_MODE) {
     forest.properties = [
       ...(forest.properties ?? []).filter((p) => p.name !== 'olwRecovery'),

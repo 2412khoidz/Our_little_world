@@ -1,5 +1,5 @@
 import { deriveSeed } from '../../rng';
-import { FISHING_V20, fishingRodStats, v19CatchPoints } from './balanceV19';
+import { FISHING_V20, FISHING_V21, fishingRodStats, v19CatchPoints } from './balanceV19';
 import { FISHING_V9 } from './balanceV9';
 import { startSidePressure, stepSidePressure, type SidePressureState } from './sidePressure';
 import { startV19Tension, stepV19Tension, v19TensionParameters, type V19TensionState } from './tensionV19';
@@ -76,10 +76,10 @@ function beginActivity(state: FishingState, encounter: FishingEncounter): Fishin
   switch (mode) {
     case 'relaxed': activity = { mode: 'relaxed', progress: 0 }; break;
     case 'precision': activity = { mode: 'precision', state: createPrecision(encounter, state.castAccuracy) }; break;
-    case 'tracking': activity = encounter.version === FISHING_V20
+    case 'tracking': activity = encounter.version >= FISHING_V20
       ? { mode: 'side', state: startSidePressure(encounter) }
       : { mode: 'tracking', state: createTracking(encounter) }; break;
-    case 'tension': activity = encounter.version === FISHING_V20
+    case 'tension': activity = encounter.version >= FISHING_V20
       ? { mode: 'surge', state: startV19Tension(deriveSeed(encounter.seed, 'rb-donor', 'tension', state.stageIndex), v19TensionParameters(encounter)) }
       : { mode: 'tension', state: createTension(encounter, state.wear) }; break;
     case 'underwater': activity = { mode: 'underwater', state: createUnderwater(encounter, state.wear) }; break;
@@ -100,7 +100,7 @@ function tickActivity(
 ): FishingState {
   const activity = state.activity;
   if (!activity) throw new Error('Fishing fight has no activity');
-  const v19 = encounter.version === FISHING_V20;
+  const v19 = encounter.version >= FISHING_V20;
   if (activity.mode === 'side') {
     const side = stepSidePressure(activity.state, encounter, controls);
     const wear = Math.min(encounter.equipment.durability, state.wear + (.028 + .065 * encounter.strength + .09 * side.load) / FISHING_HZ);
@@ -151,7 +151,10 @@ function tickActivity(
   const normalWear = Math.min(encounter.equipment.durability, state.wear + (.028 + .050 * encounter.strength) / FISHING_HZ);
   switch (activity.mode) {
     case 'relaxed': {
-      const progress = clamp(state.phaseTicks / (FISHING_HZ * (v19 ? (encounter.fish.rarity === 'common' ? 9 : 10.8) : 1)));
+      const rod = fishingRodStats(encounter.equipment.rod, encounter.version);
+      const relaxedSeconds = encounter.version >= FISHING_V21 ? Math.max(5, 9 / (rod.reelSpeed / .77) ** .8)
+        : v19 ? (encounter.fish.rarity === 'common' ? 9 : 10.8) : 1;
+      const progress = clamp(state.phaseTicks / (FISHING_HZ * relaxedSeconds));
       const next = { ...state, activity: { ...activity, progress }, wear: normalWear };
       if (normalWear >= encounter.equipment.durability) return transition(next, 'equipment_failure', 'rod_break');
       return progress >= 1 ? advanceFishingStage(next, encounter) : next;
@@ -202,7 +205,7 @@ export function stepFishing(old: FishingState, encounter: FishingEncounter, cont
   const pressed = controls.action && !old.controls.action;
   const relaxedRetry = encounter.version >= 9 && encounter.mode === 'relaxed';
   let next: FishingState = { ...old, tick: old.tick + 1, phaseTicks: old.phaseTicks + 1, controls };
-  if (next.tick >= fishingTickLimit(encounter.version) && !(encounter.version === FISHING_V20 && old.phase === 'fight' && old.activity?.mode === 'side' && next.tick < 180 * FISHING_HZ)) return transition(next, 'escaped', 'timeout');
+  if (next.tick >= fishingTickLimit(encounter.version) && !(encounter.version >= FISHING_V20 && old.phase === 'fight' && old.activity?.mode === 'side' && next.tick < 180 * FISHING_HZ)) return transition(next, 'escaped', 'timeout');
 
   switch (old.phase) {
     case 'prepare':

@@ -1,15 +1,21 @@
 import { RODS, type FishingMode, type FishingLocation, type ProgressionFish } from './catalog';
 
-import { FISHING_V20 } from './career';
+import { FISHING_V20, FISHING_V21 } from './career';
 
-export { FISHING_V20 };
+export { FISHING_V20, FISHING_V21 };
+
+export const POND_STREAM_WEIGHT = {
+  meadow_pond: { carp_pond: 2.35, fish_minnow: 1.05, fish_catfish: .65, fish_bass: .60 },
+  east_stream: { donor_trout_stream: 2.8, fish_catfish: 1.55, fish_minnow: .48, fish_bass: .82 },
+  gull_bay: {},
+} as const satisfies Record<FishingLocation, Readonly<Record<string, number>>>;
 export const V19_MODES = ['relaxed', 'tracking', 'tension', 'underwater'] as const satisfies readonly FishingMode[];
 type V19Mode = typeof V19_MODES[number];
 type ModeWeights = Readonly<Partial<Record<FishingMode, number>>>;
 
 export function fishingRodStats(id: keyof typeof RODS, version: number) {
   const rod = RODS[id];
-  return version === FISHING_V20 && id === 'rod_deep' ? { ...rod, reelSpeed: 1.06 } : rod;
+  return version >= FISHING_V20 && id === 'rod_deep' ? { ...rod, reelSpeed: 1.06 } : rod;
 }
 
 export const V19_RARITY_WEIGHTS = {

@@ -161,7 +161,7 @@ export class RanchFishingVisuals {
       const cast = casting ? Math.min(1, age / 260) : 1;
       entry.reelProgress += ((cue.reelProgress ?? 0) - entry.reelProgress) * 0.16;
       const reel = reeling ? fishingReelMotion(entry.reelProgress, age, cue.activelyPulling) : null;
-      const pull = reel?.lineShorten ?? 0;
+      const pull = cue.waterTarget ? 0 : reel?.lineShorten ?? 0;
       const handX = Math.round(avatar.x + sign * 4 * scale);
       const handY = Math.round(avatar.y - 10 * scale);
       const tilt = casting ? (1 - cast) * 1.2 : (reel?.bend ?? 0) * 0.55;
@@ -170,7 +170,7 @@ export class RanchFishingVisuals {
       const tipX = handX + Math.round(10 * scale * sign * Math.cos(tilt));
       const tipY = handY - Math.round((9 + 5 * Math.sin(tilt)) * scale);
       const x = Math.round(tipX + (waterX - tipX) * (cast - pull));
-      const y = Math.round(tipY + (waterY - tipY) * (cast - pull) - (Math.sin(cast * Math.PI) * 16 + (reel?.liftPx ?? 0)) * scale);
+      const y = Math.round(tipY + (waterY - tipY) * (cast - pull) - (Math.sin(cast * Math.PI) * 16 + (cue.waterTarget ? 0 : reel?.liftPx ?? 0)) * scale);
       bobber.setPosition(x, y).setDepth(avatar.depth + 2);
       line.clear().setDepth(avatar.depth + 1);
       if (cue.phase !== 'landed') {

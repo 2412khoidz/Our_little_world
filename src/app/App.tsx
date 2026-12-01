@@ -4050,7 +4050,7 @@ function MainCoupleApp({
             gameEventBus.emit('cmd:fishing-visual', { spotId: donorChillFishingSpot, phase: 'idle' });
             setActiveModal(null);
           }}
-          onInventoryRefresh={refreshInventorySnapshot} /></Suspense>
+          onInventoryRefresh={refreshInventorySnapshot} onWalletChanged={setFarmWalletCoins} /></Suspense>
       )}
 
       {donorLanPlayable && !backend.inventory?.physical && activeModal === 'donor_fishing' && worldId && (

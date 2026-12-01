@@ -229,7 +229,7 @@ describe('M3g Phase A.1a — Tension mechanics', () => {
     }, 23);
     const { state, replay } = runEncounter(encounter, anglerPolicy('expert', encounter));
     expect(state.phase).toBe('landed');
-    expect(FISHING_SIM_VERSION).toBe(20);
+    expect(FISHING_SIM_VERSION).toBe(21);
 
     const verified = replayFishing(encounter, JSON.parse(JSON.stringify(replay)), state.tick);
     expect(verified?.state).toEqual(state);

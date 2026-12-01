@@ -15,7 +15,7 @@ export function fishingTackleProgress(equipment: FishingLoadout, version = 11): 
 }
 
 export function fishingV11RarityWeight(fish: ProgressionFish, tackleProgress: number, version = 11): number {
-  if (version === FISHING_V20) {
+  if (version >= FISHING_V20) {
     if (fish.rarity === 'common') return Math.max(.60, 1 - .36 * Math.sqrt(tackleProgress));
     const gain = { uncommon: .60, rare: 1.7, epic: fish.sku === 'fish_swordfish' ? 1.65 : 1.7, legendary: 2 };
     return 1 + gain[fish.rarity] * tackleProgress;

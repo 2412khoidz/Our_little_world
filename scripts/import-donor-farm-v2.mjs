@@ -202,7 +202,7 @@ function buildFarmMap() {
     }
   };
   makePond(30, 4, 6, 5);
-  makePond(49, 7, 6, 5);
+  makePond(47, 3, 12, 9);
   // Ensure interactable tile for water source (32,8) & fishing (52,11) sit cleanly beside pond shoreline!
   collision[idx(32, 8)] = 0;
   collision[idx(32, 9)] = 0;

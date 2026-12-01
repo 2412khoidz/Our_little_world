@@ -3,6 +3,7 @@ import {
 } from '../../shared/inventory/physicalInventory';
 import { BAITS, HOOKS, LINES, RODS, type FishingLoadout } from '../../shared/fishing/progression/catalog';
 import { FISHING_LURE_USES, fishingBaitCharge } from '../../shared/fishing/progression/baitUse';
+import { FISHING_HOOK_DURABILITY, FISHING_LINE_DURABILITY } from '../../shared/fishing/progression/career';
 import { FISHING_SIM_VERSION } from '../../shared/fishing/progression/encounter';
 import type { FishingGearSelection } from './worldFishingService';
 
@@ -28,6 +29,10 @@ export function resolvePhysicalFishingLoadout(state: PhysicalInventory, anglerId
     throw new RangeError('Cần câu đã hỏng hoặc có tình trạng không hợp lệ.');
   }
   if (RODS[rod.sku].power < LINES[line.sku].minimumPower) throw new RangeError('Dây câu này cần cần chịu lực tốt hơn.');
+  for (const [stack, maximum] of [[line.stack, FISHING_LINE_DURABILITY[line.sku]], [hook.stack, FISHING_HOOK_DURABILITY[hook.sku]]] as const) {
+    const condition = stack.metadata?.durability ?? maximum;
+    if (!Number.isFinite(condition) || condition <= 0 || condition > maximum) throw new RangeError('Dây hoặc lưỡi đã hỏng.');
+  }
   const charge = bait && fishingBaitCharge(bait.sku, FISHING_SIM_VERSION);
   if (selected.bait && bait && (charge?.baitUnits || charge?.baitWear) && (bag.locked[selected.bait.index] || bait.stack.favorite)) {
     throw new RangeError('Hãy mở khóa mồi câu trong ba lô trước khi dùng.');

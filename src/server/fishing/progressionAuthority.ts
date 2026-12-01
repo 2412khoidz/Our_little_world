@@ -101,7 +101,7 @@ export function resumeFishingSession(
 ): FishingAuthoritySession {
   assertActor(actor, current);
   if (sessionId !== current.encounter.sessionId) throw new RangeError('Fishing session ID mismatch');
-  return nowMs >= current.openedAtMs + (current.encounter.version === FISHING_V20 ? 195_000 : SESSION_LEASE_MS) ? settle(current, 'expired') : current;
+  return nowMs >= current.openedAtMs + (current.encounter.version >= FISHING_V20 ? 195_000 : SESSION_LEASE_MS) ? settle(current, 'expired') : current;
 }
 
 export interface FishingCheckpoint {

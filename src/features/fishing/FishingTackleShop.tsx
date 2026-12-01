@@ -58,13 +58,15 @@ export default function FishingTackleShop({ worldId, onChanged }: {
       return <article key={item.sku} data-testid={'fishing-tackle-' + item.sku}>
         <header><CatalogSkuIcon sku={item.sku} size={24} /><strong>{title}</strong></header>
         {product?.shopNote && <small>{product.shopNote}</small>}
-        {item.owned ? <small>{item.fee !== undefined ? 'Đã mở khóa' : 'Đã sở hữu'}</small> : <small>{spec.price.toLocaleString('vi')} xu · Cấp {spec.level}</small>}
+        {item.sku === 'bait_free_worm' && <small>5 con · 1 xu/con · dùng một lần</small>}
+        {item.sku === 'bait_lure' && <small>4 lượt/mồi · ít hút cá hiếm</small>}
+        {item.owned ? <small>{item.fee !== undefined ? 'Đã mở khóa' : 'Đã sở hữu'}</small> : <small>{item.price.toLocaleString('vi')} xu · Cấp {spec.level}</small>}
         {item.fee !== undefined && <small>{item.fee} xu mỗi lượt{item.sku === 'bait_lure' ? ' · Ít hút cá hiếm' : ''}</small>}
         {item.replacement !== undefined && <small>Thay khi hỏng · {item.replacement} xu</small>}
         {!item.owned && <ul>{item.requirements.filter(({ met }) => !met).map(({ label }) => <li key={label}>{label}</li>)}</ul>}
         {(!item.owned || item.canBuy) && <button className="btn btn--secondary btn--sm" type="button"
           disabled={busy || !item.canBuy} onClick={() => void act({ kind: 'tackle_buy', sku: item.sku })}>
-          {item.owned ? 'Phục hồi / thay' : item.fee === undefined ? 'Mua' : 'Mở khóa'} · {item.price.toLocaleString('vi')} xu
+          {item.sku === 'bait_free_worm' || item.sku === 'bait_lure' ? 'Mua mồi' : item.owned ? 'Phục hồi / thay' : item.fee === undefined ? 'Mua' : 'Mở khóa'} · {item.price.toLocaleString('vi')} xu
         </button>}
         {item.service.map((rod) => <div key={rod.stackId}>
           <small>Ô {rod.index + 1} · Độ bền {Math.round(rod.durability * 10) / 10}/{rod.maximum}</small>

@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { BAITS, HOOKS, LINES, PROGRESSION_FISH, RODS, STARTER_LOADOUT, type FishingLoadout } from '../../src/shared/fishing/progression/catalog';
-import { FISHING_ROD_ECONOMY, FISHING_V20, INITIAL_FISHING_CAREER, fishingCatchXp, fishingLevel, fishingRepairCost, fishingTackleRequirements } from '../../src/shared/fishing/progression/career';
+import { FISHING_ROD_ECONOMY, FISHING_V20, FISHING_V21, INITIAL_FISHING_CAREER, fishingCatchXp, fishingLevel, fishingRepairCost, fishingTackleRequirements } from '../../src/shared/fishing/progression/career';
 import { fishingRodStats } from '../../src/shared/fishing/progression/balanceV19';
 import { buildFishingEncounter, generateFishingEncounter, getFishingSpeciesWeights, type FishingCastContext } from '../../src/shared/fishing/progression/encounter';
-import { createFishingState, fishingOutcome, NEUTRAL_CONTROLS, stepFishing, type FishingControls } from '../../src/shared/fishing/progression/engine';
+import { createFishingState, fishingOutcome, NEUTRAL_CONTROLS, stepFishing, type FishingControls, type FishingState } from '../../src/shared/fishing/progression/engine';
+import { startV19Tension, stepV19Tension, v19TensionParameters } from '../../src/shared/fishing/progression/tensionV19';
+import { startSidePressure, stepSidePressure } from '../../src/shared/fishing/progression/sidePressure';
 import { fishingInputChange, replayFishing, type FishingInputChange } from '../../src/shared/fishing/progression/replay';
 
 const context: FishingCastContext = { sessionId: 'fixture', worldId: 'w', anglerId: 'a', seed: 23, location: 'gull_bay',
@@ -54,7 +56,7 @@ it('caps the total Epic and Legendary share over valid tackle and keeps every st
   const modes = new Set();
   for (let seed = 0; seed < 256; seed++) {
     const location = 'meadow_pond';
-    const encounter = generateFishingEncounter({ ...context, seed, location }, { location, depth: .4 });
+    const encounter = generateFishingEncounter({ ...context, seed, location }, { location, depth: .4 }, FISHING_V20);
     modes.add(encounter.mode);
     expect(['common','uncommon']).toContain(encounter.fish.rarity);
     expect(encounter.stages).not.toContain('precision');
@@ -81,4 +83,52 @@ it('replays a Ghìm hướng win and records the same state and rewards from aut
   expect(fishingOutcome(state, encounter)?.catchPoints).toBeGreaterThan(14);
   expect(replayFishing(encounter, body, state.tick - 1)).toBeNull();
   expect(replayFishing(encounter, { ...body, version: 11 }, state.tick)).toBeNull();
+});
+
+
+it('V21 gives the farm and east stream different pools and reserves Relaxed for common fish', () => {
+  const equipment = { ...STARTER_LOADOUT, bait: 'bait_dough' as const };
+  const counts = (location: 'meadow_pond' | 'east_stream') => {
+    let relaxed = 0;
+    let streamTrout = 0;
+    let farmCarp = 0;
+    for (let seed = 0; seed < 512; seed++) {
+      const encounter = generateFishingEncounter({ ...context, seed, location, equipment }, { location, depth: .4 });
+      if (encounter.stages.includes('relaxed')) expect(encounter.fish.rarity).toBe('common');
+      relaxed += Number(encounter.mode === 'relaxed');
+      streamTrout += Number(encounter.fish.sku === 'donor_trout_stream');
+      farmCarp += Number(encounter.fish.sku === 'carp_pond');
+    }
+    return { relaxed, streamTrout, farmCarp };
+  };
+  const pond = counts('meadow_pond');
+  const stream = counts('east_stream');
+  expect(pond.farmCarp).toBeGreaterThan(100);
+  expect(stream.farmCarp).toBe(0);
+  expect(pond.streamTrout).toBe(0);
+  expect(stream.streamTrout).toBeGreaterThan(15);
+  expect(pond.relaxed).toBeGreaterThan(stream.relaxed * 4);
+});
+
+it('V21 retrieves relaxed fish sooner with a fast rod and exhausted fish stop turning or surging', () => {
+  const atPond = { ...context, location: 'meadow_pond' as const };
+  const fightTicks = (equipment: FishingLoadout) => {
+    const encounter = buildFishingEncounter({ ...atPond, equipment }, .2, carp, ['relaxed'], FISHING_V21);
+    let state: FishingState = { ...createFishingState(), phase: 'fight', activity: { mode: 'relaxed', progress: 0 } };
+    while (state.phase === 'fight' && state.tick < 750) state = stepFishing(state, encounter, NEUTRAL_CONTROLS);
+    expect(state.phase).toBe('landed');
+    expect(fishingOutcome(state, encounter)?.catchPoints).toBeUndefined();
+    return state.tick;
+  };
+  expect(fightTicks({ ...STARTER_LOADOUT, rod: 'rod_deep' })).toBeLessThan(fightTicks(STARTER_LOADOUT));
+  const encounter = buildFishingEncounter(atPond, .2, carp, ['tracking'], FISHING_V21);
+  const exhausted = { ...startSidePressure(encounter), stamina: 0, until: 1 };
+  const next = stepSidePressure(exhausted, encounter, NEUTRAL_CONTROLS);
+  expect(next).toMatchObject({ dir: exhausted.dir, cycle: exhausted.cycle, warning: false, stamina: 0 });
+
+  const tensionEncounter = buildFishingEncounter(atPond, .2, carp, ['tension'], FISHING_V21);
+  const parameters = v19TensionParameters(tensionEncounter);
+  const surge = { ...startV19Tension(encounter.seed, parameters), fatigue: 1, surge: 'active' as const, timer: 1 };
+  expect(stepV19Tension(surge, parameters, true)).toMatchObject({ surge: 'calm', surgeAge: 0, fatigue: 1 });
+  expect(stepV19Tension(surge, { ...parameters, stopAtExhaustion: false }, true).surge).toBe('active');
 });

@@ -3,7 +3,7 @@ import {
   BAITS, FISH_BEHAVIORS, FISHING_LOCATIONS, HOOKS, LINES, PROGRESSION_FISH, RODS,
   type FishingLoadout, type FishingLocation, type FishingMode, type ProgressionFish,
 } from './catalog';
-import { FISHING_V20, V19_MODES, V19_RARITY_WEIGHTS, fishingRodStats } from './balanceV19';
+import { FISHING_V20, FISHING_V21, POND_STREAM_WEIGHT, V19_MODES, V19_RARITY_WEIGHTS, fishingRodStats } from './balanceV19';
 import { chooseFishingStages } from './profiles';
 import { fishingTackleEligible, fishingTackleWeight } from './balanceV9';
 import { fishingTackleProgress, fishingV11RarityWeight } from './balanceV11';
@@ -11,10 +11,10 @@ import { fishingTackleProgress, fishingV11RarityWeight } from './balanceV11';
 export const FISHING_HZ = 60;
 export const FISHING_DT = 1 / FISHING_HZ;
 export const MAX_FISHING_TICKS = FISHING_HZ * 75;
-export const FISHING_SIM_VERSION = FISHING_V20;
-export type FishingSimVersion = 7 | 8 | 9 | 10 | 11 | typeof FISHING_SIM_VERSION;
+export const FISHING_SIM_VERSION = FISHING_V21;
+export type FishingSimVersion = 7 | 8 | 9 | 10 | 11 | typeof FISHING_V20 | typeof FISHING_SIM_VERSION;
 export const V19_MAX_TICKS = FISHING_HZ * 135;
-export const fishingTickLimit = (version: number) => version === FISHING_V20 ? V19_MAX_TICKS : MAX_FISHING_TICKS;
+export const fishingTickLimit = (version: number) => version >= FISHING_V20 ? V19_MAX_TICKS : MAX_FISHING_TICKS;
 export const V8_WINDOW_SCALE = 1.18;
 
 export interface FishingEnvironment {
@@ -92,6 +92,7 @@ export function getFishingSpeciesWeights(
   const bait = BAITS[equipment.bait];
   if (!bait) throw new RangeError('Invalid bait');
   const tackleProgress = version >= 11 ? fishingTackleProgress(equipment, version) : 0;
+  const habitatWeights: Readonly<Record<string, number>> = POND_STREAM_WEIGHT[location];
   const pool = PROGRESSION_FISH.filter((fish) => fish.habitat.includes(location) && getCompatibleModes(fish, location, version).length > 0)
     .map((candidate) => {
       const ordinary = candidate.rarity === 'common' || candidate.rarity === 'uncommon';
@@ -101,16 +102,16 @@ export function getFishingSpeciesWeights(
       if (version >= 9) {
         const rarityBoost = version >= 11 ? fishingV11RarityWeight(candidate, tackleProgress, version) : 1;
         const weight = fishingTackleEligible(candidate, equipment, version)
-          ? (version === FISHING_V20 ? V19_RARITY_WEIGHTS : RARITY_WEIGHT)[candidate.rarity] * depthFit ** 1.4 * preference * fishingTackleWeight(candidate, equipment, version) * rarityBoost
+          ? (version >= FISHING_V20 ? V19_RARITY_WEIGHTS : RARITY_WEIGHT)[candidate.rarity] * depthFit ** 1.4 * preference * fishingTackleWeight(candidate, equipment, version) * rarityBoost
           : 0;
-        return { value: candidate, weight };
+        return { value: candidate, weight: weight * (version >= FISHING_V21 ? habitatWeights[candidate.sku] ?? 1 : 1) };
       }
       const reachable = candidate.depth <= rod.range + .1;
       const flavor = bait.flavor === candidate.flavor ? 1.65 : 1;
       const luck = candidate.rarity !== 'common' ? 1 + rod.luck : 1;
       return { value: candidate, weight: reachable ? RARITY_WEIGHT[candidate.rarity] * depthFit ** 2 * flavor * preference * luck : 0 };
     });
-  if (version === FISHING_V20) {
+  if (version >= FISHING_V20) {
     const group = (fish: ProgressionFish) => fish.rarity === 'epic' || fish.rarity === 'legendary' ? fish.rarity : 'ordinary';
     const sums = { ordinary: 0, epic: 0, legendary: 0 };
     for (const entry of pool) sums[group(entry.value)] += entry.weight;
@@ -142,7 +143,7 @@ export function generateFishingEncounter(
 }
 
 export function getCompatibleModes(fish: ProgressionFish, location: FishingLocation, version: FishingSimVersion = FISHING_SIM_VERSION): readonly FishingMode[] {
-  if (version === FISHING_V20) return V19_MODES.filter((mode) => mode !== 'relaxed' || fish.rarity === 'common' || fish.rarity === 'uncommon');
+  if (version >= FISHING_V20) return V19_MODES.filter((mode) => mode !== 'relaxed' || fish.rarity === 'common' || (version === FISHING_V20 && fish.rarity === 'uncommon'));
   const modes: readonly FishingMode[] = FISHING_LOCATIONS[location].modes;
   return fish.modes.filter((mode) => modes.includes(mode));
 }
@@ -161,7 +162,7 @@ export function buildFishingEncounter(
   if (!context.sessionId || !context.worldId || !context.anglerId || !equipment.rodInstanceId ||
       !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
       !rod || !line || !bait || !hook || rod.power < line.minimumPower ||
-      (version === FISHING_V20
+      (version >= FISHING_V20
         ? stages.length > 2 || new Set(stages).size !== stages.length || stages.some((stage) => !getCompatibleModes(fish, location, version).includes(stage))
         : !getCompatibleModes(fish, location, version).includes(mode)) ||
       !['clear', 'rain'].includes(environment.weather) || !['day', 'dusk', 'night'].includes(environment.light) ||
@@ -180,8 +181,8 @@ export function buildFishingEncounter(
   const behavior = FISH_BEHAVIORS[fish.behavior];
   const fight = createRng(deriveSeed(seed, 'fight-variant', fish.sku, location));
   const timing = createRng(deriveSeed(seed, 'bite', location, mode));
-  const waitTicks = Math.round((version === FISHING_V20 ? timing.int(120, 246) : timing.int(108, 230)) * bait.speed);
-  const biteTicks = Math.round((mode === 'relaxed' ? 2.35 : version === FISHING_V20 ? 1.9 : 1.72) * FISHING_HZ
+  const waitTicks = Math.round((version >= FISHING_V20 ? timing.int(120, 246) : timing.int(108, 230)) * bait.speed);
+  const biteTicks = Math.round((mode === 'relaxed' ? 2.35 : version >= FISHING_V20 ? 1.9 : 1.72) * FISHING_HZ
     + 21 * rod.sensitivity + 12 * hookFit - 37 * behavior.hook);
   return {
     ...context, depth, mode, stages: [...stages],

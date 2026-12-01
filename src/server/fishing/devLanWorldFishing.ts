@@ -8,7 +8,7 @@ import type { WorldConditions } from '../../shared/world/worldRules';
 import { BAITS, HOOKS, LINES, RODS, type FishingLocation } from '../../shared/fishing/progression/catalog';
 import { FISHING_LURE_USES } from '../../shared/fishing/progression/baitUse';
 import {
-  FISHING_SITE_LEVEL, FISHING_V20, INITIAL_FISHING_CAREER, fishingBaitFee, fishingCatchXp, fishingLevel, type FishingCareer,
+  FISHING_HOOK_DURABILITY, FISHING_LINE_DURABILITY, FISHING_SITE_LEVEL, FISHING_V20, FISHING_V21, INITIAL_FISHING_CAREER, tackleRemaining, fishingBaitFee, fishingCatchXp, fishingLevel, type FishingCareer,
 } from '../../shared/fishing/progression/career';
 import { applyFishingTackle, fishingTackleCommand, fishingTackleStatus, nearFishingCounter } from './fishingTackleService';
 import { fishingRodStats } from '../../shared/fishing/progression/balanceV19';
@@ -33,6 +33,7 @@ type AnglerRecord = {
 export type FishingWorldRecord = Record<string, AnglerRecord>;
 
 const snapshot = (session: FishingAuthoritySession) => ({ encounter: session.encounter, state: session.state, receipt: session.receipt });
+const canPayPerCast = (sku: keyof typeof BAITS) => sku !== 'bait_free_worm' && sku !== 'bait_lure';
 
 /** Transaction-local drafts. The caller holds the shared INV.2 queue and commits both drafts in one save. */
 export async function runDevLanWorldFishing(input: {
@@ -66,6 +67,8 @@ export async function runDevLanWorldFishing(input: {
     const { outcome } = receipt;
     const edit = new PhysicalInventoryEdit(inventory, anglerId, catalog, true);
     const bag = edit.edit('backpack');
+    let lineBroken = outcome.lineBroken;
+    let hookBroken = outcome.hookBroken;
     for (const [type, slot] of Object.entries(reservation.gear)) {
       const stack = bag.slots[slot.index];
       if (!stack || stack.id !== slot.stackId || stack.metadata?.fishingSessionId !== sessionId) throw new Error('Đồ câu đã bị thay đổi trong lượt.');
@@ -81,14 +84,20 @@ export async function runDevLanWorldFishing(input: {
         if ((metadata.instanceId ?? stack.id) !== outcome.rodInstanceId) throw new Error('Đã thay cần câu trong lượt.');
         metadata.durability = outcome.remainingDurability;
       }
+      if (encounter.version >= FISHING_V21 && (type === 'line' || type === 'hook')) {
+        const maximum = type === 'line' ? FISHING_LINE_DURABILITY[encounter.equipment.line] : FISHING_HOOK_DURABILITY[encounter.equipment.hook];
+        metadata.durability = consume ? 0 : tackleRemaining(metadata.durability ?? maximum, encounter.strength, outcome.wear, type);
+        consume = metadata.durability === 0;
+        if (type === 'line') lineBroken = consume;
+        else hookBroken = consume;
+      }
       const released = { ...stack, metadata: Object.keys(metadata).length ? metadata : undefined };
       bag.slots[slot.index] = released;
       if (consume) edit.take(bag, slot.index, released, 1);
     }
     if (outcome.fishSku && outcome.quantity) {
-      const v20 = careerEnabled && encounter.version === FISHING_V20;
-      const fish = { id: edit.newId(), itemSku: outcome.fishSku, qty: outcome.quantity, quality: outcome.quality ?? 'normal' as const,
-        ...(v20 ? { metadata: { fishingRewardPaid: true } } : {}) };
+      const v20 = careerEnabled && encounter.version >= FISHING_V20;
+      const fish = { id: edit.newId(), itemSku: outcome.fishSku, qty: outcome.quantity, quality: outcome.quality ?? 'normal' as const };
       const overflow = creditPhysicalReward(edit, fish);
       if (overflow && edit.insert(edit.edit('overflow'), overflow) !== overflow.qty) throw new Error('Không thể chuyển cá vào Đồ giữ hộ.');
       const previous = angler.journal[outcome.fishSku];
@@ -96,7 +105,6 @@ export async function runDevLanWorldFishing(input: {
         ...(v20 ? { maxCm: Math.max(previous?.maxCm ?? 0, encounter.sizeCm) } : {}) };
       if (v20) {
         const career = angler.career ?? INITIAL_FISHING_CAREER;
-        coins += outcome.catchPoints ?? 0;
         angler.career = { ...career,
           xp: career.xp + fishingCatchXp(encounter.fish, encounter.mode, encounter.stages.length, !previous),
           modeCatches: { ...career.modeCatches, [encounter.mode]: (career.modeCatches[encounter.mode] ?? 0) + 1 },
@@ -104,11 +112,11 @@ export async function runDevLanWorldFishing(input: {
         };
       }
     }
-    if (careerEnabled && encounter.version === FISHING_V20 && (outcome.lineBroken || outcome.hookBroken)) {
+    if (careerEnabled && encounter.version >= FISHING_V20 && (lineBroken || hookBroken)) {
       const career = angler.career ?? INITIAL_FISHING_CAREER;
       angler.career = { ...career, licenses: { ...career.licenses,
-        ...(outcome.lineBroken ? { [encounter.equipment.line]: true } : {}),
-        ...(outcome.hookBroken ? { [encounter.equipment.hook]: true } : {}),
+        ...(lineBroken ? { [encounter.equipment.line]: true } : {}),
+        ...(hookBroken ? { [encounter.equipment.hook]: true } : {}),
       } };
     }
     inventory = edit.finish();
@@ -155,11 +163,12 @@ export async function runDevLanWorldFishing(input: {
     const current = angler?.currentId && angler.sessions[angler.currentId];
     const bag = readPhysicalContainer(inventory, 'backpack', userId);
     const owned = physicalSlots(bag);
-    data = { session: current && !current.receipt ? snapshot(current) : null,
+    data = { session: current && !current.receipt ? { ...snapshot(current), ...(careerEnabled
+      ? { walletCoins: coins, baitFee: angler?.reservations[current.encounter.sessionId]?.baitFee ?? 0 } : {}) } : null,
       journal: angler?.journal ?? {},
       ...(careerEnabled ? { career: {
         xp: angler?.career?.xp ?? 0, level: fishingLevel(angler?.career?.xp ?? 0), coins,
-        bait: (Object.keys(BAITS) as (keyof typeof BAITS)[]).filter((sku) => sku === 'bait_free_worm' || angler?.career?.licenses[sku]),
+        bait: (Object.keys(BAITS) as (keyof typeof BAITS)[]).filter((sku) => canPayPerCast(sku) && angler?.career?.licenses[sku]),
       } } : {}),
       equipment: owned.filter(({ stack }) => [RODS, LINES, HOOKS, BAITS].some((items) => Object.hasOwn(items, stack.itemSku)))
         .map(({ index, stack }) => ({
@@ -169,7 +178,7 @@ export async function runDevLanWorldFishing(input: {
           protected: Boolean(bag.locked[index] || stack.favorite),
         })) };
   } else {
-    data = await applyWorldFishingRequest({ async transact(_actor, run) {
+    const result = await applyWorldFishingRequest({ async transact(_actor, run) {
       const angler = editAngler(userId, record[userId]);
       let staged: Reservation | undefined;
       let settlementSite: Reservation | undefined;
@@ -181,7 +190,7 @@ export async function runDevLanWorldFishing(input: {
           const career = angler.career ?? INITIAL_FISHING_CAREER;
           const required = FISHING_SITE_LEVEL[cast.location as FishingLocation];
           if (careerEnabled && fishingLevel(career.xp) < required) throw new RangeError('Điểm câu mở ở cấp nghề ' + required + '.');
-          if (cast.licensedBait && (!careerEnabled || cast.gear.bait || (cast.licensedBait !== 'bait_free_worm' && !career.licenses[cast.licensedBait]))) {
+          if (cast.licensedBait && (!careerEnabled || cast.gear.bait || (!canPayPerCast(cast.licensedBait) || !career.licenses[cast.licensedBait]))) {
             throw new RangeError('Mồi câu chưa được mở khóa hoặc đã chọn hai loại mồi.');
           }
           const baitFee = cast.licensedBait ? fishingBaitFee(cast.licensedBait) : 0;
@@ -219,6 +228,8 @@ export async function runDevLanWorldFishing(input: {
         },
       });
     } }, { worldId, anglerId: userId }, input.body, nowMs);
+    data = { ...result, ...(careerEnabled ? { walletCoins: coins,
+      baitFee: record[userId]?.reservations[result.encounter.sessionId]?.baitFee ?? 0 } : {}) };
   }
   return { data, record, inventory, committedPhases, coins };
 }
