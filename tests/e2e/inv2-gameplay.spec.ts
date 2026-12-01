@@ -159,8 +159,8 @@ test('two Dev LAN players keep independent encounters across reload and cancella
       })(),
     ]);
     const secondHeaders = { 'x-dev-user-id': '22222222-2222-4222-8222-222222222222' };
-    const bag = async (identity: typeof headers) => {
-      const response = await request.get(api + '/inventory/physical', { headers: identity, params: { worldId } });
+    const bag = async (identity: typeof headers, storage = false) => {
+      const response = await request.get(api + '/inventory/physical', { headers: identity, params: storage ? { worldId, storage: 'home' } : { worldId } });
       expect(response.ok(), await response.text()).toBe(true);
       return (await response.json()).data as PhysicalInventoryView;
     };
@@ -172,6 +172,20 @@ test('two Dev LAN players keep independent encounters across reload and cancella
     const practice = async (client: typeof page, identity: typeof headers, player: string) => {
       await emitVqgJump(client, 'home', 1, 10);
       await expect.poll(async () => (await bag(identity)).atHome).toBe(true);
+      let homeView: PhysicalInventoryView | undefined;
+      await expect.poll(async () => {
+        homeView = await bag(identity, true);
+        return homeView.storage?.kind;
+      }).toBe('home');
+      const storedRod = homeView!.storage?.slots.find(({ stack }) => stack?.itemSku === 'rod_basic');
+      if (storedRod?.stack) {
+        const takeRod = await request.post(api + '/inventory/physical', { headers: identity, data: {
+          worldId, version: homeView!.version, idempotencyKey: 'm3g-withdraw-rod-' + player,
+          query: INITIAL_HOME_STORAGE_QUERY,
+          command: { kind: 'transfer', from: { container: 'home', index: storedRod.index }, to: 'backpack', qty: 1, stackId: storedRod.stack.id },
+        } });
+        expect(takeRod.ok(), await takeRod.text()).toBe(true);
+      }
       const response = await request.post(api + '/inventory/physical', { headers: identity, data: {
         worldId, version: (await bag(identity)).version, idempotencyKey: 'm3g-starter-' + player,
         query: INITIAL_PHYSICAL_QUERY, command: { kind: 'claim_starter' },
@@ -288,7 +302,7 @@ test('mobile world withdraws the same rod, casts over HTTP, and releases touch i
   expect(rod.stack?.metadata?.instanceId).toBe(from.stack?.metadata?.instanceId);
   const [claim] = await Promise.all([
     inventoryWrite('claim_starter'),
-    cabinet.getByRole('button', { name: /Nhận dụng cụ cơ bản/ }).tap(),
+    cabinet.getByRole('button', { name: /Nhận dụng cụ còn thiếu/ }).tap(),
   ]);
   expect(claim.ok(), await claim.text()).toBe(true);
   expect(claim.request().postDataJSON().idempotencyKey).not.toBe(withdrawKey);
