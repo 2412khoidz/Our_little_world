@@ -270,7 +270,7 @@ function patchForestInteractables(forest) {
         height: TW,
         properties: [
           { name: 'role', type: 'string', value: 'forest_keeper' },
-          { name: 'labelVi', type: 'string', value: 'Bé Na (Rừng)' },
+          { name: 'labelVi', type: 'string', value: 'Bé An (Rừng)' },
           {
             name: 'dialogueVi',
             type: 'string',

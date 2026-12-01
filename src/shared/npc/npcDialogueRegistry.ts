@@ -366,7 +366,7 @@ export const NPC_DIALOGUE_POOLS: Readonly<Record<NpcId, readonly HadesDialogueLi
       category: 'couple',
       when: (ctx) => Boolean(ctx.partnerInSameRoom),
       textVi: (ctx) =>
-        `Na thấy hai người ${ctx.playerNickname} với ${partnerLabel(ctx)} đứng gần nhau phát sáng cả khu rừng/quảng trường luôn á! Lên cầu gỗ hay ngồi ghế dưới tán cây chill lắm đó!`,
+        `An thấy hai người ${ctx.playerNickname} với ${partnerLabel(ctx)} đứng gần nhau phát sáng cả khu rừng/quảng trường luôn á! Lên cầu gỗ hay ngồi ghế dưới tán cây chill lắm đó!`,
     },
     {
       id: 'bn_couple_3',
@@ -394,14 +394,14 @@ export const NPC_DIALOGUE_POOLS: Readonly<Record<NpcId, readonly HadesDialogueLi
       category: 'solo',
       when: (ctx) => !ctx.partnerInSameRoom,
       textVi: (ctx) =>
-        `Na vừa thấy đàn cừu nhảy nhót bên đồng cỏ Nông trại — ${ctx.playerNickname} nhớ rủ ${partnerLabel(ctx)} qua xem chung cho vui nha!`,
+        `An vừa thấy đàn cừu nhảy nhót bên đồng cỏ Nông trại — ${ctx.playerNickname} nhớ rủ ${partnerLabel(ctx)} qua xem chung cho vui nha!`,
     },
     {
       id: 'bn_solo_3',
       category: 'solo',
       when: (ctx) => !ctx.partnerInSameRoom,
       textVi: (ctx) =>
-        `Đi một mình quanh làng cẩn thận kẻo lạc mấy bậc thang leo vách đá nha ${ctx.playerNickname}! Nhưng mà thang gỗ bây giờ Na mở lối hết trơn rồi, leo lên nhìn toàn cảnh đã lắm.`,
+        `Đi một mình quanh làng cẩn thận kẻo lạc mấy bậc thang leo vách đá nha ${ctx.playerNickname}! Nhưng mà thang gỗ bây giờ An mở lối hết trơn rồi, leo lên nhìn toàn cảnh đã lắm.`,
     },
     {
       id: 'bn_solo_4',
@@ -867,7 +867,7 @@ export const NPC_PROFILES: Readonly<Record<NpcId, NpcProfile>> = {
 
   be_na: {
     id: 'be_na',
-    nameVi: 'Bé Na',
+    nameVi: 'Bé An',
     roleTitleVi: 'Hướng dẫn viên Đảo & Rừng thông',
     accentHex: '#7abf84',
     avatarConfig: {
@@ -891,10 +891,10 @@ export const NPC_PROFILES: Readonly<Record<NpcId, NpcProfile>> = {
           { id: 'cozy_tips', labelVi: 'Mẹo vườn hoa & chăm mèo cưng', nextNodeId: 'cozy_tips' },
           {
             id: 'errand_menu',
-            labelVi: ctx.errandStatus === 'active' ? 'Kể Na nghe chuyến đi dạo' : 'Thử thách khám phá nhỏ',
+            labelVi: ctx.errandStatus === 'active' ? 'Kể An nghe chuyến đi dạo' : 'Thử thách khám phá nhỏ',
             nextNodeId: 'errand_menu',
           },
-          { id: 'bye', labelVi: 'Hẹn gặp lại Bé Na!', closesDialogue: true },
+          { id: 'bye', labelVi: 'Hẹn gặp lại Bé An!', closesDialogue: true },
         ],
       },
       island_map_guide: {
@@ -903,7 +903,7 @@ export const NPC_PROFILES: Readonly<Record<NpcId, NpcProfile>> = {
         textVi: () =>
           'Từ Vườn nhà: đi cổng Tây ra thẳng Nông trại 184 luống (rồi đi thẳng con đường đất phía Bắc nông trại lên Rừng thông mát rượi!), hoặc đi cầu Nam tới cầu gỗ Bắc Làng Cabacos; từ làng đi bến tàu phía Đông là ra Vịnh Hải Âu!',
         choices: () => [
-          { id: 'back_root', labelVi: 'Dễ nhớ quá, cảm ơn Na!', nextNodeId: 'root' },
+          { id: 'back_root', labelVi: 'Dễ nhớ quá, cảm ơn An!', nextNodeId: 'root' },
         ],
       },
       cozy_tips: {

@@ -218,8 +218,8 @@ test('app fullscreen survives inventory, fishing, billiards, pet care and map ch
   // Exercise the isolated entry point while the app owns native fullscreen.
   await page.getByTestId('nav-dev-tools').click();
   await page.getByTestId('menu-donor-fishing').click();
-  const fishing = page.getByTestId('donor-fishing-modal');
-  await expect(fishing.getByTestId('tidefall-cast-btn')).toBeVisible();
+  const fishing = page.getByTestId(physical ? 'm3g-world-fishing' : 'donor-fishing-modal');
+  await expect(physical ? fishing.getByRole('button', { name: 'Quăng cần' }) : fishing.getByTestId('tidefall-cast-btn')).toBeVisible();
   await expect(fishing.getByTestId('fishing-fullscreen-btn')).toHaveCount(0);
   await fishing.getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect.poll(nativeAppFullscreen).toBe(true);

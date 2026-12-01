@@ -367,7 +367,7 @@ function exportVillage() {
           height: TW,
           properties: [
             { name: 'role', type: 'string', value: 'town_guide' },
-            { name: 'labelVi', type: 'string', value: 'Bé Na' },
+            { name: 'labelVi', type: 'string', value: 'Bé An' },
             {
               name: 'dialogueVi',
               type: 'string',
@@ -543,7 +543,7 @@ function exportVillage() {
       [64, 31, 65, 35], // East harbor twin wooden ladders
       [68, 34, 68, 38], // East harbor beach ladder
       [7, 22, 8, 22],   // west bridge approach (8,22); keeps (9,21)/(9,23) rails & south cliff solid
-      [41, 30, 44, 31], // community house front sidewalk & Bé Na path
+      [41, 30, 44, 31], // community house front sidewalk & Bé An path
     ];
     for (const [x0, y0, x1, y1] of clearAprons) {
       for (let y = y0; y <= y1; y += 1) {

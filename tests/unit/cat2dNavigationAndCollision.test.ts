@@ -170,7 +170,7 @@ describe('Cat 2D Navigation, Collision & Contextual Priority (A3/A4/A5)', () => 
   it('prioritizes NPCs, plots, and water sources ahead of portals and allows watering can refills', () => {
     const overlapTargets: InteractableTarget[] = [
       { id: 'village_home_door', kind: 'portal', labelVi: 'Vào nhà', x: 100, y: 100, maxRadiusPx: 40 },
-      { id: 'npc:be_na', kind: 'shop_npc', labelVi: 'Trò chuyện · Bé Na', x: 108, y: 100, maxRadiusPx: 44 },
+      { id: 'npc:be_na', kind: 'shop_npc', labelVi: 'Trò chuyện · Bé An', x: 108, y: 100, maxRadiusPx: 44 },
     ];
     const resolvedNpc = resolveContextualActions({
       playerX: 100,
