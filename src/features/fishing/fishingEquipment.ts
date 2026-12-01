@@ -1,4 +1,6 @@
 import type { ItemQualityTier } from '../../shared/inventory/inventoryTypes';
+import { FISHING_ROD_ECONOMY, fishingBaitFee } from '../../shared/fishing/progression/career';
+import { fishingRodStats, FISHING_V20 } from '../../shared/fishing/progression/balanceV19';
 import { FISHING_LURE_USES } from '../../shared/fishing/progression/baitUse';
 import { BAITS, HOOKS, LINES, RODS } from '../../shared/fishing/progression/catalog';
 
@@ -14,7 +16,7 @@ export const gearKinds = Object.keys(gearCatalogs) as GearKind[];
 const qualityOrder = { normal: 0, silver: 1, gold: 2 } as const;
 
 function gearGrade(kind: GearKind, sku: string): number {
-  if (kind === 'rod') return RODS[sku as keyof typeof RODS].rank;
+  if (kind === 'rod') return FISHING_ROD_ECONOMY[sku as keyof typeof RODS].level;
   if (kind === 'line') return LINES[sku as keyof typeof LINES].price;
   if (kind === 'hook') return HOOKS[sku as keyof typeof HOOKS].price;
   return sku === 'bait_lure' ? 2 : BAITS[sku as keyof typeof BAITS].price;
@@ -46,16 +48,15 @@ export function describeGear(item: EquipmentItem) {
   const quality = item.quality === 'gold' ? 'Vàng' : item.quality === 'silver' ? 'Bạc' : undefined;
   if (rod) {
     const durability = item.durability ?? rod.maximum;
-    const specialty = 'specialty' in rod
-      ? rod.specialty === 'tension' ? '+4 điểm % vùng xanh Ghìm dây' : '+4 điểm % vùng xanh Bám theo cá' : undefined;
-    return { name: rod.name, quality, specialty, stats: `Độ bền ${Number(durability.toFixed(2))}/${rod.maximum} · Lực ${toPercent(rod.power)} · Kiểm soát ${toPercent(rod.control)} · Tầm ${toPercent(rod.range)}` };
+    const specialty = item.sku === 'rod_coral' ? 'Chuyên Ghìm dây' : item.sku === 'rod_swift' ? 'Chuyên Ghìm hướng' : undefined;
+    return { name: rod.name, quality, specialty, stats: `Độ bền ${Number(durability.toFixed(2))}/${rod.maximum} · Lực ${toPercent(rod.power)} · Kiểm soát ${toPercent(rod.control)} · Thu ×${fishingRodStats(item.sku as keyof typeof RODS, FISHING_V20).reelSpeed.toLocaleString('vi')} · Tầm ${toPercent(fishingRodStats(item.sku as keyof typeof RODS, FISHING_V20).range)}` };
   }
   const line = LINES[item.sku as keyof typeof LINES];
   if (line) return { name: line.name, quality, stats: `Chịu lực ${toPercent(line.capacity)} · Đàn hồi ${toPercent(line.elastic)}` };
   const hook = HOOKS[item.sku as keyof typeof HOOKS];
   if (hook) return { name: hook.name, quality, stats: `Cỡ cá ${hook.sizeCm} cm · Bám ${toPercent(hook.grip)}` };
   const bait = BAITS[item.sku as keyof typeof BAITS];
-  const stats = item.sku === 'bait_lure' ? `Còn ${item.durability ?? FISHING_LURE_USES}/${FISHING_LURE_USES} lượt` : 'Dùng 1 mồi/lượt';
+  const stats = item.index < 0 ? fishingBaitFee(item.sku as keyof typeof BAITS) + ' xu/lượt' : item.sku === 'bait_lure' ? `Còn ${item.durability ?? FISHING_LURE_USES}/${FISHING_LURE_USES} lượt` : 'Dùng 1 mồi/lượt';
   return { name: bait.name, quality, stats, specialty: item.sku === 'bait_lure' ? 'Ít hấp dẫn cá hiếm' : undefined };
 }
 

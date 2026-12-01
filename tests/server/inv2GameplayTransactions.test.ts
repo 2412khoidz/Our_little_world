@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { buildTiledWorldInteractableTargets } from '../../src/shared/world/tiledWorldInteractables';
 import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -75,10 +76,13 @@ async function host(filename: string, physicalMode: boolean, worldFishingEnabled
     });
     return { status: response.status, body: await response.json() };
   }
-  async function standByFishingPond(worldId: string, actor: string) {
-    const client = await farmTransport(root, worldId, actor);
+  async function standByFishingPond(worldId: string, actor: string, counter = false) {
+    const client = farmClients.get(actor) ?? await farmTransport(root, worldId, actor);
     farmClients.set(actor, client);
-    await client.standOnTile(51, 11);
+    if (counter) {
+      const target = buildTiledWorldInteractableTargets('shop_tool', true).find(({ id }) => id === 'cabacos_interior_tool_shop_counter')!;
+      await client.standOnTile(Math.floor(target.x / 16), Math.floor(target.y / 16), 'shop_tool');
+    } else await client.standOnTile(51, 11);
   }
   return { call, stop, standByFishingPond };
 }
@@ -124,6 +128,8 @@ async function fixture(items: Record<number, PhysicalStack>, other: Record<numbe
     call, read, durable, worldId,
     fish: (command?: object) => relay.call('/fishing?worldId=' + worldId, command),
     standByFishingPond: () => relay.standByFishingPond(worldId, may),
+    standByTackleCounter: () => relay.standByFishingPond(worldId, may, true),
+    tackle: (command?: object) => relay.call('/fishing/tackle?worldId=' + worldId, command),
     blockSave: () => mkdir(filename + '.tmp'),
     unblockSave: () => rmdir(filename + '.tmp'),
     advance: (milliseconds: number) => { nowMs += milliseconds; },
@@ -428,7 +434,7 @@ it('M3g awards one catch after its atomic save fails and the relay restarts', as
     const sessions = save.v015.m3gFishing[server.worldId][may].sessions;
     const original: FishingAuthoritySession = sessions[sessionId];
     const encounter = buildFishingEncounter({ ...original.encounter, seed: 13 }, original.encounter.depth,
-      PROGRESSION_FISH.find(({ sku }) => sku === 'carp_pond')!, ['relaxed']);
+      PROGRESSION_FISH.find(({ sku }) => sku === 'carp_pond')!, ['relaxed'], 20);
     sessions[sessionId] = { ...original, encounter };
   });
   const stored: FishingAuthoritySession = (await server.durable()).v015.m3gFishing[server.worldId][may].sessions[sessionId];
@@ -463,10 +469,57 @@ it('M3g awards one catch after its atomic save fails and the relay restarts', as
   const after = await server.read();
   expect(after.backpack[0]?.stack?.metadata).toEqual({ instanceId: 'm3g-rod', durability });
   expect(after.backpack[3]?.stack?.qty).toBe(1);
+  expect(after.coins).toBe(10_000 + resolved.body.data.receipt.outcome.catchPoints);
+  expect((await server.fish()).body.data.career).toMatchObject({ xp: 12, level: 1 });
   expect(after.backpack.find(({ stack }) => stack?.itemSku === 'carp_pond')?.stack?.qty).toBe(1);
   await server.restart();
   expect((await server.fish(checkpoint)).body.data.receipt).toEqual(resolved.body.data.receipt);
   expect((await server.fish(cast)).body.data.receipt).toEqual(resolved.body.data.receipt);
   expect((await server.read()).backpack).toEqual(after.backpack);
+  expect((await server.read()).coins).toBe(after.coins);
   expect((await server.fish()).body.data.journal.carp_pond.count).toBe(1);
+  expect((await server.call('/farm/ship', { lines: [{ sku: 'carp_pond', qty: 1, quality: 'normal' }] })).status).toBe(409);
+  expect((await server.read()).coins).toBe(after.coins);
+});
+
+
+it('V20 validates unlocks, charges the paid bait once, repairs the same rod and restores free gear after restart', async () => {
+  const server = await fixture({
+    0: stack(0, 'rod_deep', 1, { metadata: { instanceId: 'keep-me', durability: 148 * .65 } }),
+    1: stack(1, 'line_basic'),
+    2: stack(2, 'hook_standard'),
+  }, {}, undefined, true);
+  const requestId = (end: string) => 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee' + end;
+  const lock = { kind: 'tackle_buy', sku: 'rod_crafted', requestId: requestId('01') };
+  expect((await server.tackle(lock)).status).toBe(422);
+  await server.standByTackleCounter();
+  expect((await server.tackle(lock)).body.message).toContain('Cấp nghề 18');
+  const repair = { kind: 'tackle_repair', index: 0, stackId: 'fixture-0', requestId: requestId('02') };
+  expect((await server.tackle(repair)).status).toBe(200);
+  expect((await server.read()).coins).toBe(9832);
+  expect((await server.read()).backpack[0]?.stack?.metadata).toEqual({ instanceId: 'keep-me', durability: 148 });
+  await server.restart((save) => { save.v015.m3gFishing[server.worldId][may].career.xp = 180; });
+  await server.standByTackleCounter();
+  expect((await server.tackle(repair)).status).toBe(200);
+  expect((await server.read()).coins).toBe(9832);
+  const buy = { kind: 'tackle_buy', sku: 'bait_lure', requestId: requestId('03') };
+  expect((await server.tackle(buy)).status).toBe(200);
+  expect((await server.read()).coins).toBe(9752);
+  expect((await server.tackle(buy)).status).toBe(200);
+  expect((await server.read()).coins).toBe(9752);
+  expect((await server.tackle({ kind: 'tackle_buy', sku: 'rod_basic', requestId: requestId('04') })).status).toBe(200);
+  expect(qty(await server.read(), 'rod_basic')).toBe(1);
+  await server.standByFishingPond();
+  const cast = { kind: 'cast', castId: requestId('05'), location: 'meadow_pond', depth: 0, licensedBait: 'bait_lure',
+    gear: { rod: { index: 0, stackId: 'fixture-0' }, line: { index: 1, stackId: 'fixture-1' }, hook: { index: 2, stackId: 'fixture-2' } } };
+  expect((await server.fish({ ...cast, licensedBait: 'bait_deep' })).status).toBe(422);
+  const first = await server.fish(cast);
+  expect(first.status, JSON.stringify(first.body)).toBe(200);
+  expect((await server.fish(cast)).body.data.encounter.sessionId).toBe(first.body.data.encounter.sessionId);
+  expect((await server.read()).coins).toBe(9748);
+  const cancel = { kind: 'cancel', sessionId: first.body.data.encounter.sessionId };
+  expect((await server.fish(cancel)).status).toBe(200);
+  expect((await server.fish(cancel)).status).toBe(200);
+  expect((await server.read()).coins).toBe(9748);
+  expect((await server.read()).backpack[0]?.stack?.metadata).toEqual({ instanceId: 'keep-me', durability: 147.94 });
 });

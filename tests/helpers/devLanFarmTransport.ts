@@ -39,10 +39,10 @@ export async function farmTransport(root: string, worldId: string, userId: strin
     throw error;
   }
   let seq = 0;
-  async function standOnTile(tileX: number, tileY: number) {
+  async function standOnTile(tileX: number, tileY: number, mapId = 'farm') {
     const pong = waitFor(socket, 'pong');
     socket.send(JSON.stringify({ type: 'movement', packet: { worldId, userId, sessionId,
-      seq: ++seq, mapId: 'farm', facing: 'down', anim: 'idle',
+      seq: ++seq, mapId, facing: 'down', anim: 'idle',
       x: (tileX + 0.5) * 16, y: (tileY + 0.5) * 16 } }));
     socket.send(JSON.stringify({ type: 'ping', clientSentMonoMs: performance.now() }));
     await pong;

@@ -1,5 +1,6 @@
+import { FISHING_V20 } from './balanceV19';
 import type { FishingEncounter } from './encounter';
-import { FISHING_SIM_VERSION, MAX_FISHING_TICKS } from './encounter';
+import { fishingTickLimit, FISHING_HZ, FISHING_SIM_VERSION } from './encounter';
 import {
   createFishingState, fishingOutcome, isFishingTerminal, NEUTRAL_CONTROLS, stepFishing, STEER_SCALE,
   type FishingControls, type FishingOutcome, type FishingState,
@@ -7,6 +8,8 @@ import {
 
 /** Each change is applied before the indicated 1-based tick, then held. */
 export type FishingInputChange = readonly [tick: number, action: 0 | 1, x: number, y: number];
+
+export const fishingReplayLimit = (version: number) => version === FISHING_V20 ? 180 * FISHING_HZ : fishingTickLimit(version);
 
 export interface FishingReplay {
   readonly version: number;
@@ -31,10 +34,10 @@ export function fishingInputChange(tick: number, current: FishingControls, next:
 export function replayFishingState(
   encounter: FishingEncounter, replay: FishingReplay, elapsedTickBudget: number,
 ): FishingState | null {
-  if (!replay || (replay.version !== 7 && replay.version !== 8 && replay.version !== 9 && replay.version !== 10 && replay.version !== FISHING_SIM_VERSION) || encounter.version !== replay.version ||
+  if (!replay || (replay.version !== 7 && replay.version !== 8 && replay.version !== 9 && replay.version !== 10 && replay.version !== 11 && replay.version !== FISHING_SIM_VERSION) || encounter.version !== replay.version ||
       replay.sessionId !== encounter.sessionId || !Number.isSafeInteger(elapsedTickBudget) ||
       !Number.isInteger(replay.endTick) || replay.endTick < 1 ||
-      replay.endTick > Math.min(MAX_FISHING_TICKS, elapsedTickBudget) ||
+      replay.endTick > Math.min(fishingReplayLimit(encounter.version), elapsedTickBudget) ||
       !Array.isArray(replay.changes) || replay.changes.length > replay.endTick) return null;
 
   let last = 0;
@@ -42,7 +45,8 @@ export function replayFishingState(
   for (const change of replay.changes) {
     if (!validChange(change, last, replay.endTick)) return null;
     const [tick, action, x, y] = change;
-    if (!encounter.stages.includes('underwater') && (x !== NEUTRAL_CONTROLS.x || y !== NEUTRAL_CONTROLS.y)) return null;
+    if (!encounter.stages.includes('underwater') && !(encounter.version === FISHING_V20 && encounter.stages.includes('tracking'))
+      && (x !== NEUTRAL_CONTROLS.x || y !== NEUTRAL_CONTROLS.y)) return null;
     const next = { action: action === 1, x, y };
     if (!fishingInputChange(tick, previous, next)) return null;
     previous = next;
@@ -55,6 +59,7 @@ export function replayFishingState(
   for (let tick = 1; tick <= replay.endTick; tick++) {
     const change = replay.changes[index];
     if (change?.[0] === tick) {
+      if (encounter.version === FISHING_V20 && state.phase === 'fight' && state.activity?.mode === 'side' && change[3] !== NEUTRAL_CONTROLS.y) return null;
       controls = { action: change[1] === 1, x: change[2], y: change[3] };
       index++;
     }

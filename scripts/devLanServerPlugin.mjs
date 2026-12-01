@@ -607,6 +607,7 @@ export function createDevLanHandler({
     const nowMs = serverNow();
     const result = await module.runDevLanWorldFishing({ worldId, userId, nowMs, body: request,
       record, inventory, entries: ctx.catalog, position: ctx.position, placements: ctx.placements,
+      walletCoins: previous.wallets[worldId]?.coins ?? 0, tackleShop: ctx.route === '/fishing/tackle',
       conditions: () => {
         const conditions = getWorldConditions(worldId)?.(nowMs);
         if (!conditions) throw new RangeError('Đang tải giờ và thời tiết của ngôi nhà. Thử lại nhé.');
@@ -619,11 +620,12 @@ export function createDevLanHandler({
       delete legacy[worldId];
       db.v015 = { ...previous, inventory: legacy,
         physicalInventory: { ...previous.physicalInventory, [worldId]: result.inventory },
-        m3gFishing: { ...previous.m3gFishing, [worldId]: result.record } };
+        m3gFishing: { ...previous.m3gFishing, [worldId]: result.record },
+        wallets: { ...previous.wallets, [worldId]: { coins: result.coins } } };
       const previousVersions = db.worldStateVersions;
       const previousDomains = db.domainVersions;
       let inventoryVersion;
-      if (result.inventory !== oldInventory) {
+      if (result.inventory !== oldInventory || result.coins !== (previous.wallets[worldId]?.coins ?? 0)) {
         const domain = previousDomains[worldId];
         db.worldStateVersions = { ...previousVersions };
         db.domainVersions = { ...previousDomains, [worldId]: domain ? { ...domain } : undefined };
@@ -663,12 +665,13 @@ export function createDevLanHandler({
         sendJson(res, 404, { ok: false, code: 'NOT_FOUND', message: 'Hãy câu cá trực tiếp tại bờ nước.' });
         return true;
       }
-      if (route === '/fishing' && !worldFishingEnabled) return false;
-      if (route === '/fishing' && (!worldId || !isWorldMember(worldId, userId) || reqUrl.searchParams.get('worldId') !== worldId)) {
+      const m3gRoute = route === '/fishing' || route === '/fishing/tackle';
+      if (m3gRoute && !worldFishingEnabled) return false;
+      if (m3gRoute && (!worldId || !isWorldMember(worldId, userId) || reqUrl.searchParams.get('worldId') !== worldId)) {
         sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Bạn không thuộc ngôi nhà này.' });
         return true;
       }
-      if (route === '/fishing') {
+      if (m3gRoute) {
         if (req.method !== 'POST' && req.method !== 'GET') return false;
         if (req.method === 'POST') await getWorldAdminRules();
         try {
@@ -684,6 +687,10 @@ export function createDevLanHandler({
       if (worldFishingEnabled && db.v015.m3gFishing?.[worldId] && isWorldMember(worldId, userId)) {
         await applyPhysicalFishing(module, physicalContext, null);
         physicalContext.db = db;
+      }
+      if (worldFishingEnabled && route === '/farm/buy-seed' && module.isFishingTackleSku(body?.itemSku ?? body?.seedSku)) {
+        sendJson(res, 409, { ok: false, code: 'USE_TACKLE_COUNTER', message: 'Hãy mua từ mục Đồ câu tại Quầy dụng cụ.' });
+        return true;
       }
       if (route === '/inventory/physical-trade') {
         const partnerId = db.memberships[worldId]?.find((entry) => entry.userId !== userId)?.userId;

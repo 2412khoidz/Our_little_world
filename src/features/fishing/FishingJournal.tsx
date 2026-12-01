@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PROGRESSION_FISH } from '../../shared/fishing/progression/catalog';
 import { loadFishingAtlas } from './fishingAssets';
 
-export type FishingJournalEntries = Record<string, { count: number; firstAtMs: number }>;
+export type FishingJournalEntries = Record<string, { count: number; firstAtMs: number; maxCm?: number }>;
 
 export function FishingJournal({ entries }: { entries: FishingJournalEntries }) {
   const [open, setOpen] = useState(false);
@@ -28,7 +28,7 @@ export function FishingJournal({ entries }: { entries: FishingJournalEntries }) 
             backgroundImage: 'url(' + atlas.image.src + ')', backgroundSize: size.w * scale + 'px ' + size.h * scale + 'px',
             backgroundPosition: -art.x * scale + 'px ' + -art.y * scale + 'px',
           }} />}
-          {labelVi} × {entries[sku]?.count}
+          {labelVi} × {entries[sku]?.count}{entries[sku]?.maxCm ? ' · Kỷ lục ' + entries[sku]?.maxCm + ' cm' : ''}
         </li>;
       })}
     </ul>}

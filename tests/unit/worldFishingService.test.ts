@@ -67,9 +67,9 @@ it('persists a retried expiration without reserving new gear', async () => {
   const { repository, tx } = adapter();
   const request = cast();
   await applyWorldFishingRequest(repository, actor, request, clock);
-  const expired = await applyWorldFishingRequest(repository, actor, request, clock + 90_000);
+  const expired = await applyWorldFishingRequest(repository, actor, request, clock + 195_000);
   expect(expired.receipt).toMatchObject({ reason: 'expired', outcome: { quantity: 0, wear: .06 } });
-  expect(await applyWorldFishingRequest(repository, actor, request, clock + 91_000)).toEqual(expired);
+  expect(await applyWorldFishingRequest(repository, actor, request, clock + 196_000)).toEqual(expired);
   expect(tx.reserveCast).toHaveBeenCalledTimes(1);
   expect(tx.settle).toHaveBeenCalledTimes(1);
 });

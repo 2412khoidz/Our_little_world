@@ -5,23 +5,30 @@ import { creditPhysicalReward } from '../../shared/inventory/physicalInventoryLi
 import type { InventoryCatalogItem } from '../../shared/inventory/inventoryTypes';
 import type { FurniturePlacement } from '../../shared/types';
 import type { WorldConditions } from '../../shared/world/worldRules';
-import { BAITS, HOOKS, LINES, RODS } from '../../shared/fishing/progression/catalog';
+import { BAITS, HOOKS, LINES, RODS, type FishingLocation } from '../../shared/fishing/progression/catalog';
 import { FISHING_LURE_USES } from '../../shared/fishing/progression/baitUse';
-import type { FishingEncounter } from '../../shared/fishing/progression/encounter';
+import {
+  FISHING_SITE_LEVEL, FISHING_V20, INITIAL_FISHING_CAREER, fishingBaitFee, fishingCatchXp, fishingLevel, type FishingCareer,
+} from '../../shared/fishing/progression/career';
+import { applyFishingTackle, fishingTackleCommand, fishingTackleStatus, nearFishingCounter } from './fishingTackleService';
+import { fishingRodStats } from '../../shared/fishing/progression/balanceV19';
+import { FISHING_SIM_VERSION, type FishingEncounter } from '../../shared/fishing/progression/encounter';
 import { resolvePhysicalFishingLoadout } from './physicalFishingLoadout';
 import { fishingEnvironmentAt, resolveFishingSite, type FishingPosition } from './devLanFishingSite';
 import { resumeFishingSession, type FishingAuthoritySession } from './progressionAuthority';
 import { applyWorldFishingRequest, type FishingGearSelection, type WorldFishingTransaction } from './worldFishingService';
 
 type CastReceipt = NonNullable<ReturnType<WorldFishingTransaction['findCast']>>;
-type Reservation = { gear: FishingGearSelection; mapId: string; point: { x: number; y: number } };
-type JournalEntry = { count: number; firstAtMs: number };
+type Reservation = { gear: FishingGearSelection; mapId: string; point: { x: number; y: number }; baitFee?: number };
+type JournalEntry = { count: number; firstAtMs: number; maxCm?: number };
 type AnglerRecord = {
   currentId?: string;
   sessions: Record<string, FishingAuthoritySession>;
   casts: Record<string, CastReceipt>;
   reservations: Record<string, Reservation>;
   journal: Record<string, JournalEntry>;
+  career?: FishingCareer;
+  tackleReceipts?: Record<string, string>;
 };
 export type FishingWorldRecord = Record<string, AnglerRecord>;
 
@@ -33,12 +40,18 @@ export async function runDevLanWorldFishing(input: {
   record?: FishingWorldRecord; inventory: PhysicalInventory; entries: readonly InventoryCatalogItem[];
   position: FishingPosition | null; placements: readonly FurniturePlacement[];
   conditions: () => WorldConditions;
+  walletCoins?: number;
+  tackleShop?: boolean;
 }) {
   const { worldId, userId, nowMs } = input;
   const catalog = getPhysicalCatalog(input.entries);
   const source = input.record ?? {};
   let record = source;
   let inventory = input.inventory;
+  let coins = input.walletCoins ?? 0;
+  const careerEnabled = input.walletCoins !== undefined;
+  const tackleContext = (angler?: AnglerRecord) => ({ inventory, catalog, userId, coins,
+    career: angler?.career ?? INITIAL_FISHING_CAREER, journal: angler?.journal ?? {} });
   const committedPhases: ({ session: FishingAuthoritySession } & Pick<Reservation, 'mapId' | 'point'>)[] = [];
   const editAngler = (id: string, old?: AnglerRecord) => {
     if (record === source) record = { ...source };
@@ -73,11 +86,30 @@ export async function runDevLanWorldFishing(input: {
       if (consume) edit.take(bag, slot.index, released, 1);
     }
     if (outcome.fishSku && outcome.quantity) {
-      const fish = { id: edit.newId(), itemSku: outcome.fishSku, qty: outcome.quantity, quality: outcome.quality ?? 'normal' as const };
+      const v20 = careerEnabled && encounter.version === FISHING_V20;
+      const fish = { id: edit.newId(), itemSku: outcome.fishSku, qty: outcome.quantity, quality: outcome.quality ?? 'normal' as const,
+        ...(v20 ? { metadata: { fishingRewardPaid: true } } : {}) };
       const overflow = creditPhysicalReward(edit, fish);
       if (overflow && edit.insert(edit.edit('overflow'), overflow) !== overflow.qty) throw new Error('Không thể chuyển cá vào Đồ giữ hộ.');
       const previous = angler.journal[outcome.fishSku];
-      angler.journal[outcome.fishSku] = { count: (previous?.count ?? 0) + outcome.quantity, firstAtMs: previous?.firstAtMs ?? nowMs };
+      angler.journal[outcome.fishSku] = { count: (previous?.count ?? 0) + outcome.quantity, firstAtMs: previous?.firstAtMs ?? nowMs,
+        ...(v20 ? { maxCm: Math.max(previous?.maxCm ?? 0, encounter.sizeCm) } : {}) };
+      if (v20) {
+        const career = angler.career ?? INITIAL_FISHING_CAREER;
+        coins += outcome.catchPoints ?? 0;
+        angler.career = { ...career,
+          xp: career.xp + fishingCatchXp(encounter.fish, encounter.mode, encounter.stages.length, !previous),
+          modeCatches: { ...career.modeCatches, [encounter.mode]: (career.modeCatches[encounter.mode] ?? 0) + 1 },
+          locationCatches: { ...career.locationCatches, [encounter.location]: (career.locationCatches[encounter.location] ?? 0) + 1 },
+        };
+      }
+    }
+    if (careerEnabled && encounter.version === FISHING_V20 && (outcome.lineBroken || outcome.hookBroken)) {
+      const career = angler.career ?? INITIAL_FISHING_CAREER;
+      angler.career = { ...career, licenses: { ...career.licenses,
+        ...(outcome.lineBroken ? { [encounter.equipment.line]: true } : {}),
+        ...(outcome.hookBroken ? { [encounter.equipment.hook]: true } : {}),
+      } };
     }
     inventory = edit.finish();
     delete angler.reservations[sessionId];
@@ -98,13 +130,37 @@ export async function runDevLanWorldFishing(input: {
   }
 
   let data: unknown;
-  if (input.body === null) {
+  if (input.tackleShop) {
+    if (!careerEnabled) throw new RangeError('Quầy câu cá chưa được bật.');
+    if (input.body !== null) {
+      if (!nearFishingCounter(input.position)) throw new RangeError('Hãy đến gần Quầy dụng cụ.');
+      const command = fishingTackleCommand.parse(input.body);
+      const old = record[userId];
+      const key = JSON.stringify(command);
+      const previous = old?.tackleReceipts?.[command.requestId];
+      if (previous !== undefined && previous !== key) throw new RangeError('Mã giao dịch đã được dùng.');
+      if (previous === undefined) {
+        if (old?.currentId && !old.sessions[old.currentId]?.receipt) throw new RangeError('Hãy kết thúc lượt câu trước.');
+        const bought = applyFishingTackle(tackleContext(old), command);
+        const angler = editAngler(userId, old);
+        inventory = bought.inventory;
+        coins = bought.coins;
+        angler.career = bought.career;
+        angler.tackleReceipts = { ...old?.tackleReceipts, [command.requestId]: key };
+      }
+    }
+    data = fishingTackleStatus(tackleContext(record[userId]));
+  } else if (input.body === null) {
     const angler = record[userId];
     const current = angler?.currentId && angler.sessions[angler.currentId];
     const bag = readPhysicalContainer(inventory, 'backpack', userId);
     const owned = physicalSlots(bag);
     data = { session: current && !current.receipt ? snapshot(current) : null,
       journal: angler?.journal ?? {},
+      ...(careerEnabled ? { career: {
+        xp: angler?.career?.xp ?? 0, level: fishingLevel(angler?.career?.xp ?? 0), coins,
+        bait: (Object.keys(BAITS) as (keyof typeof BAITS)[]).filter((sku) => sku === 'bait_free_worm' || angler?.career?.licenses[sku]),
+      } } : {}),
       equipment: owned.filter(({ stack }) => [RODS, LINES, HOOKS, BAITS].some((items) => Object.hasOwn(items, stack.itemSku)))
         .map(({ index, stack }) => ({
           index, stackId: stack.id, sku: stack.itemSku, qty: stack.qty,
@@ -122,9 +178,17 @@ export async function runDevLanWorldFishing(input: {
         findCast: (id) => angler.casts[id] ?? null,
         findSession: (id) => angler.sessions[id] ?? null,
         reserveCast(cast) {
-          const { loadout, reservation } = resolvePhysicalFishingLoadout(inventory, userId, cast.gear);
-          const site = resolveFishingSite(input.position, nowMs, cast.location, RODS[loadout.rod].range, input.placements, cast.target, cast.depth);
-          staged = { gear: reservation, mapId: site.mapId, point: site.point };
+          const career = angler.career ?? INITIAL_FISHING_CAREER;
+          const required = FISHING_SITE_LEVEL[cast.location as FishingLocation];
+          if (careerEnabled && fishingLevel(career.xp) < required) throw new RangeError('Điểm câu mở ở cấp nghề ' + required + '.');
+          if (cast.licensedBait && (!careerEnabled || cast.gear.bait || (cast.licensedBait !== 'bait_free_worm' && !career.licenses[cast.licensedBait]))) {
+            throw new RangeError('Mồi câu chưa được mở khóa hoặc đã chọn hai loại mồi.');
+          }
+          const baitFee = cast.licensedBait ? fishingBaitFee(cast.licensedBait) : 0;
+          if (coins < baitFee) throw new RangeError('Chưa đủ xu cho mồi đã chọn.');
+          const { loadout, reservation } = resolvePhysicalFishingLoadout(inventory, userId, cast.gear, cast.licensedBait);
+          const site = resolveFishingSite(input.position, nowMs, cast.location, fishingRodStats(loadout.rod, FISHING_SIM_VERSION).range, input.placements, cast.target, cast.depth);
+          staged = { gear: reservation, mapId: site.mapId, point: site.point, baitFee };
           return { location: cast.location, depth: site.depth, environment: fishingEnvironmentAt(input.conditions()), equipment: loadout };
         },
         attachReservation(id) {
@@ -135,6 +199,7 @@ export async function runDevLanWorldFishing(input: {
             container.slots[slot.index] = { ...stack, metadata: { ...stack.metadata, reserved: true, fishingSessionId: id } };
           }
           inventory = edit.finish();
+          coins -= staged.baitFee ?? 0;
           angler.reservations[id] = staged;
           angler.currentId = id;
         },
@@ -155,5 +220,5 @@ export async function runDevLanWorldFishing(input: {
       });
     } }, { worldId, anglerId: userId }, input.body, nowMs);
   }
-  return { data, record, inventory, committedPhases };
+  return { data, record, inventory, committedPhases, coins };
 }

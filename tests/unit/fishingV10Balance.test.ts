@@ -53,7 +53,7 @@ describe('v10 balance in world fishing', () => {
       for (const depth of [.125, .43]) {
         for (let seed = 0; seed < 128; seed++) {
           const base = context(location, seed);
-          const { version, fish } = generateFishingEncounter(base, { location, depth });
+          const { version, fish } = generateFishingEncounter(base, { location, depth }, 11);
           expect(version).toBe(11);
           expect(['common', 'uncommon']).toContain(fish.rarity);
         }

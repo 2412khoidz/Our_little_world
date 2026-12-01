@@ -1,3 +1,4 @@
+import { FISHING_TACKLE_ECONOMY } from '../shared/fishing/progression/career';
 import { FISHING_SHOP_LIST } from '../shared/fishing/fishingShop';
 import { claimStarterTools, pendingStarterTools } from './devLanStarterTools';
 import type { OrchardState } from '../shared/farming/orchard';
@@ -8,6 +9,7 @@ import type { FurniturePlacement, MapId } from '../shared/types';
 import { z } from 'zod';
 import { physicalHasKibble } from './devLanPhysicalGameplay';
 export { isPhysicalGameplayRoute, preparePhysicalGameplay } from './devLanPhysicalGameplay';
+export const isFishingTackleSku = (value: unknown) => typeof value === 'string' && Object.hasOwn(FISHING_TACKLE_ECONOMY, value);
 export { runDevLanWorldFishing } from './fishing/devLanWorldFishing';
 import { canReachHomeStorage } from '../shared/interaction/mainGameWorldAnchors';
 import type { FarmShippingMeta } from '../shared/farming/farmShipping';

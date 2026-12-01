@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PackageCheck, Plus, Trash2 } from 'lucide-react';
-import { FISHING_SHOP_LIST, findFishingShopItem } from '../../shared/fishing/fishingShop';
 import { computeSellPriceBp, getItem, requireItem } from '../../shared/economy/catalogConfig';
 import { resolveCanonicalFishBySku } from '../../shared/donor/fishing/canonicalFishRegistry';
 import { getCropDefinition } from '../../shared/farming/crops';
@@ -24,6 +23,8 @@ import { NuvoraShopSeedRow } from './NuvoraShopSeedRow';
 import { NuvoraShopGrid } from './NuvoraShopGrid';
 import '../inventory/nuvora/nuvoraInventorySkin.css';
 
+const FishingTackleShop = import.meta.env.DEV ? lazy(() => import('../fishing/FishingTackleShop')) : null;
+
 export interface FarmEconomyPanelProps {
   walletCoins: number;
   inventory: InventorySnapshot | null;
@@ -31,7 +32,8 @@ export interface FarmEconomyPanelProps {
   farmClockContext?: FarmWorldClockFarmContext | null;
   mode: 'shop' | 'shipping';
   shopKind?: FarmShopKind;
-  showFishingGear?: boolean;
+  fishingWorldId?: string;
+  onFishingShopChanged?: (coins: number) => void;
   onBuyStoreItem: (itemSku: string, qty: number) => Promise<void>;
   onShip: (sku: string, qty: number, quality: 'normal' | 'silver' | 'gold') => Promise<void>;
   onClose: () => void;
@@ -104,13 +106,13 @@ export function FarmEconomyPanel({
   farmClockContext,
   mode,
   shopKind = 'seed',
-  showFishingGear = false,
+  fishingWorldId,
+  onFishingShopChanged,
   onBuyStoreItem,
   onShip,
   onClose,
 }: FarmEconomyPanelProps) {
   const shopMeta = farmShopMetaForKind(shopKind);
-  const tackle = showFishingGear && shopKind === 'tool' ? FISHING_SHOP_LIST : [];
   const title = mode === 'shop' ? shopMeta.titleVi : 'Thùng giao hàng';
 
   const [shopCategory, setShopCategory] = useState<'default' | FarmShopCategoryId>('default');
@@ -343,11 +345,8 @@ export function FarmEconomyPanel({
           <NuvoraShopGrid
             busy={busy}
             quantity={buyQty}
-            cells={[...new Set([...farmShopSkusForKind(shopKind), ...tackle.map(({ sku }) => sku)])]
+            cells={farmShopSkusForKind(shopKind)
               .map((itemSku) => {
-                const gear = tackle.length ? findFishingShopItem(itemSku) : undefined;
-                if (gear) return { sku: itemSku, nameVi: gear.nameVi, price: gear.buyPrice, noteVi: gear.shopNote,
-                  disabled: walletCoins < gear.buyPrice * buyQty || (gear.purpose === 'tool' && buyQty !== 1) };
                 try {
                   const def = requireItem(itemSku);
                   const price = def.storeBuy ?? 0;
@@ -365,6 +364,10 @@ export function FarmEconomyPanel({
               .filter((c): c is NonNullable<typeof c> => c !== null)}
             onBuy={(sku) => void onBuyStoreItem(sku, buyQty)}
           />
+        )}
+
+        {FishingTackleShop && fishingWorldId && onFishingShopChanged && mode === 'shop' && shopKind === 'tool' && (
+          <Suspense fallback={<p>Đang tải đồ câu…</p>}><FishingTackleShop worldId={fishingWorldId} onChanged={onFishingShopChanged} /></Suspense>
         )}
 
         {mode === 'shipping' && (

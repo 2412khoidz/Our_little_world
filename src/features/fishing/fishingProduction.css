@@ -33,3 +33,13 @@
   .m3g-fishing { grid-template-columns: minmax(0, 1.45fr) minmax(175px, 1fr); align-items: start; }
   .m3g-fishing__controls { align-self: center; }
 }
+
+.m3g-fishing[data-side="true"] canvas[data-side-scene] { touch-action: none; }
+.m3g-fishing__side-pad { display: flex; gap: 8px; }
+.m3g-fishing__side-pad button { flex: 1; touch-action: none; min-height: 44px; background: #f4d399; border: 2px solid #815b3e; border-radius: 6px; }
+.m3g-fishing__side-pad button:active { background: #e6b977; }
+.m3g-fishing__action[hidden] { display: none; }
+.m3g-fishing__meter[data-surge="true"] { overflow: hidden; background: #352a26; }
+.m3g-fishing__meter[data-surge="true"] b { inset-inline-start: 0; width: 100%; background: linear-gradient(90deg, #8cb385, #e0c571 67%, #d96e5a 88%, #9b3d39); clip-path: inset(0 calc(100% - var(--tension, 0%)) 0 0); }
+.m3g-fishing__rare-bite { position: absolute; inset: 34% 17% auto; padding: 8px; color: #ffedbf; border: 2px solid #dbaf66; background: #49312b; text-align: center; pointer-events: none; }
+.m3g-fishing__catch canvas[data-trophy] { width: min(100%, 160px); margin-inline: auto; }

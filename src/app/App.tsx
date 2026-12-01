@@ -4072,7 +4072,12 @@ function MainCoupleApp({
             <FarmEconomyPanel
               mode={activeModal === 'farm_market' ? 'shop' : 'shipping'}
               shopKind={farmShopKind}
-              showFishingGear={donorLanPlayable && Boolean(backend.inventory?.physical)}
+              fishingWorldId={donorLanPlayable && backend.inventory?.physical ? worldId ?? undefined : undefined}
+              onFishingShopChanged={(coins) => {
+                setFarmWalletCoins(coins);
+                if (worldId) void refreshInventorySnapshot(worldId);
+                gameAudio.playSfx('shop_buy');
+              }}
               walletCoins={farmWalletCoins}
               inventory={inventorySnapshot}
               busy={farmBusy}

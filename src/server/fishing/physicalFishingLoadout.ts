@@ -7,7 +7,7 @@ import { FISHING_SIM_VERSION } from '../../shared/fishing/progression/encounter'
 import type { FishingGearSelection } from './worldFishingService';
 
 /** Resolve a proposed selection against the same locked snapshot used to stage the reservation. */
-export function resolvePhysicalFishingLoadout(state: PhysicalInventory, anglerId: string, selected: FishingGearSelection) {
+export function resolvePhysicalFishingLoadout(state: PhysicalInventory, anglerId: string, selected: FishingGearSelection, licensedBait?: FishingLoadout['bait']) {
   const bag = readPhysicalContainer(state, 'backpack', anglerId);
 
   function resolveSku<C extends object>(slot: FishingGearSelection['rod'], catalog: C) {
@@ -21,19 +21,19 @@ export function resolvePhysicalFishingLoadout(state: PhysicalInventory, anglerId
   const rod = resolveSku(selected.rod, RODS);
   const line = resolveSku(selected.line, LINES);
   const hook = resolveSku(selected.hook, HOOKS);
-  if (!selected.bait) throw new RangeError('Chưa có mồi trong Ba lô. Nhận mồi khởi đầu ở nhà hoặc mua tại Quầy dụng cụ.');
-  const bait = resolveSku(selected.bait, BAITS);
+  if (!selected.bait && !licensedBait) throw new RangeError('Chưa có mồi trong Ba lô.');
+  const bait = selected.bait ? resolveSku(selected.bait, BAITS) : undefined;
   const durability = rod.stack.metadata?.durability ?? RODS[rod.sku].maximum;
   if (rod.stack.qty !== 1 || !Number.isFinite(durability) || durability <= 0 || durability > RODS[rod.sku].maximum) {
     throw new RangeError('Cần câu đã hỏng hoặc có tình trạng không hợp lệ.');
   }
   if (RODS[rod.sku].power < LINES[line.sku].minimumPower) throw new RangeError('Dây câu này cần cần chịu lực tốt hơn.');
-  const charge = fishingBaitCharge(bait.sku, FISHING_SIM_VERSION);
-  if ((charge.baitUnits || charge.baitWear) && (bag.locked[selected.bait.index] || bait.stack.favorite)) {
+  const charge = bait && fishingBaitCharge(bait.sku, FISHING_SIM_VERSION);
+  if (selected.bait && bait && (charge?.baitUnits || charge?.baitWear) && (bag.locked[selected.bait.index] || bait.stack.favorite)) {
     throw new RangeError('Hãy mở khóa mồi câu trong ba lô trước khi dùng.');
   }
 
-  if (charge.baitWear) {
+  if (bait && charge?.baitWear) {
     const uses = bait.stack.metadata?.durability ?? FISHING_LURE_USES;
     if (bait.stack.qty !== 1 || !Number.isInteger(uses) || uses < 1 || uses > FISHING_LURE_USES) {
       throw new RangeError('Mồi giả đã hết lượt hoặc có tình trạng không hợp lệ.');
@@ -41,7 +41,7 @@ export function resolvePhysicalFishingLoadout(state: PhysicalInventory, anglerId
   }
 
   const loadout: FishingLoadout = {
-    rod: rod.sku, line: line.sku, hook: hook.sku, bait: bait.sku,
+    rod: rod.sku, line: line.sku, hook: hook.sku, bait: bait?.sku ?? licensedBait!,
     rodInstanceId: rod.stack.metadata?.instanceId ?? rod.stack.id, durability,
   };
   // Retain slot and stack identity for later release, breakage or debit.

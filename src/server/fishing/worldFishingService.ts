@@ -3,8 +3,10 @@ import {
   applyFishingCheckpoint, cancelFishingSession, FISHING_CAST_COOLDOWN_MS, resumeFishingSession, startFishingSession,
   type FishingAuthoritySession,
 } from './progressionAuthority';
-import { FISHING_LOCATIONS } from '../../shared/fishing/progression/catalog';
-import { MAX_FISHING_TICKS, type FishingCastContext, type FishingEncounter } from '../../shared/fishing/progression/encounter';
+import { BAITS, FISHING_LOCATIONS } from '../../shared/fishing/progression/catalog';
+import type { FishingCastContext, FishingEncounter } from '../../shared/fishing/progression/encounter';
+import { FISHING_SIM_VERSION } from '../../shared/fishing/progression/encounter';
+import { fishingReplayLimit } from '../../shared/fishing/progression/replay';
 import { STEER_SCALE, type FishingState } from '../../shared/fishing/progression/engine';
 
 type Actor = Pick<FishingCastContext, 'worldId' | 'anglerId'>;
@@ -14,12 +16,13 @@ type Receipt = NonNullable<FishingAuthoritySession['receipt']>;
 const slot = z.strictObject({ index: z.number().int().nonnegative(), stackId: z.string().min(1).max(128) });
 const location = z.enum(Object.keys(FISHING_LOCATIONS) as [keyof typeof FISHING_LOCATIONS, ...(keyof typeof FISHING_LOCATIONS)[]]);
 const id = z.uuid({ version: 'v4' });
-const tick = z.number().int().min(1).max(MAX_FISHING_TICKS);
+const tick = z.number().int().min(1).max(fishingReplayLimit(FISHING_SIM_VERSION));
 const coordinate = z.number().int().min(0).max(STEER_SCALE);
 const requestSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cast'), castId: id, location, depth: z.number().min(0).max(1),
     target: z.strictObject({ x: z.number().int().nonnegative(), y: z.number().int().nonnegative() }).optional(),
-    gear: z.strictObject({ rod: slot, line: slot, hook: slot, bait: slot.optional() }) }),
+    gear: z.strictObject({ rod: slot, line: slot, hook: slot, bait: slot.optional() }),
+    licensedBait: z.enum(Object.keys(BAITS) as [keyof typeof BAITS, ...(keyof typeof BAITS)[]]).optional() }),
   z.strictObject({ kind: z.literal('checkpoint'), sessionId: id, throughTick: tick,
     changes: z.array(z.tuple([tick, z.union([z.literal(0), z.literal(1)]), coordinate, coordinate])).max(96) }),
   z.strictObject({ kind: z.literal('resume'), sessionId: id }),

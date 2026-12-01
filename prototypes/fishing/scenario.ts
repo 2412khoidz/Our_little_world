@@ -10,7 +10,7 @@ export function createFishingScenarioForDev(
   if (!import.meta.env.DEV) throw new Error('Fishing debug overrides are development-only');
   const { mode, depth, ...context } = request;
   const fish = PROGRESSION_FISH.find((entry) => entry.sku === sku && entry.habitat.includes(context.location)
-    && getCompatibleModes(entry, context.location).includes(mode));
+    && getCompatibleModes(entry, context.location, 11).includes(mode));
   if (!fish) throw new RangeError('Unknown fixture fish or mode for this location');
   return buildFishingEncounter(context, depth, fish, [mode, ...followUps], version);
 }

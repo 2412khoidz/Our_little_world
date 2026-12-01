@@ -1,11 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fishingBaitCharge } from '../../shared/fishing/progression/baitUse';
 import {
-  clamp, FISHING_HZ, MAX_FISHING_TICKS, generateFishingEncounter, parseFishingCastIntent,
+  clamp, FISHING_HZ, generateFishingEncounter, parseFishingCastIntent,
   type FishingCastContext, type FishingEncounter,
 } from '../../shared/fishing/progression/encounter';
 import { createFishingState, fishingOutcome, NEUTRAL_CONTROLS, stepFishing, type FishingOutcome, type FishingState } from '../../shared/fishing/progression/engine';
-import { replayFishingState, type FishingInputChange } from '../../shared/fishing/progression/replay';
+import { FISHING_V20 } from '../../shared/fishing/progression/balanceV19';
+import { fishingReplayLimit, replayFishingState, type FishingInputChange } from '../../shared/fishing/progression/replay';
 
 type ServerCastContext = Omit<FishingCastContext, 'seed' | 'sessionId'>;
 type FishingActor = Pick<FishingCastContext, 'worldId' | 'anglerId'>;
@@ -55,6 +56,7 @@ function settle(session: FishingAuthoritySession, reason: SettlementReceipt['rea
         fishSku: result?.fishSku ?? null,
         quantity: result?.quantity ?? 0,
         ...(result?.quality ? { quality: result.quality } : {}),
+        ...(result?.catchPoints ? { catchPoints: result.catchPoints } : {}),
         ...fishingBaitCharge(encounter.equipment.bait, encounter.version),
         lineBroken: result?.lineBroken ?? false,
         hookBroken: result?.hookBroken ?? false,
@@ -99,7 +101,7 @@ export function resumeFishingSession(
 ): FishingAuthoritySession {
   assertActor(actor, current);
   if (sessionId !== current.encounter.sessionId) throw new RangeError('Fishing session ID mismatch');
-  return nowMs >= current.openedAtMs + SESSION_LEASE_MS ? settle(current, 'expired') : current;
+  return nowMs >= current.openedAtMs + (current.encounter.version === FISHING_V20 ? 195_000 : SESSION_LEASE_MS) ? settle(current, 'expired') : current;
 }
 
 export interface FishingCheckpoint {
@@ -122,7 +124,7 @@ export function applyFishingCheckpoint(
   const checkpoint = rawCheckpoint as FishingCheckpoint;
   const current = resumeFishingSession(actor, session, checkpoint.sessionId, nowMs);
   if (current.receipt) return current;
-  if (!Array.isArray(checkpoint.changes) || checkpoint.changes.length > MAX_FISHING_TICKS ||
+  if (!Array.isArray(checkpoint.changes) || checkpoint.changes.length > fishingReplayLimit(current.encounter.version) ||
       !Number.isInteger(checkpoint.throughTick) || checkpoint.throughTick < 1 ||
       checkpoint.changes.some((change) => !Array.isArray(change) || !Number.isInteger(change[0]))) {
     throw new RangeError('Invalid fishing checkpoint');
@@ -137,7 +139,7 @@ export function applyFishingCheckpoint(
   }
   if (checkpoint.changes.some((change) => change[0] <= current.state.tick)) throw new RangeError('Fishing checkpoint rewrites known input');
   const changes = [...current.replay, ...checkpoint.changes];
-  const elapsed = clamp(1 + Math.floor((nowMs - current.openedAtMs) * FISHING_HZ / 1000), 0, MAX_FISHING_TICKS);
+  const elapsed = clamp(1 + Math.floor((nowMs - current.openedAtMs) * FISHING_HZ / 1000), 0, fishingReplayLimit(current.encounter.version));
   const state = replayFishingState(current.encounter, {
     version: current.encounter.version, sessionId: checkpoint.sessionId, endTick: checkpoint.throughTick, changes,
   }, elapsed);

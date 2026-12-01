@@ -14,6 +14,7 @@ const fightLabels = {
   dive: 'Cá lặn sâu', exhaustion: 'Cá thấm mệt', recovery: 'Cá hồi sức', final: 'Cá vùng lần cuối',
 };
 const failures = {
+  gear_overload: 'Bộ câu quá tải.', depth_limit: 'Lưỡi câu không tới độ sâu của cá.',
   slack: 'Dây chùng, cá đã tuột.', line_snap: 'Dây câu đã đứt.', hook_failure: 'Lưỡi câu bị hỏng.',
   rod_break: 'Cần câu đã gãy.', early_hook: 'Cá mới rỉa mồi.', missed_bite: 'Bạn lỡ nhịp cá cắn.',
   maneuver_escape: 'Cá vùng thoát sau hai lần hụt nhịp.', spooked: 'Cá hoảng và bơi đi.', lost_tracking: 'Cá giũ được lưỡi câu.', missed_timing: 'Bạn lỡ nhịp kéo.', timeout: 'Lượt câu đã hết giờ.',
@@ -88,6 +89,28 @@ export function fishingHud(encounter: FishingEncounter, state: FishingState): Fi
             meter: { label: 'Vị trí cá', value: fish, low: center - width / 2, high: center + width / 2 }, progress,
             ...(warning ? { overload: escapeRisk, overloadLabel: 'Nguy cơ tuột cá' } : {}) };
         }
+        case 'side': {
+          const q = activity.state;
+          const risk = Math.max(q.risk, q.load, q.gripLoss);
+          const cue = q.load > .45 ? 'Cần quá yếu · Quá tải!' : q.gripLoss > .65 ? 'Lưỡi câu sắp tuột · Ghìm đúng hướng!'
+            : q.risk > .78 ? 'Cá sắp thoát!' : q.stale ? 'Đổi hướng ghìm theo cá!' : q.near ? 'Tránh rong đá!'
+            : q.warning ? 'Cá sắp đổi hướng…' : q.dir < 0 ? 'Cá lao trái · Ghìm phải' : 'Cá lao phải · Ghìm trái';
+          return { cue, action: 'Ghìm trái / phải', disabled: true, meter: null, progress: q.progress, stamina: q.stamina,
+            overload: risk, overloadLabel: q.load > Math.max(q.risk, q.gripLoss) ? 'Quá tải cần' : 'Nguy cơ tuột cá' };
+        }
+        case 'surge': {
+          const q = activity.state;
+          const value = clamp(q.tension / 100);
+          const cue = q.overload > .65 ? 'Dụng cụ đang quá tải!' : q.shock > .65 ? 'Cá giũ lưỡi · Nhả dây khi vùng!'
+            : q.slack > .60 ? 'Dây quá chùng · Thu dây!' : value > .75 ? 'Quá căng! Thả dây'
+            : q.surge === 'active' ? 'Cá vùng! Thả dây' : q.surge === 'telegraph' ? 'Cá sắp giật…'
+            : q.fatigue >= 1 ? 'Cá đã mệt · Cuốn dây' : 'Cuốn dây';
+          return { cue, action: state.controls.action ? 'Đang cuốn · Thả để nhả dây' : 'Giữ để cuốn dây', disabled: false,
+            meter: { label: 'Độ căng dây', value }, stamina: 1 - q.fatigue,
+            progress: clamp(q.progress / 100), overload: Math.max(q.overload, q.slack, q.shock),
+            overloadLabel: q.shock > Math.max(q.overload, q.slack) ? 'Nguy cơ tuột lưỡi'
+              : q.overload > q.slack ? 'Quá tải dụng cụ' : 'Dây chùng' };
+        }
         case 'tension': {
           const { tension, low, high, fight, zone, progress, stamina, lineLoad, slackRisk } = activity.state;
           const hookWarning = encounter.version >= 9 && slackRisk >= FISHING_V9.warningRisk && zone === 'slack';
@@ -95,9 +118,18 @@ export function fishingHud(encounter: FishingEncounter, state: FishingState): Fi
             action: 'Giữ để cuốn dây', disabled: false, meter: { label: 'Độ căng dây', value: tension, low, high },
             progress, stamina, overload: hookWarning ? slackRisk : lineLoad, ...(hookWarning ? { overloadLabel: 'Nguy cơ tuột cá' } : {}) };
         }
-        case 'underwater': return { cue: activity.state.latched ? 'Đưa cá lên mặt nước'
+        case 'underwater': {
+          const dive = activity.state;
+          if (dive.liftWork !== undefined && dive.latched) return {
+            cue: dive.hardPull ? 'Kéo từng nhịp ngắn · Dây đang căng' : (dive.strain ?? 0) > .55 ? 'Dừng nâng · Để cá dịu'
+              : (dive.liftWork ?? 0) >= 1 ? 'Đưa cá lên mặt nước' : 'Nâng cá từ từ',
+            action: 'Rê để nâng cá', disabled: true, meter: null, progress: dive.liftWork,
+            overload: Math.max(dive.strain ?? 0, dive.tackleLoad ?? 0), overloadLabel: 'Sức căng khi nâng',
+          };
+          return { cue: activity.state.latched ? 'Đưa cá lên mặt nước'
           : (activity.state.wariness ?? 0) >= FISHING_V9.warningRisk ? 'Cá cảnh giác · Lia lưỡi chậm lại' : 'Dẫn lưỡi đến cá',
           action: 'Kéo trên mặt nước hoặc dùng phím mũi tên', disabled: true, meter: null, progress: activity.state.capture };
+        }
       }
     }
   }
@@ -106,6 +138,7 @@ export function fishingHud(encounter: FishingEncounter, state: FishingState): Fi
 export function fishingSound(previous: FishingState, current: FishingState): GameSfxName | 'catch' | null {
   if (current.maneuver && !previous.maneuver) return 'water';
   if (previous.phase === current.phase) {
+    if (current.activity?.mode === 'surge' && previous.activity?.mode === 'surge' && current.activity.state.surge === 'active' && previous.activity.state.surge !== 'active') return 'water';
     if (current.activity?.mode === 'tension' && previous.activity?.mode === 'tension') {
       if (current.activity.state.zone === 'overload' && previous.activity.state.zone !== 'overload') return 'fail';
       if (current.activity.state.fight.phase === 'struggle' && previous.activity.state.fight.phase !== 'struggle') return 'water';

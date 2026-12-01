@@ -1,5 +1,7 @@
 import { BAITS, HOOKS, LINES, RODS, type FishingLoadout, type FishingMode, type ProgressionFish } from './catalog';
 
+import { fishingRodStats } from './balanceV19';
+
 export const FISHING_V9 = {
   trackingWidthScale: 1.16,
   tensionWidthScale: 1.16,
@@ -36,7 +38,7 @@ export function fishingTackleEligible(fish: ProgressionFish, equipment: FishingT
   if (fish.rarity === 'common' || fish.rarity === 'uncommon') return true;
   const rule = FISHING_V9_ELIGIBILITY[fish.sku];
   if (!rule) return false;
-  const rod = RODS[equipment.rod];
+  const rod = fishingRodStats(equipment.rod, version);
   const line = LINES[equipment.line];
   const hook = HOOKS[equipment.hook];
   return rod.power >= rule.power && rod.range >= (rule.range ?? 0) && line.capacity >= (rule.line ?? 0)

@@ -82,7 +82,7 @@ describe('World fishing v9', () => {
       const weights = getFishingSpeciesWeights(base, .31);
       expect(weights.some(({ weight }) => weight > 0)).toBe(true);
       expect(weights.filter(({ value }) => ['rare', 'epic', 'legendary'].includes(value.rarity)).every(({ weight }) => weight === 0)).toBe(true);
-      for (let seed = 0; seed < 256; seed++) seen.add(generateFishingEncounter({ ...base, seed }, { location, depth: .31 }).mode);
+      for (let seed = 0; seed < 256; seed++) seen.add(generateFishingEncounter({ ...base, seed }, { location, depth: .31 }, 9).mode);
     }
     expect([...seen].sort()).toEqual(['precision', 'relaxed', 'tension', 'tracking', 'underwater']);
     expect(fishingTackleEligible(fishWithSku('fish_golden_koi'), deep)).toBe(true);

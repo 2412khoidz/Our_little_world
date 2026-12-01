@@ -72,7 +72,7 @@ describe('M3g isolated authority boundary', () => {
       durability: canceled.receipt!.outcome.remainingDurability } }, cast, canceled, now + 4500);
     expect(next.encounter.sessionId).not.toBe(id);
     expect(next.encounter.equipment.durability).toBeLessThan(canceled.receipt!.outcome.remainingDurability);
-    const expired = resumeFishingSession(starter, next, next.encounter.sessionId, now + 100_000);
+    const expired = resumeFishingSession(starter, next, next.encounter.sessionId, now + 200_000);
     expect(expired.receipt?.reason).toBe('expired');
     expect(expired.receipt?.outcome.wear).toBe(next.castWear);
   });

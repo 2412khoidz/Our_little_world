@@ -4,6 +4,7 @@ import { gameEventBus } from '../../game/eventBus';
 import { createFishingCastId } from '../../shared/fishing/fishingCastId';
 import { BAITS, FISHING_LOCATIONS, PROGRESSION_FISH, type FishingLocation } from '../../shared/fishing/progression/catalog';
 import { fishingTackleEligible, type FishingTackle } from '../../shared/fishing/progression/balanceV9';
+import { FISHING_SITE_LEVEL, fishingBaitFee } from '../../shared/fishing/progression/career';
 import { FISHING_DT, FISHING_SIM_VERSION } from '../../shared/fishing/progression/encounter';
 import { isFishingTerminal, stepFishing } from '../../shared/fishing/progression/engine';
 import { fishingInputChange, type FishingInputChange } from '../../shared/fishing/progression/replay';
@@ -17,7 +18,8 @@ import { FishingJournal, type FishingJournalEntries } from './FishingJournal';
 import { FishingEquipmentPicker } from './FishingEquipmentPicker';
 import { chooseGear, gearOptions,
   type EquipmentItem, type FishingSlot as Slot, type GearKind } from './fishingEquipment';
-type Setup = { session: WorldFishingSnapshot | null; equipment: EquipmentItem[]; journal: FishingJournalEntries };
+type Setup = { session: WorldFishingSnapshot | null; equipment: EquipmentItem[]; journal: FishingJournalEntries;
+  career?: { xp: number; level: number; coins: number; bait: (keyof typeof BAITS)[] } };
 type Props = {
   worldId: string; spot: FishingLocation; avatar: AvatarConfig; facing: Facing8;
   onClose: () => void; onInventoryRefresh: (worldId: string) => Promise<void>;
@@ -75,7 +77,11 @@ function ActiveFishing({ initial, props }: { initial: WorldFishingSnapshot; prop
           if (next.action) pressed.current = false;
           const change = fishingInputChange(state.current.tick + 1, state.current.controls, next);
           if (change) unacked.current.push(change);
+          const previousMode = state.current.activity?.mode;
           state.current = stepFishing(state.current, encounter, next);
+          if (previousMode === 'underwater' && state.current.activity?.mode !== 'underwater') {
+            controls.current = { ...controls.current, x: 128, y: 23 };
+          }
           if (!isFishingTerminal(state.current)) displayed.current = state.current;
           elapsed -= FISHING_DT;
         }
@@ -96,7 +102,9 @@ function ActiveFishing({ initial, props }: { initial: WorldFishingSnapshot; prop
             receipt.current = reply.receipt;
             if (reply.receipt.reason === 'finished') {
               displayed.current = reply.state;
-              if (live && reply.receipt.outcome.baitUnits) {
+              if (live && reply.receipt.outcome.catchPoints) {
+                setNotice('Đã nhận ' + reply.receipt.outcome.catchPoints + ' xu.');
+              } else if (live && reply.receipt.outcome.baitUnits) {
                 setNotice('Đã dùng 1 ' + BAITS[encounter.equipment.bait].name.toLocaleLowerCase('vi') + '.');
               } else if (live && reply.receipt.outcome.baitWear) setNotice('Mồi giả đã hao 1 lượt.');
             } else if (live) setNotice('Lượt câu đã hết hạn.');
@@ -114,6 +122,7 @@ function ActiveFishing({ initial, props }: { initial: WorldFishingSnapshot; prop
   const release = () => {
     pressed.current = false;
     controls.current.action = false;
+    if (state.current.activity?.mode === 'side') controls.current = { ...controls.current, x: 128, y: 23 };
     if (state.current.activity?.mode === 'underwater') {
       const { hook } = state.current.activity.state;
       controls.current.x = Math.round(hook.x * 255);
@@ -143,7 +152,8 @@ function ActiveFishing({ initial, props }: { initial: WorldFishingSnapshot; prop
   return <FishingProductionView encounter={encounter} avatar={avatar} facing={facing} readState={() => displayed.current}
     statusMessage={notice} onAction={(held) => { if (held && !controls.current.action) pressed.current = true; controls.current.action = held; }}
     onAim={(x, y) => {
-      if (state.current.activity?.mode === 'underwater') controls.current = { ...controls.current, x, y };
+      const mode = state.current.activity?.mode;
+      if (mode === 'underwater' || mode === 'side') controls.current = { ...controls.current, x, y: mode === 'side' ? 23 : y };
     }} onRelease={release} onCancel={cancel} onClose={() => { void (closeOperation.current ?? Promise.resolve()).finally(onClose); }} />;
 }
 
@@ -170,7 +180,11 @@ export default function DevLanFishingModal(props: Props) {
   useEffect(() => gameEventBus.on('cmd:fishing-close', () => {
     if (!busy && !session) onClose();
   }), [busy, session, onClose]);
-  const equipment = setup?.equipment ?? [];
+  const licensed = setup?.career?.bait ?? [];
+  const paidBait = licensed.map((sku): EquipmentItem => ({
+    index: -1, stackId: 'bait-license-' + sku, sku, quality: 'normal', qty: 1, reserved: false, protected: false,
+  }));
+  const equipment = [...(setup?.equipment ?? []), ...paidBait];
   const options = {
     rod: gearOptions('rod', equipment), line: gearOptions('line', equipment),
     hook: gearOptions('hook', equipment), bait: gearOptions('bait', equipment),
@@ -178,7 +192,10 @@ export default function DevLanFishingModal(props: Props) {
   const rod = chooseGear(options.rod, selected.rod);
   const line = chooseGear(options.line, selected.line, rod);
   const hook = chooseGear(options.hook, selected.hook);
-  const bait = chooseGear(options.bait, selected.bait);
+  const baitChoices = options.bait.filter((item) => item.index >= 0 || fishingBaitFee(item.sku as keyof typeof BAITS) <= (setup?.career?.coins ?? 0));
+  const defaultBait = selected.bait ?? (licensed.includes('bait_free_worm') ? 'bait-license-bait_free_worm' : undefined);
+  const bait = chooseGear(baitChoices, defaultBait);
+  const levelLocked = setup?.career && setup.career.level < FISHING_SITE_LEVEL[spot];
   const baitSpec = bait && BAITS[bait.sku as keyof typeof BAITS];
   const eligibleSpecial = rod && line && hook && bait ? PROGRESSION_FISH.filter((fish) =>
     fish.rarity !== 'common' && fish.rarity !== 'uncommon' && fish.habitat.includes(spot)
@@ -187,14 +204,15 @@ export default function DevLanFishingModal(props: Props) {
   const slot = ({ index, stackId }: Slot): Slot => ({ index, stackId });
 
   async function cast() {
-    if (!rod || !line || !hook || !bait || busy) return;
+    if (!rod || !line || !hook || !bait || busy || levelLocked) return;
     setBusy(true);
     gameEventBus.emit('cmd:fishing-position');
     try {
-      const gear = { rod: slot(rod), line: slot(line), hook: slot(hook), bait: slot(bait) };
-      const signature = JSON.stringify({ gear, castFar });
+      const gear = { rod: slot(rod), line: slot(line), hook: slot(hook), ...(bait.index >= 0 ? { bait: slot(bait) } : {}) };
+      const licensedBait = bait.index < 0 ? bait.sku : undefined;
+      const signature = JSON.stringify({ gear, castFar, licensedBait });
       if (castAttempt.current?.signature !== signature) castAttempt.current = { signature, id: createFishingCastId() };
-      const result = await fishingRequest<WorldFishingSnapshot>(worldId, { kind: 'cast', castId: castAttempt.current.id, location: spot, depth: castFar ? 1 : 0, gear });
+      const result = await fishingRequest<WorldFishingSnapshot>(worldId, { kind: 'cast', castId: castAttempt.current.id, location: spot, depth: castFar ? 1 : 0, gear, licensedBait });
       if (result.receipt) {
         castAttempt.current = null;
         setMessage('Lượt trước đã kết thúc. Chờ một chút rồi quăng lại nhé.');
@@ -210,14 +228,17 @@ export default function DevLanFishingModal(props: Props) {
     <p role="status">{message || (!rod ? 'Chưa có cần dùng được trong Ba lô. Lấy cần ở tủ kho hoặc nhận bộ cơ bản tại nhà.'
       : !line || !hook ? 'Cần dây tương thích và lưỡi câu trong Ba lô.'
       : !bait ? 'Chưa có mồi dùng được. Nhận mồi khởi đầu ở nhà hoặc mua tại Quầy dụng cụ.'
+      : levelLocked ? 'Điểm câu mở ở cấp nghề ' + FISHING_SITE_LEVEL[spot] + '.'
       : 'Đã sẵn sàng quăng vào vùng nước trong tầm cần.')}</p>
+    {setup?.career && <small>Cấp nghề {setup.career.level} · {setup.career.xp} XP</small>}
     {setup && <FishingEquipmentPicker options={options} selected={{ rod, line, hook, bait }}
       open={open} onOpen={setOpen} busy={busy}
       onSelect={(kind, item) => { setSelected((current) => ({ ...current, [kind]: item.stackId })); setOpen(null); }} />}
     {eligibleSpecial && <small className="fishing-setup-note">{eligibleSpecial.length
       ? 'Đồ câu mở cơ hội gặp: ' + eligibleSpecial.map(({ labelVi }) => labelVi).join(', ') + '.'
       : 'Bộ này phù hợp với cá thường và ít gặp tại đây.'}</small>}
-    {baitSpec && bait?.sku !== 'bait_lure' && <small className="fishing-setup-note">
+    {bait && bait.index < 0 && <small className="fishing-setup-note">{baitSpec?.name} · {fishingBaitFee(bait.sku as keyof typeof BAITS)} xu/lượt</small>}
+    {baitSpec && bait && bait.index >= 0 && bait.sku !== 'bait_lure' && <small className="fishing-setup-note">
       {baitSpec.name + ': còn ' + bait?.qty + ' · trừ 1 khi lượt kết thúc.'}
     </small>}
     {setup && <button className="btn btn--secondary btn--sm" type="button" aria-pressed={castFar}
@@ -225,7 +246,7 @@ export default function DevLanFishingModal(props: Props) {
     {setup && <small className="fishing-setup-note">{castFar
       ? 'Nhắm vùng nước xa nhất cần với tới. Cá ưa nước sâu có cơ hội cao hơn nếu hợp đồ câu.'
       : 'Nhắm vùng nước gần bờ. Độ sâu thay đổi cơ hội từng loài.'}</small>}
-    <button className="btn btn--primary" type="button" disabled={!setup || !rod || !line || !hook || !bait || busy} onClick={() => void cast()}>Quăng cần</button>
+    <button className="btn btn--primary" type="button" disabled={!setup || !rod || !line || !hook || !bait || busy || Boolean(levelLocked)} onClick={() => void cast()}>Quăng cần</button>
     {setup && <FishingJournal entries={setup.journal} />}
   </FishingModalFrame>;
 }

@@ -116,30 +116,20 @@ test('J tills, sows and starts fishing from the real equipped slots', async ({ p
   const counter = page.getByTestId('btn-context-primary');
   await expect(counter).toContainText(/dụng cụ/i);
   await page.keyboard.press('j');
-  const flexLine = page.getByTestId('nuvora-shop-cell-line_flexible');
-  await expect(flexLine).toBeEnabled();
-  const purchase = page.waitForRequest((sent) => sent.url().includes('/farm/buy-seed') && sent.method() === 'POST');
-  await flexLine.click();
-  const purchased = await purchase;
-  await expect.poll(async () => (await readBag()).backpack.find(({ stack }) => stack?.itemSku === 'line_flexible')?.stack?.metadata?.instanceId)
+  const tackle = page.getByRole('region', { name: 'Cửa hàng đồ câu' });
+  await expect(tackle.getByTestId('fishing-tackle-rod_deep')).toContainText(/6[.\\s]000 xu/);
+  await expect(tackle.getByTestId('fishing-tackle-line_flexible').getByRole('button')).toBeDisabled();
+  await expect(tackle.getByTestId('fishing-tackle-rod_coral')).toContainText('Ghìm dây 0/15');
+  const repair = tackle.getByTestId('fishing-tackle-rod_basic').getByRole('button', { name: 'Sửa · 0 xu' });
+  await repair.click();
+  await expect.poll(async () => (await readBag()).backpack[2]?.stack?.metadata?.durability).toBe(80);
+  expect((await readBag()).coins).toBe(final.coins);
+  const smallHook = tackle.getByTestId('fishing-tackle-hook_small');
+  await smallHook.getByRole('button', { name: 'Mua · 20 xu' }).click();
+  await expect(smallHook).toContainText('Đã sở hữu');
+  await expect.poll(async () => (await readBag()).backpack.find(({ stack }) => stack?.itemSku === 'hook_small')?.stack?.metadata?.instanceId)
     .toBeTruthy();
-  const account = await readBag();
-  expect(account.coins).toBe(final.coins - 9);
-  const retry = await request.post(api + '/farm/buy-seed', { headers, data: purchased.postDataJSON() });
-  expect(retry.ok(), await retry.text()).toBe(true);
-  expect((await readBag()).backpack).toEqual(account.backpack);
-  expect((await readBag()).coins).toBe(account.coins);
-  await expect(page.getByTestId('nuvora-shop-cell-rod_coral')).toContainText('Ghìm dây dễ hơn');
-  await expect(page.getByTestId('nuvora-shop-cell-rod_swift')).toContainText('Bám cá dễ hơn');
-  await page.keyboard.press('Escape');
-  await vqgJumpMap(page, canvas, 'farm', 51, 11);
-  await page.keyboard.press('3');
-  await expect(action).toContainText(/câu/i);
-  await page.keyboard.press('j');
-  await expect(fishing.getByRole('button', { name: 'Dây câu: Dây đàn hồi' })).toBeVisible();
-  await fishing.getByRole('button', { name: 'Dây câu: Dây đàn hồi' }).click();
-  await fishing.getByRole('button', { name: 'Dây thường', exact: true }).click();
-  await expect(fishing.getByRole('button', { name: 'Dây câu: Dây thường' })).toBeVisible();
+  expect((await readBag()).coins).toBe(final.coins - 20);
 });
 
 test('two Dev LAN players keep independent encounters across reload and cancellation', async ({ browser, page, request, baseURL }, info) => {
@@ -206,7 +196,7 @@ test('two Dev LAN players keep independent encounters across reload and cancella
     const baseline = profile ? await sampleWorldPerformance(page) : null;
     await startFishing(page);
     const first = await session(headers);
-    expect(first.encounter.version).toBe(11);
+    expect(first.encounter.version).toBe(20);
     expect(['common', 'uncommon']).toContain(first.encounter.fish.rarity);
     await startFishing(other);
     const second = await session(secondHeaders);
@@ -307,7 +297,7 @@ test('mobile world withdraws the same rod, casts over HTTP, and releases touch i
   await context.tap();
   const preparation = page.getByTestId('m3g-world-fishing');
   await expect(preparation.locator('select')).toHaveCount(0);
-  await expect(preparation.getByText(/Mồi giun: còn \d+ · trừ 1 khi lượt kết thúc\./)).toBeVisible();
+  await expect(preparation.getByText('Mồi giun · 0 xu/lượt')).toBeVisible();
   await preparation.getByRole('button', { name: 'Tầm ném: gần bờ' }).tap();
   await expect(preparation.getByText(/Nhắm vùng nước xa nhất/)).toBeVisible();
   await preparation.getByRole('button', { name: 'Tầm ném: xa bờ' }).tap();
@@ -344,7 +334,7 @@ test('mobile world withdraws the same rod, casts over HTTP, and releases touch i
   await expect(input).toBeInViewport();
   await expect(fishing.locator('[data-condition]')).toBeInViewport();
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  await expect(fishing.locator('.m3g-fishing')).toHaveAttribute('data-phase', /^(escaped|equipment_failure)$/, { timeout: 15_000 });
+  await expect(fishing.locator('.m3g-fishing')).toHaveAttribute('data-phase', /^(escaped|equipment_failure)$/, { timeout: 26_000 });
   await fishing.getByRole('button', { name: 'Xong' }).tap();
   await expect(fishing).toBeHidden();
   expect((await bag()).backpack[rod.index]?.stack?.metadata?.reserved).toBeUndefined();

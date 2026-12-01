@@ -140,7 +140,7 @@ describe('M3g-C Dev LAN fishing', () => {
     await expect(call({ ...forged, version: 8, rarity: 'legendary' })).rejects.toThrow();
     const a = await call(cast(), { conditions: () => ({ ...CONDITIONS, weather: WEATHER_DEFS.snow }) });
     const aSnapshot = snapshot(a);
-    expect(aSnapshot.encounter.version).toBe(11);
+    expect(aSnapshot.encounter.version).toBe(20);
     expect(['common', 'uncommon']).toContain(aSnapshot.encounter.fish.rarity);
     expect(aSnapshot.encounter.environment.weather).toBe('clear');
     expect(aSnapshot.encounter.depth).toBeLessThan(.43);
@@ -161,7 +161,7 @@ describe('M3g-C Dev LAN fishing', () => {
     const canceled = await call({ kind: 'cancel', sessionId: aSnapshot.encounter.sessionId }, durable);
     const rod = readPhysicalContainer(canceled.inventory, 'backpack', 'a').slots[0];
     expect(rod?.metadata).toEqual({ instanceId: 'a-rod', durability: 76.94 });
-    const expired = await call(null, { ...canceled, nowMs: NOW + 90000, userId: 'b' });
+    const expired = await call(null, { ...canceled, nowMs: NOW + 195_000, userId: 'b' });
     expect(expired.record.b?.sessions[snapshot(b).encounter.sessionId]?.receipt?.reason).toBe('expired');
     expect(readPhysicalContainer(expired.inventory, 'backpack', 'b').slots[0]?.metadata?.durability).toBe(76.94);
     expect(readPhysicalContainer(expired.inventory, 'backpack', 'b').slots[3]?.qty).toBe(1);
@@ -190,11 +190,11 @@ describe('M3g-C Dev LAN fishing', () => {
     expect(physicalSlots(readPhysicalContainer(save.inventory, 'backpack', 'a')).filter(({ stack }) => stack.itemSku === 'bait_lure')
       .map(({ stack }) => stack.qty)).toEqual([1, 1]);
     for (let round = 0; round < 4; round++) {
-      const nowMs = NOW + round * 100_000;
+      const nowMs = NOW + round * 210_000;
       const castId = `11111111-1111-4111-8111-11111111111${round}`;
       const started = await call(cast('a', castId), { ...save, nowMs });
       const request = { kind: 'cancel', sessionId: snapshot(started).encounter.sessionId };
-      const closeAt = round === 1 ? nowMs + 90_000 : nowMs + 100;
+      const closeAt = round === 1 ? nowMs + 195_000 : nowMs + 100;
       const durable = JSON.parse(JSON.stringify({ inventory: started.inventory, record: started.record }));
       const closed = await call(request, { ...durable, nowMs: closeAt });
       expect(snapshot(closed).receipt).toMatchObject({ reason: round === 1 ? 'expired' : 'canceled',

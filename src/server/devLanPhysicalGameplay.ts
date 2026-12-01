@@ -78,7 +78,9 @@ export function preparePhysicalGameplay(ctx: PhysicalGameplayContext) {
   const now = new Date().toISOString();
   const available = new Map<string, InventoryEntry>();
   const removesEquipment = ['/farm/sell', '/farm/ship', '/mailbox/send'].includes(route);
+  const sells = route === '/farm/sell' || route === '/farm/ship';
   const eligible = sources.filter(({ stack, address }) => (!removesEquipment || !stack.metadata?.starterOwner)
+    && (!sells || (!stack.metadata?.fishingRewardPaid && !stack.metadata?.fishingOwner))
     && (!enforceHeld || stack.itemSku !== requestedSku || Boolean(held && address.index === held.address.index)));
   for (const { stack, scope: ownerScope } of eligible) {
     const row: InventoryEntry = { worldId, ownerScope, itemSku: stack.itemSku, quality: stack.quality, qty: stack.qty, updatedAt: now };
