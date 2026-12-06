@@ -4,6 +4,14 @@
 
 ---
 
+## Sáu động tác bonding trong game
+
+Mở thanh **Cảm xúc** khi đứng gần người thương rồi chọn **Nắm tay**, **Ôm nhau**, **Tựa vai**, **Hôn má**, **Hôn môi** hoặc **Hôn lưỡi**. Động tác bắt đầu sau khi người kia đồng ý. Tim pixel xuất hiện một lần ở khung chạm đầu tiên. Các động tác hôn tự kết thúc. Hai người có thể buông tay hoặc kết thúc ôm, tựa vai bằng nút thoát. Nắm tay vẫn cho phép hai người đi dạo cùng nhau.
+
+Atlas đã duyệt dành cho Mây và Nắng mặc định có thể đóng gói từ thư mục sáu sprite đã duyệt bằng `node scripts/pack-private-bonding.mjs <thư-mục-sprite-preview>`. Bước này tạo `public/assets/private-unified/bonding.png` trong thư mục tài nguyên riêng của bản chơi. Máy chủ dev và bản private dùng atlas khi có. Bản public và avatar tùy biến dùng các tư thế dựng từ cấu hình avatar của chính người chơi. Cả hai cách dùng cùng thời điểm chạm và cùng hiệu ứng tim. Kính được ẩn trong tư thế bonding, với trang phục và kiểu tóc lấy từ nhân vật hiện tại.
+
+---
+
 ## 1. Danh mục 13 Tương tác & Khả năng Sprite Thực tế (`0₫`)
 
 Kiểm tra trực tiếp file nguồn `Modern Interiors Free` (`Adam/Alex/Amelia_16x16.png` tại `asset-candidates/extracted/modern-interiors-free/Characters_free/`) cho thấy bản Free chỉ có **`idle`, `idle_anim`, `run`, `phone`, `sit`, `sit2`, `sit3`** (4 hướng). **Không có** sheet riêng cho `hug`, `hold_hands`, `sleep`, `dance`. Bảng dưới đây phân định trung thực cách xử lý với ngân sách **`0₫`** theo PD-05:

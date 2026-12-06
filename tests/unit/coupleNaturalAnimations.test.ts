@@ -21,9 +21,9 @@ import {
 } from '../../src/shared/couple/coupleStateMachine';
 import {
   COUPLE_ACTIVE_INTERACTION_OPTIONS,
-  COUPLE_P1_ENABLED,
   type CoupleInvitePayload,
 } from '../../src/shared/couple/coupleTypes';
+import { BONDING_CLIPS, sampleBondingClip } from '../../src/shared/couple/coupleBonding';
 
 describe('Natural P0 couple animations & docked invite visibility', () => {
   beforeEach(() => {
@@ -51,9 +51,16 @@ describe('Natural P0 couple animations & docked invite visibility', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps P1 disabled and exposes only hug and hold_hands in active P0 options', () => {
-    expect(COUPLE_P1_ENABLED).toBe(false);
-    expect(COUPLE_ACTIVE_INTERACTION_OPTIONS.map((o) => o.id)).toEqual(['hold_hands', 'hug']);
+  it('exposes the six implemented world interactions in the dock', () => {
+    expect(COUPLE_ACTIVE_INTERACTION_OPTIONS.map((o) => o.id).sort()).toEqual(Object.keys(BONDING_CLIPS).sort());
+  });
+
+  it('starts the heart on contact, holds the cuddle, and ends a kiss', () => {
+    expect(sampleBondingClip('kiss', 704)).toEqual({ frame: 3, heartElapsedMs: -1 });
+    expect(sampleBondingClip('kiss', 705)).toEqual({ frame: 4, heartElapsedMs: 0 });
+    expect(sampleBondingClip('kiss', 10_000)).toBeNull();
+    expect(sampleBondingClip('hug', 10_000)?.frame).toBe(4);
+    expect(sampleBondingClip('lean_shoulder', 10_000)?.frame).toBe(5);
   });
 
   it('solves 2-bone FABRIK arm link and meets hands at shared midpoint anchor', () => {
@@ -214,7 +221,7 @@ describe('Natural P0 couple animations & docked invite visibility', () => {
     expect(broken.shouldBreakHold).toBe(true);
   });
 
-  it('keeps incoming couple invite toast visible while dock is collapsed and renders only P0 buttons when expanded', () => {
+  it('keeps incoming invitations visible while the dock is collapsed', () => {
     const incomingInvite: CoupleInvitePayload = {
       type: 'COUPLE_INVITE',
       inviteId: 'inv-1',
@@ -254,12 +261,13 @@ describe('Natural P0 couple animations & docked invite visibility', () => {
     fireEvent.click(screen.getByTestId('couple-hug-accept'));
     expect(onAcceptHug).toHaveBeenCalledTimes(1);
 
-    // Expanding dock reveals only P0 couple actions (Ôm nhau, Nắm tay) — no P1 actions
     fireEvent.click(screen.getByTestId('couple-emote-fab'));
     expect(screen.getByTestId('couple-hug-btn')).toBeTruthy();
     expect(screen.getByTestId('couple-hold-hands-btn')).toBeTruthy();
-    expect(screen.queryByTestId('couple-kiss-btn')).toBeNull();
-    expect(screen.queryByTestId('couple-lean_shoulder-btn')).toBeNull();
+    expect(screen.getByTestId('couple-kiss-btn')).toBeTruthy();
+    expect(screen.getByTestId('couple-kiss_cheek-btn')).toBeTruthy();
+    expect(screen.getByTestId('couple-kiss_deep-btn')).toBeTruthy();
+    expect(screen.getByTestId('couple-lean_shoulder-btn')).toBeTruthy();
     expect(screen.queryByTestId('couple-dance-btn')).toBeNull();
     expect(screen.queryByTestId('couple-give_flower-btn')).toBeNull();
   });

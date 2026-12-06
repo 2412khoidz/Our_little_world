@@ -1,5 +1,13 @@
 # Progress Tracker — Our Little World
 
+## M2 — Sáu động tác bonding trong game
+
+Nhánh `feat/couple-bonding` mở nắm tay đi dạo, ôm, tựa vai và ba kiểu hôn qua thanh Cảm xúc. Mỗi lượt cần người kia đồng ý. Tim pixel khởi phát ở khung chạm đầu tiên. Atlas Mây/Nắng đã duyệt được dùng khi có tài nguyên riêng. Bản public và avatar tùy biến dựng tư thế từ cấu hình nhân vật hiện tại. [Cách chơi thử và đóng gói atlas](gameplay/COUPLE_INTERACTIONS.md#sáu-động-tác-bonding-trong-game)
+
+Playwright chạy hai phiên Dev LAN và đạt trên Chromium desktop lẫn viewport iPhone. Mỗi bài kiểm tra cả sáu khung chạm, việc từ chối, ngắt bằng di chuyển, buông tay và kết thúc tự động. Hai phiên cũng đã chạy thử hôn lưỡi khi atlas riêng không tải được. Chưa xác nhận trên iPhone vật lý hoặc Supabase Cloud.
+
+Lint, typecheck, build public, build private và production guard đã chạy thành công. Atlas bonding chỉ có trong build private và nằm ngoài precache.
+
 > **M3f.0b trên `feat/m3f-foundation` (29/11/2026)** đã sửa tiến độ cây, regrow cà chua, giao dịch thu hoạch và kiểm tra tầm tương tác Dev LAN. Số liệu kiểm thử hai phiên Dev LAN và Postgres cục bộ ở [bàn giao](handovers/M3F_FOUNDATION.md). M3f.1 còn NO-GO production tới khi nghiệm thu range Cloud với NET.2 và iPhone thật.
 
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.

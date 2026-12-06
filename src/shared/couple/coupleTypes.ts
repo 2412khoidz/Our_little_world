@@ -1,12 +1,15 @@
 import type { CoupleAnimationPhase } from './coupleStateMachine';
 import type { Direction, MapId } from '../types';
 import type { EnvInteractionHookKind } from '../world/envInteractionHooks';
+import { isBondingKind } from './coupleBonding';
 
 export type CoupleEmoteId = 'heart' | 'wave' | 'sleepy' | 'cheer' | 'miss_you';
 export type CoupleInteractionKind =
   | 'hold_hands'
   | 'hug'
   | 'kiss'
+  | 'kiss_cheek'
+  | 'kiss_deep'
   | 'lean_shoulder'
   | 'dance'
   | 'give_flower';
@@ -19,7 +22,6 @@ export type CouplePostureKind =
   | CoupleInteractionKind;
 
 export type CoupleP0InteractionKind = 'hold_hands' | 'hug';
-export const COUPLE_P1_ENABLED = false;
 
 export interface CoupleInteractionOption {
   id: CoupleInteractionKind;
@@ -69,12 +71,40 @@ export const COUPLE_INTERACTION_OPTIONS: readonly CoupleInteractionOption[] = [
     id: 'kiss',
     tier: 'p1',
     symbol: '💋',
-    labelVi: 'Hôn',
+    labelVi: 'Hôn môi',
     shortExitVi: 'Tách ra',
-    invitePromptVi: 'gửi một cái hôn nhẹ',
-    acceptBtnVi: 'Hôn lại nè',
+    invitePromptVi: 'mời hôn môi',
+    acceptBtnVi: 'Đồng ý hôn môi',
     activeStatusVi: 'Đang trao nụ hôn',
     acceptedToastVi: 'Một nụ hôn thật dịu dàng 💕',
+    spacingPx: 8,
+    facePartner: true,
+    emoteSymbol: 'hug_hearts',
+  },
+  {
+    id: 'kiss_cheek',
+    tier: 'p1',
+    symbol: '😊',
+    labelVi: 'Hôn má',
+    shortExitVi: 'Tách ra',
+    invitePromptVi: 'mời hôn má',
+    acceptBtnVi: 'Đồng ý hôn má',
+    activeStatusVi: 'Đang hôn má',
+    acceptedToastVi: 'Một nụ hôn lên má 💗',
+    spacingPx: 8,
+    facePartner: true,
+    emoteSymbol: 'hug_hearts',
+  },
+  {
+    id: 'kiss_deep',
+    tier: 'p1',
+    symbol: '💕',
+    labelVi: 'Hôn lưỡi',
+    shortExitVi: 'Tách ra',
+    invitePromptVi: 'mời hôn lưỡi',
+    acceptBtnVi: 'Đồng ý hôn lưỡi',
+    activeStatusVi: 'Đang hôn lưỡi',
+    acceptedToastVi: 'Hai bạn đang trao nụ hôn 💕',
     spacingPx: 8,
     facePartner: true,
     emoteSymbol: 'hug_hearts',
@@ -124,15 +154,12 @@ export const COUPLE_INTERACTION_OPTIONS: readonly CoupleInteractionOption[] = [
 ] as const;
 
 export const COUPLE_ACTIVE_INTERACTION_OPTIONS = COUPLE_INTERACTION_OPTIONS.filter(
-  (opt) => opt.tier === 'p0' || COUPLE_P1_ENABLED,
+  (opt) => isBondingKind(opt.id),
 );
 
 export function isPairedCouplePosture(posture: CouplePostureKind): posture is CoupleInteractionKind {
   return (
-    posture === 'hold_hands' ||
-    posture === 'hug' ||
-    posture === 'kiss' ||
-    posture === 'lean_shoulder' ||
+    isBondingKind(posture) ||
     posture === 'dance' ||
     posture === 'give_flower'
   );

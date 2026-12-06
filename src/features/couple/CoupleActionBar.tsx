@@ -35,6 +35,8 @@ const POSTURE_LABELS: Record<Exclude<CouplePostureKind, 'none'>, string> = {
   hug: 'Đang ôm nhau ❤️',
   hold_hands: 'Đang nắm tay 💛',
   kiss: 'Đang trao nụ hôn 💕',
+  kiss_cheek: 'Đang hôn má 💗',
+  kiss_deep: 'Đang hôn lưỡi 💕',
   lean_shoulder: 'Đang tựa vai nhau ✨',
   dance: 'Đang khiêu vũ 🎶',
   give_flower: 'Đang tặng hoa 🌸',
@@ -148,15 +150,16 @@ export function CoupleActionBar({
         style={{
           pointerEvents: 'auto',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: 6,
           padding: '6px 10px',
-          borderRadius: 999,
+          borderRadius: 16,
           background: 'rgba(255, 248, 239, 0.92)',
           border: '1px solid var(--border-honey)',
           boxShadow: '0 6px 18px rgba(45, 29, 34, 0.12)',
-          overflowX: 'auto',
-          maxWidth: 'calc(100vw - 24px)',
+          boxSizing: 'border-box',
+          maxWidth: '100%',
         }}
       >
         {COUPLE_EMOTES.map((item) => (
@@ -216,7 +219,7 @@ export function CoupleActionBar({
               type="button"
               className={`btn btn--sm ${opt.id === 'hug' ? 'btn--primary' : 'btn--secondary'}`}
               data-testid={testId}
-              disabled={!partnerOnlineSameRoom || outgoingInviteActive}
+              disabled={!partnerOnlineSameRoom || outgoingInviteActive || isPairedCouplePosture(localPosture)}
               title={
                 partnerOnlineSameRoom
                   ? `Mời người thương ${opt.labelVi.toLowerCase()}`

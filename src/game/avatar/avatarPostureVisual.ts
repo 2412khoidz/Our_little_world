@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { CouplePostureKind } from '../../shared/couple/coupleTypes';
+import { isPairedCouplePosture, type CouplePostureKind } from '../../shared/couple/coupleTypes';
 import { cardinalFromFacing8, type Facing8 } from '../../shared/movement/facing8';
 import { avatarWalkAnimKey } from '../art/avatarAtlasLayout';
 import { avatarIdleFrame } from '../art/phaserAvatarTexture';
@@ -86,14 +86,7 @@ export function playAvatarPostureAnim(
     }
   }
 
-  if (
-    posture === 'hug' ||
-    posture === 'hold_hands' ||
-    posture === 'kiss' ||
-    posture === 'lean_shoulder' ||
-    posture === 'dance' ||
-    posture === 'give_flower'
-  ) {
+  if (isPairedCouplePosture(posture)) {
     restoreBaseTextureIfNeeded(sprite, textureKey);
     resetAvatarSpriteOrigin(sprite);
     const standingFacing = posture === 'lean_shoulder' ? 'down' : cardinal;

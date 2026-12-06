@@ -3,6 +3,7 @@
 interface ImportMetaEnv {
   readonly VITE_OLW_PRIVATE_AUDIO?: boolean;
   readonly VITE_OLW_PRIVATE_ART?: boolean;
+  readonly VITE_OLW_BONDING_ART?: boolean;
   readonly VITE_OLW_EXTENDED_WORLD?: boolean;
   readonly VITE_OLW_PREVIEW_PROFILE?: string;
   readonly VITE_SUPABASE_URL?: string;
