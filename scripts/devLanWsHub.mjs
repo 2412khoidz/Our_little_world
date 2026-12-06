@@ -27,6 +27,8 @@ const VALID_POSTURES = new Set([
   'hold_hands',
   'hug',
   'kiss',
+  'kiss_cheek',
+  'kiss_deep',
   'lean_shoulder',
   'dance',
   'give_flower',

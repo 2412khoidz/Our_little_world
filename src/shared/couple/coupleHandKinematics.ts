@@ -18,6 +18,7 @@ export interface SharedHandContactPose {
   rightArm: TwoBoneArmPose;
   contactAlpha: number;
   distPx: number;
+  reachable: boolean;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -41,6 +42,27 @@ function moveTowardLen(from: Vec2, to: Vec2, length: number): Vec2 {
   }
   const s = length / d;
   return { x: from.x + dx * s, y: from.y + dy * s };
+}
+
+const HOLD_HAND_UPPER_ARM = 3.2;
+const HOLD_HAND_FOREARM = 2.8;
+
+/** Place the wrist at its target while keeping the elbow bent downward. */
+function fitHoldHandsArm(shoulder: Vec2, target: Vec2, scale: number): TwoBoneArmPose {
+  const upper = HOLD_HAND_UPPER_ARM * scale;
+  const lower = HOLD_HAND_FOREARM * scale;
+  const minReach = upper - lower + 0.01;
+  const reach = clamp(dist(shoulder, target), minReach, upper + lower);
+  const wrist = moveTowardLen(shoulder, target, reach);
+  const ux = (wrist.x - shoulder.x) / reach;
+  const uy = (wrist.y - shoulder.y) / reach;
+  const center = (upper * upper - lower * lower + reach * reach) / (2 * reach);
+  const offset = Math.sqrt(Math.max(0, upper * upper - center * center)) * (ux < 0 ? -1 : 1);
+  return {
+    shoulder,
+    elbow: { x: shoulder.x + ux * center - uy * offset, y: shoulder.y + uy * center + ux * offset },
+    wrist,
+  };
 }
 
 /**
@@ -145,7 +167,7 @@ export function computeSharedHandAnchor(params: {
   const s = Math.max(1, params.scale);
   const alpha = clamp(params.reachAlpha, 0, 1);
 
-  const aIsLeft = params.ax <= params.bx;
+  const aIsLeft = params.ax < params.bx || (params.ax === params.bx && params.ay <= params.by);
   const lx = aIsLeft ? params.ax : params.bx;
   const ly = aIsLeft ? params.ay : params.by;
   const lFacing = aIsLeft ? params.aFacing : params.bFacing;
@@ -158,10 +180,23 @@ export function computeSharedHandAnchor(params: {
 
   // Midpoint hand clasp anchor (`lerp(0.5, tipA, tipB)` from promenad)
   const rawMidX = (leftGeo.shoulder.x + rightGeo.shoulder.x) * 0.5;
-  const swingY = Math.sin(params.walkPhaseRad) * (params.moving ? 1.15 * s : 0.3 * s);
-  const swingX = Math.cos(params.walkPhaseRad) * (params.moving ? 0.55 * s : 0);
+  const swingY = Math.sin(params.walkPhaseRad) * (params.moving ? 0.6 * s : 0.2 * s);
+  const swingX = Math.cos(params.walkPhaseRad) * (params.moving ? 0.35 * s : 0);
   const claspX = rawMidX + swingX;
-  const claspY = (leftGeo.shoulder.y + rightGeo.shoulder.y) * 0.5 + 2.4 * s + swingY;
+  const maxReach = (HOLD_HAND_UPPER_ARM + HOLD_HAND_FOREARM - 0.45) * s;
+  const lowerLimit = (shoulder: Vec2) => {
+    const dx = claspX - shoulder.x;
+    return shoulder.y + Math.sqrt(Math.max(0, maxReach * maxReach - dx * dx));
+  };
+  const claspY = Math.min(
+    (leftGeo.shoulder.y + rightGeo.shoulder.y) * 0.5 + 3.2 * s + swingY,
+    lowerLimit(leftGeo.shoulder),
+    lowerLimit(rightGeo.shoulder),
+  );
+  const clasp = { x: claspX, y: claspY };
+  const reachable = lFacing === rFacing && Math.hypot(rx - lx, ry - ly) >= 7 * s &&
+    dist(leftGeo.shoulder, clasp) <= maxReach + 0.01 &&
+    dist(rightGeo.shoulder, clasp) <= maxReach + 0.01;
 
   const targetLeft: Vec2 = {
     x: lerp(leftGeo.restingHand.x, claspX, alpha),
@@ -172,14 +207,8 @@ export function computeSharedHandAnchor(params: {
     y: lerp(rightGeo.restingHand.y, claspY, alpha),
   };
 
-  const needL = dist(leftGeo.shoulder, targetLeft);
-  const needR = dist(rightGeo.shoulder, targetRight);
-  const baseSeg = 3.6 * s;
-  const maxSeg = 8.5 * s;
-  const segL = Math.max(baseSeg, Math.min(maxSeg, needL * 0.54));
-  const segR = Math.max(baseSeg, Math.min(maxSeg, needR * 0.54));
-  const leftArm = solveTwoBoneArmFabrik(leftGeo.shoulder, targetLeft, segL, segL, -1, 3);
-  const rightArm = solveTwoBoneArmFabrik(rightGeo.shoulder, targetRight, segR, segR, 1, 3);
+  const leftArm = fitHoldHandsArm(leftGeo.shoulder, targetLeft, s);
+  const rightArm = fitHoldHandsArm(rightGeo.shoulder, targetRight, s);
 
   return {
     anchorX: (leftArm.wrist.x + rightArm.wrist.x) * 0.5,
@@ -188,5 +217,6 @@ export function computeSharedHandAnchor(params: {
     rightArm,
     contactAlpha: alpha,
     distPx: dist(leftArm.wrist, rightArm.wrist),
+    reachable,
   };
 }

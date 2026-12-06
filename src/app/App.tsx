@@ -10,7 +10,8 @@ import type {
 } from '../lib/backend/types';
 import { DEFAULT_AVATAR_PARTNER_A } from '../shared/avatar';
 import { getCatalogItem } from '../shared/catalog';
-import { getMapDefinition } from '../shared/maps';
+import { getMapDefinition, getMapTilePixelSize } from '../shared/maps';
+import { BONDING_START_LEAD_MS, isBondingKind } from '../shared/couple/coupleBonding';
 import { normalizeMapId } from '../shared/world/mapIdCompat';
 import { resolveEnvHookForMapChange, resolveEnvHookForTravel } from '../shared/world/envInteractionHooks';
 import {
@@ -614,6 +615,7 @@ function MainCoupleApp({
     localPostureRef.current = localPosture;
   }, [localPosture]);
   const [incomingHugInvite, setIncomingHugInvite] = useState<CoupleInvitePayload | null>(null);
+  const outgoingCoupleInvite = useRef<CoupleInvitePayload | null>(null);
   const [outgoingInviteExpiresAtMs, setOutgoingInviteExpiresAtMs] = useState<number | null>(null);
   const [coupleClockNowMs, setCoupleClockNowMs] = useState(() => Date.now());
   const [worldClockNowMs, setWorldClockNowMs] = useState(() => Date.now());
@@ -1418,9 +1420,19 @@ function MainCoupleApp({
       if (packet.type === 'COUPLE_INVITE') {
         if (
           packet.toUserId === currentUser.userId &&
+          isBondingKind(packet.kind) &&
+          packet.mapId === currentMapIdRef.current &&
+          !isPairedCouplePosture(localPostureRef.current) &&
           !consumedInviteIdsRef.current.has(packet.inviteId)
         ) {
           const nowLocal = Date.now();
+          const outgoing = outgoingCoupleInvite.current;
+          if (outgoing && outgoing.expiresAtMs > nowLocal) {
+            // Resolve crossed invitations identically on both clients.
+            if (currentUser.userId < packet.fromUserId) return;
+            outgoingCoupleInvite.current = null;
+            setOutgoingInviteExpiresAtMs(null);
+          }
           const localExpiresAtMs = resolveInviteLocalExpiryMs(packet.ttlMs, nowLocal);
           setCoupleClockNowMs(nowLocal);
           setIncomingHugInvite({ ...packet, expiresAtMs: localExpiresAtMs });
@@ -1428,16 +1440,25 @@ function MainCoupleApp({
         return;
       }
       if (packet.type === 'COUPLE_ACCEPT') {
-        if (packet.toUserId === currentUser.userId || packet.fromUserId === currentUser.userId) {
+        const invite = outgoingCoupleInvite.current;
+        if (packet.toUserId === currentUser.userId && invite?.inviteId === packet.inviteId &&
+          invite.toUserId === packet.fromUserId && invite.mapId === packet.mapId &&
+          Date.now() <= invite.expiresAtMs + BONDING_START_LEAD_MS &&
+          !consumedInviteIdsRef.current.has(packet.inviteId)) {
+          outgoingCoupleInvite.current = null;
           consumedInviteIdsRef.current.add(packet.inviteId);
           setOutgoingInviteExpiresAtMs(null);
           setIncomingHugInvite(null);
-          const acceptKind: CoupleInteractionKind = packet.kind ?? 'hug';
+          const acceptKind = invite.kind;
           const meta = getCoupleInteractionMeta(acceptKind);
-          const phaseStartedAtMs = packet.phaseStartedAtMs ?? packet.acceptedAtMs ?? Date.now();
+          const clockOffset = realtimeRef.current?.getServerClockOffsetMs?.() ?? 0;
+          const now = Date.now();
+          const receivedStart = (packet.phaseStartedAtMs ?? packet.acceptedAtMs) - clockOffset;
+          const phaseStartedAtMs = Math.abs(receivedStart - now) <= 2500
+            ? receivedStart
+            : now + BONDING_START_LEAD_MS;
           if (currentMapIdRef.current === packet.mapId) {
-            const isInviter = packet.toUserId === currentUser.userId;
-            const pose = resolveCoupleAcceptPose(acceptKind, packet.anchorX, packet.anchorY, isInviter);
+            const pose = resolveCoupleAcceptPose(acceptKind, invite.anchorX, invite.anchorY, true);
             setLocalPosture(acceptKind);
             gameEventBus.emit('cmd:apply-local-posture', {
               posture: acceptKind,
@@ -1445,16 +1466,17 @@ function MainCoupleApp({
               y: pose.y,
               facing: pose.facing,
               phaseStartedAtMs,
-              anchorX: packet.anchorX,
-              anchorY: packet.anchorY,
+              anchorX: invite.anchorX,
+              anchorY: invite.anchorY,
             });
+            showToast(meta.acceptedToastVi);
           }
-          showToast(meta.acceptedToastVi);
         }
         return;
       }
       if (packet.type === 'COUPLE_DECLINE') {
-        if (packet.toUserId === currentUser.userId) {
+        if (packet.toUserId === currentUser.userId && outgoingCoupleInvite.current?.inviteId === packet.inviteId) {
+          outgoingCoupleInvite.current = null;
           setOutgoingInviteExpiresAtMs(null);
           showToast('Người thương hẹn lại sau một lát nhé.');
         }
@@ -1509,7 +1531,8 @@ function MainCoupleApp({
   const sendCoupleInvite = useCallback(
     (kind: CoupleInteractionKind) => {
       const snap = snapshotRef.current;
-      if (!snap || !currentUser) return;
+      if (!snap || !currentUser || !isBondingKind(kind) ||
+        isPairedCouplePosture(localPostureRef.current) || incomingHugInvite) return;
       const meta = getCoupleInteractionMeta(kind);
       const partner = presences.find(
         (p) => p.userId !== currentUser.userId && p.mapId === currentMapId,
@@ -1521,9 +1544,17 @@ function MainCoupleApp({
         );
         return;
       }
+      const local = localTileRef.current;
+      if (Math.hypot(local.tileX - partner.tileX, local.tileY - partner.tileY) > 3) {
+        showToast('Hãy bước đến gần người thương để gửi lời mời nhé.', true);
+        return;
+      }
       const now = Date.now();
-      const anchorX = Math.round(((localTileRef.current.tileX + 0.5) * 16 + (partner.tileX + 0.5) * 16) / 2);
-      const anchorY = Math.round(((localTileRef.current.tileY + 1) * 16 + (partner.tileY + 1) * 16) / 2);
+      const tileSize = getMapTilePixelSize(currentMapId);
+      const anchorX = Math.round(((local.x ?? (local.tileX + 0.5) * tileSize) +
+        (partner.x ?? (partner.tileX + 0.5) * tileSize)) / 2);
+      const anchorY = Math.round(((local.y ?? (local.tileY + 1) * tileSize) +
+        (partner.y ?? (partner.tileY + 1) * tileSize)) / 2);
       const invite = createCoupleInvite({
         inviteId: makeIdempotencyKey(kind),
         kind,
@@ -1536,12 +1567,13 @@ function MainCoupleApp({
         anchorY,
         nowMs: now,
       });
+      outgoingCoupleInvite.current = invite;
       setCoupleClockNowMs(now);
       setOutgoingInviteExpiresAtMs(invite.expiresAtMs);
       realtimeRef.current?.publishCoupleEvent?.(invite);
       showToast(`Đã gửi lời mời ${meta.labelVi.toLowerCase()} (15 giây)...`);
     },
-    [currentMapId, currentUser, presences, sessionId, showToast],
+    [currentMapId, currentUser, incomingHugInvite, presences, sessionId, showToast],
   );
 
   const handleRequestInteraction = useCallback(
@@ -1560,7 +1592,7 @@ function MainCoupleApp({
   }, [sendCoupleInvite]);
 
   const handleAcceptHug = useCallback(() => {
-    if (!incomingHugInvite || !currentUser) return;
+    if (!incomingHugInvite || !currentUser || isPairedCouplePosture(localPostureRef.current)) return;
     const check = validateInviteAcceptance(
       incomingHugInvite,
       currentUser.userId,
@@ -1575,12 +1607,13 @@ function MainCoupleApp({
     }
     const acceptKind = incomingHugInvite.kind;
     const pose = resolveCoupleAcceptPose(acceptKind, check.accept.anchorX, check.accept.anchorY, false);
-    const phaseStartedAtMs = Date.now();
+    const phaseStartedAtMs = Date.now() + BONDING_START_LEAD_MS;
+    const clockOffset = realtimeRef.current?.getServerClockOffsetMs?.() ?? 0;
     consumedInviteIdsRef.current.add(incomingHugInvite.inviteId);
     setIncomingHugInvite(null);
     realtimeRef.current?.publishCoupleEvent?.({
       ...check.accept,
-      phaseStartedAtMs,
+      phaseStartedAtMs: phaseStartedAtMs + clockOffset,
     });
     setLocalPosture(acceptKind);
     gameEventBus.emit('cmd:apply-local-posture', {

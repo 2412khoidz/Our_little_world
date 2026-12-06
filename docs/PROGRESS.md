@@ -1,5 +1,19 @@
 # Progress Tracker — Our Little World
 
+## M2 — Sáu động tác bonding trong game · OWNER APPROVED
+
+Bản đã duyệt tại `b84b46d` mở nắm tay đi dạo, ôm, tựa vai và ba kiểu hôn qua thanh Cảm xúc. Mỗi lượt cần người kia đồng ý. Tim pixel khởi phát ở khung chạm đầu tiên. Atlas Mây/Nắng đã duyệt được dùng khi có tài nguyên riêng. Bản public và avatar tùy biến dựng tư thế từ cấu hình nhân vật hiện tại. [Cách chơi thử và đóng gói atlas](gameplay/COUPLE_INTERACTIONS.md#sáu-động-tác-bonding-trong-game)
+
+Playwright chạy hai phiên Dev LAN và đạt trên Chromium desktop lẫn viewport iPhone. Mỗi bài kiểm tra cả sáu khung chạm, việc từ chối, ngắt bằng di chuyển, buông tay và kết thúc tự động. Hai phiên cũng đã chạy thử hôn lưỡi khi atlas riêng không tải được. Chưa xác nhận trên iPhone vật lý hoặc Supabase Cloud.
+
+Lint, typecheck, build public, build private và production guard đã chạy thành công. Atlas bonding chỉ có trong build private và nằm ngoài precache.
+
+Bản chỉnh tiếp theo dùng lọc `NEAREST` cho avatar thường và các tư thế bonding. Cả sáu động tác đi qua khung avatar đang dùng khi vào và thoát. Khi thoát bằng nút, tư thế đang giữ chuyển nhẹ qua khung tách. Playwright xác nhận khung đầu, khung cuối và điểm bật tim cho cả sáu động tác trên hai phiên Chromium desktop và màn hình iPhone giả lập. Đã nhìn trực tiếp trong game ở Tựa vai và Hôn môi.
+
+Bản chỉnh nắm tay cho Mây và Nắng đứng gần, nhìn cùng hướng và chùng khuỷu tay. Cả hai có thể dẫn đường khi đi dạo. Đã mở hai tab Dev LAN để nhìn tư thế đứng yên và sau khi đổi hướng. Playwright kiểm tra hai người lần lượt dẫn đường, cùng quay theo người dẫn, buông tay và thời điểm hiện tim của cả sáu động tác trên Chromium desktop và màn hình iPhone giả lập.
+
+**Chia sẻ qua QR:** Link HTTPS chỉ hiện khi probe công khai trả đúng phản hồi từ proxy. Nếu tiến trình tunnel thoát hoặc hai lần kiểm tra liên tiếp thất bại, giao diện gỡ QR, hiển thị lỗi và cho tạo link mới. Link Wi-Fi nội bộ vẫn có thể sao chép khi hai thiết bị cùng mạng.
+
 > **M3f.0b trên `feat/m3f-foundation` (29/11/2026)** đã sửa tiến độ cây, regrow cà chua, giao dịch thu hoạch và kiểm tra tầm tương tác Dev LAN. Số liệu kiểm thử hai phiên Dev LAN và Postgres cục bộ ở [bàn giao](handovers/M3F_FOUNDATION.md). M3f.1 còn NO-GO production tới khi nghiệm thu range Cloud với NET.2 và iPhone thật.
 
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.

@@ -1,12 +1,15 @@
+import { EventEmitter, once } from 'node:events';
 import http from 'node:http';
 import { describe, expect, it } from 'vitest';
 import {
+  defaultTunnelSpawner,
   extractTunnelOrigin,
   getRemoteShareStatus,
   rankLanAddresses,
   startRemoteShare,
   stopRemoteShare,
 } from '../../scripts/olwRemoteShare.mjs';
+import { probeTunnel } from '../../scripts/olwTunnelBinary.mjs';
 
 describe('olwRemoteShare zero-config tunnel & cookie reverse proxy', () => {
   it('extracts both trycloudflare.com and multi-label localhost.run (.app.lhr.life) origins', () => {
@@ -203,6 +206,97 @@ describe('olwRemoteShare zero-config tunnel & cookie reverse proxy', () => {
     } finally {
       await stopRemoteShare();
       await new Promise((resolve) => upstream.close(() => resolve()));
+    }
+  });
+});
+
+function fakeTunnelProcess(origin) {
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.kill = () => child.emit('exit', 0);
+  queueMicrotask(() => child.stdout.emit('data', origin));
+  return child;
+}
+
+describe('public tunnel lifecycle', () => {
+  const cloudflare = 'https://cloudflare-probe-test.trycloudflare.com';
+  const fallback = 'https://fallback-probe-test.app.lhr.life';
+
+  it('accepts only the expected response from the public probe', async () => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/good') res.end('ok');
+      else if (req.url === '/wrong') res.end('<html>pending</html>');
+      else if (req.url === '/redirect') res.writeHead(302, { location: '/good' }).end();
+      else res.writeHead(502).end('ok');
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const origin = 'http://127.0.0.1:' + server.address().port;
+      const probes = await Promise.all(['/good', '/wrong', '/redirect', '/bad'].map((route) =>
+        probeTunnel(origin, route)));
+      expect(probes).toEqual([true, false, false, false]);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('keeps the link hidden until a healthy provider is verified, then removes it on exit', async () => {
+    let releaseCloudflare;
+    const cloudflareProbe = new Promise((resolve) => { releaseCloudflare = resolve; });
+    const children = [];
+    try {
+      const start = await startRemoteShare({
+        targetPort: 5173,
+        tunnelSpawner: (...args) => defaultTunnelSpawner(...args, {
+          findBinary: async () => 'fake-cloudflared',
+          spawnProcess: (command) => {
+            const child = fakeTunnelProcess(command === 'ssh' ? fallback : cloudflare);
+            children.push(child);
+            return child;
+          },
+          waitForProbe: (origin) => origin === cloudflare ? cloudflareProbe : Promise.resolve(true),
+          checkProbe: async () => true,
+        }),
+      });
+      expect(start.tunnelStatus).toBe('starting');
+      expect(start.publicShareUrl).toBeNull();
+      await expect.poll(() => children.length).toBe(1);
+      expect(getRemoteShareStatus().publicShareUrl).toBeNull();
+      releaseCloudflare(false);
+      await expect.poll(() => getRemoteShareStatus().provider).toBe('localhost.run');
+      expect(getRemoteShareStatus().publicShareUrl).toContain(fallback);
+      children[1].emit('exit', 255);
+      expect(getRemoteShareStatus()).toMatchObject({ tunnelStatus: 'error', provider: null, publicShareUrl: null });
+    } finally {
+      await stopRemoteShare();
+    }
+  });
+
+  it('rejects two unavailable providers and clears a live link after consecutive probe failures', async () => {
+    const spawner = (waitForProbe, checkProbe) => (...args) => defaultTunnelSpawner(...args, {
+      findBinary: async () => 'fake-cloudflared',
+      spawnProcess: (command) => fakeTunnelProcess(command === 'ssh' ? fallback : cloudflare),
+      waitForProbe,
+      checkProbe,
+      healthIntervalMs: 10,
+    });
+    try {
+      await startRemoteShare({ targetPort: 5173, tunnelSpawner: spawner(async () => false, async () => true) });
+      await expect.poll(() => getRemoteShareStatus().tunnelStatus).toBe('error');
+      expect(getRemoteShareStatus().publicShareUrl).toBeNull();
+      let checks = 0;
+      await startRemoteShare({
+        targetPort: 5173, refresh: true,
+        tunnelSpawner: spawner(async () => true, async () => ++checks === 2),
+      });
+      await expect.poll(() => getRemoteShareStatus().tunnelStatus).toBe('error');
+      expect(checks).toBe(4);
+      expect(getRemoteShareStatus().publicShareUrl).toBeNull();
+    } finally {
+      await stopRemoteShare();
     }
   });
 });

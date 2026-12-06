@@ -69,7 +69,7 @@ describe('RemoteShareModal single durable HTTPS share link', () => {
     expect(screen.getByTestId('remote-share-qr')).toHaveAttribute('src', qrFor(readyUrl));
 
     const rotatedUrl = readyUrl.replace('token-123', 'token-456');
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, data: {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ok: true, data: {
       active: true, tunnelStatus: 'ready', publicShareUrl: rotatedUrl,
     } }) });
     fireEvent.click(screen.getByRole('button', { name: 'Đổi link mới' }));
@@ -77,5 +77,31 @@ describe('RemoteShareModal single durable HTTPS share link', () => {
       expect(screen.getByTestId('remote-share-url-input')).toHaveValue(rotatedUrl);
       expect(screen.getByTestId('remote-share-qr')).toHaveAttribute('src', qrFor(rotatedUrl));
     });
+  });
+
+  it('removes the QR if an already shared tunnel disconnects', async () => {
+    const publicShareUrl = 'https://active-link.trycloudflare.com/__share/pair';
+    const lanShareUrl = 'http://192.168.1.42/__share/pair';
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      json: async () => ({ ok: true, data: { active: true, tunnelStatus: 'ready', publicShareUrl } }),
+    }).mockResolvedValue({
+      json: async () => ({
+        ok: true,
+        data: {
+          active: true,
+          tunnelStatus: 'error',
+          lanShareUrl,
+          publicShareUrl,
+          tunnelError: 'Đường link HTTPS đã mất kết nối.',
+        },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<RemoteShareModal onClose={() => {}} />);
+    expect(await screen.findByTestId('remote-share-qr')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('remote-share-qr')).not.toBeInTheDocument(), { timeout: 3000 });
+    expect(screen.getByText('Đường link HTTPS đã mất kết nối.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Link Wi-Fi nội bộ' })).toHaveValue(lanShareUrl);
+    expect(screen.getByRole('button', { name: 'Đổi link mới' })).toBeEnabled();
   });
 });

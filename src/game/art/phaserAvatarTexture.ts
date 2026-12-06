@@ -21,6 +21,9 @@ import {
 import type { PydewFarmerAction } from '../../shared/donor/pydewFarmerCharacterSheet';
 
 const LEGACY_DIRECTIONS: readonly Direction[] = ['down', 'up', 'left', 'right'];
+// Phaser.Textures.FilterMode.NEAREST. Keep the engine import type-only so
+// avatar helpers can also load without a renderer in unit tests.
+const NEAREST_TEXTURE_FILTER: Phaser.Textures.FilterMode = 1;
 
 export function isCozyHumanAvatarTexture(textureKey: string): boolean {
   return textureKey.startsWith('avatar-') || textureKey.startsWith('avatar:');
@@ -175,7 +178,7 @@ export function ensurePhaserAvatarTexture(scene: Phaser.Scene, config: AvatarCon
   const procSheet = atlasCanvas ? null : buildAvatarSpritesheetCanvas(config);
   const tex = scene.textures.addCanvas(key, atlasCanvas || procSheet!);
   if (!tex) return key;
-  tex.setFilter(0); // Phaser.Textures.FilterMode.NEAREST
+  tex.setFilter(NEAREST_TEXTURE_FILTER);
   const usingAtlasLayout = Boolean(atlasCanvas);
 
   for (const direction of LEGACY_DIRECTIONS) {

@@ -10,6 +10,7 @@ import {
   pydewDonorAssetBasePath,
 } from '../../shared/donor/pydewFarmerCharacterSheet';
 import { preloadWorldAtlas, registerWorldAtlas } from '../art/worldAtlas';
+import { preloadCoupleBondingArt } from '../avatar/coupleBondingRenderer';
 import {
   FARMING_CROPS_ATLAS_JSON,
   FARMING_CROPS_ATLAS_KEY,
@@ -91,6 +92,7 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     this.load.image(AVATAR_ATLAS_KEY, AVATAR_ATLAS_URL);
+    preloadCoupleBondingArt(this);
     const farmerRoot = pydewDonorAssetBasePath(USE_PRIVATE_ART);
     const farmerFrame = { frameWidth: PYDEW_FARMER_SHEET.frameWidth, frameHeight: PYDEW_FARMER_SHEET.frameHeight };
     this.load.spritesheet(

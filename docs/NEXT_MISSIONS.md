@@ -30,7 +30,7 @@ Chủ dự án đã duyệt V21 và nghiệm thu thiết bị thật. Supabase C
          │
          ▼ (Remaining V0.2.x polish & features)
 [M0 Follow-up: Auxiliary Mobile Menu Improvements] (PENDING) ──┐
-[M2: Natural Couple Animations (P1 Kiss & Poses)] ─────────────┼─▶ Complete V0.2.x
+[M2: Natural Couple Animations (ĐÃ DUYỆT)] ─────────────┼─▶ Complete V0.2.x
 [M3d: Animated Processing Machines & Env VFX] (CHỜ DUYỆT) ───────┤
 [M3e: Fishing Artwork & Anim Transplant] (CHỜ DUYỆT) ────────────┘
                                                                       │
@@ -80,10 +80,10 @@ Chủ dự án đã duyệt V21 và nghiệm thu thiết bị thật. Supabase C
 - **Tái sử dụng tài nguyên (`M3a` / `M3b`):** Dùng bó hoa tổng hợp thật sau khi M3b sửa icon `gift_flower_bouquet` / `tulip_bouquet` / `bridal_rose_bouquet` (không trùng ảnh bông lẻ) + `yoshinos` (`lily`, `poppy`, `pink_rose`) cho tương tác tặng hoa.
 - **Dependencies:** Kế thừa P0 (`hold_hands`, `hug`) đã duyệt trên `main`.
 - **Branch / Worktree đề xuất:** `npm run worktree:new -- --name couple-p1-animations` (`feat/couple-p1-animations`, `OLW-feat-couple-p1-animations`).
-- **Hệ thống & File chồng chéo:** `src/shared/couple/{coupleTypes.ts,coupleStateMachine.ts}`, `src/game/avatar/couplePairedPoseTextures.ts`, `src/features/couple/CoupleActionBar.tsx`, `src/game/scenes/WorldScene.ts` (nhánh `renderCouplePosture`).
+- **Hệ thống & File chồng chéo:** `src/shared/couple/{coupleTypes.ts,coupleBonding.ts,coupleStateMachine.ts}`, `src/game/avatar/coupleBondingRenderer.ts`, `src/features/couple/CoupleActionBar.tsx`, `src/game/scenes/WorldScene.ts`.
 - **Song song / Tuần tự:** **PARALLEL SAFE** với M1, M3b–M3e, M7 (chỉ tránh chạm khối billiards/map trong `WorldScene.ts`).
 - **Focused Acceptance:** `coupleNaturalAnimations.test.ts`, `avatarPostureVisual.test.ts`, kiểm tra trực quan desktop + `430×932` hai avatar khớp tóc/áo/phụ kiện khi ôm & hôn.
-- **Donor sẵn có:** `src/game/avatar/couplePairedPoseTextures.ts`, `docs/COUPLE_ANIMATION_DONORS.md` (`StardewValleyMods` Kissing, `PostureCore/EmbraceCore`, `promenad` FABRIK), `yoshinos _bright_icons_16x16_v1.3.zip`.
+- **Donor sẵn có:** `docs/COUPLE_ANIMATION_DONORS.md` (`StardewValleyMods` Kissing, `PostureCore/EmbraceCore`, `promenad` FABRIK), `yoshinos _bright_icons_16x16_v1.3.zip`.
 - **Agent / Model đề xuất:** **Standard / Flash + Visual Browser review**.
 
 ## Mission 3a — Asset Library Audit (`V0.2.x` · `COMPLETED` on `main`)

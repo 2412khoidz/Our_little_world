@@ -1,5 +1,7 @@
 import type { Direction } from '../types';
 
+export const HOLD_HANDS_SPACING_PX = 14;
+
 export interface CompanionTargetResult {
   x: number;
   y: number;
@@ -21,7 +23,7 @@ export function computeHoldHandsCompanionTarget(params: {
   canStand: (x: number, y: number) => boolean;
 }): CompanionTargetResult {
   const s = Math.max(1, params.scale);
-  const sideDx = 15.2 * s;
+  const sideDx = HOLD_HANDS_SPACING_PX * s;
   const trailPx = 13 * s;
   const primarySide = params.preferLeft ? -sideDx : sideDx;
   const oppositeSide = -primarySide;
@@ -44,12 +46,12 @@ export function computeHoldHandsCompanionTarget(params: {
         ]
       : [
           {
-            x: params.leaderX + (params.leaderFacing === 'right' ? -7.5 * s : 7.5 * s),
+            x: params.leaderX + (params.leaderFacing === 'right' ? -4 * s : 4 * s),
             y: params.leaderY + (params.preferLeft ? -7.5 * s : 7.5 * s),
             formation: 'side_by_side',
           },
           {
-            x: params.leaderX + (params.leaderFacing === 'right' ? -7.5 * s : 7.5 * s),
+            x: params.leaderX + (params.leaderFacing === 'right' ? -4 * s : 4 * s),
             y: params.leaderY + (params.preferLeft ? 7.5 * s : -7.5 * s),
             formation: 'side_by_side',
           },

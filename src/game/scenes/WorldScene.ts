@@ -89,10 +89,12 @@ import { getCoupleEmoteSymbol, pickAvailableSharedSlot } from '../../shared/coup
 import {
   computeHoldHandsCompanionTarget,
   evaluateHoldHandsTether,
+  HOLD_HANDS_SPACING_PX,
 } from '../../shared/couple/couplePairLocomotion';
-import { HUG_APPROACH_MS } from '../../shared/couple/coupleStateMachine';
 import { type CouplePostureKind } from '../../shared/couple/coupleTypes';
 import { CoupleAnimationRenderer } from '../avatar/coupleAnimationRenderer';
+import { CoupleBondingRenderer } from '../avatar/coupleBondingRenderer';
+import { getBondingContactAtMs, isBondingKind, sampleBondingClip } from '../../shared/couple/coupleBonding';
 import type { PetSnapshot } from '../../shared/pet/petTypes';
 import type {
   AvatarConfig,
@@ -218,8 +220,8 @@ interface RemoteAvatarEntity {
   facing: Direction;
   facing8?: Facing8;
   anim: 'idle' | 'walk';
+  holdHandsFollowing: boolean;
   posture: CouplePostureKind;
-  phaseStartedAtMs?: number;
   anchorX?: number;
   anchorY?: number;
   blanket?: Phaser.GameObjects.Container;
@@ -367,7 +369,9 @@ export class WorldScene extends Phaser.Scene {
   private lastHeldToolAction: HeldItemState['temporaryActionState'] = 'none';
   private heldRenderer: HeldItemRenderer | null = null;
   private coupleAnimationRenderer: CoupleAnimationRenderer | null = null;
+  private coupleBondingRenderer: CoupleBondingRenderer | null = null;
   private coupleWalkFollowGraceUntilMs = 0;
+  private holdHandsFollowing = false;
   private couplePhaseStartedAtMs = 0;
   private coupleReleaseStartedAtMs: number | null = null;
   private coupleApproachTarget: { x: number; y: number; facing: Direction } | null = null;
@@ -482,6 +486,7 @@ export class WorldScene extends Phaser.Scene {
     this.createLocalAvatar();
     this.heldRenderer = new HeldItemRenderer(this);
     this.coupleAnimationRenderer = new CoupleAnimationRenderer(this);
+    this.coupleBondingRenderer = new CoupleBondingRenderer(this);
     this.petEntity = new PetEntity(this);
     // Canonical collision-safe 2D pet locomotion is ALWAYS active on all URLs (dev & production).
     this.livingPetDriver = new PetLivingMainGameDriver(13.5 * this.tilePx(), 10.2 * this.tilePx());
@@ -2545,7 +2550,7 @@ export class WorldScene extends Phaser.Scene {
         'cmd:apply-local-posture',
         ({ posture, x, y, facing, phaseStartedAtMs, anchorX, anchorY }) => {
           if (posture === 'none') {
-            this.clearLocalPosture(false);
+            this.clearLocalPosture(false, true);
             this.playLocalMoveAnim(false);
             return;
           }
@@ -2557,22 +2562,22 @@ export class WorldScene extends Phaser.Scene {
           this.coupleApproachTarget = null;
           const targetFacing = facing ?? this.localFacing;
           const s = this.avatarScale();
-          const isPairedP0 = posture === 'hug' || posture === 'hold_hands';
+          const paired = isBondingKind(posture);
           if (typeof x === 'number' && typeof y === 'number') {
             let scaledX = x;
-            const scaledY = typeof anchorY === 'number' && isPairedP0 ? anchorY : y;
-            if (isPairedP0 && typeof anchorX === 'number') {
+            const scaledY = typeof anchorY === 'number' && paired ? anchorY : y;
+            if (paired && typeof anchorX === 'number') {
               const sideSign = x < anchorX ? -1 : 1;
-              const halfPx = posture === 'hug' ? 6.6 * s : 7.6 * s;
+              const halfPx = (posture === 'hold_hands' ? HOLD_HANDS_SPACING_PX / 2 : posture === 'hug' ? 6.6 : 7.6) * s;
               scaledX = anchorX + sideSign * halfPx;
             }
-            const safe = isPairedP0
+            const safe = paired
               ? this.canStandAtPixel(scaledX, scaledY)
                 ? { x: scaledX, y: scaledY }
                 : this.findNearestWalkableNearPx(scaledX, scaledY)
               : { x: scaledX, y: scaledY };
             const dist = Math.hypot(safe.x - this.localSprite.x, safe.y - this.localSprite.y);
-            if (isPairedP0 && dist > 1.5 && dist <= 48 * s) {
+            if (paired && dist > 1.5) {
               this.coupleApproachTarget = { x: safe.x, y: safe.y, facing: targetFacing };
             } else {
               this.localSprite.setPosition(safe.x, safe.y);
@@ -2584,7 +2589,7 @@ export class WorldScene extends Phaser.Scene {
             this.localFacing8 = facing;
           }
           this.localPosture = posture;
-          if (isPairedP0) {
+          if (paired) {
             this.coupleWalkFollowGraceUntilMs = Date.now() + 1800;
           }
           this.playLocalMoveAnim(Boolean(this.coupleApproachTarget));
@@ -2595,37 +2600,36 @@ export class WorldScene extends Phaser.Scene {
       ),
 
       gameEventBus.on('cmd:cancel-local-posture', () => {
-        this.clearLocalPosture(true);
+        this.clearLocalPosture(true, true);
         this.playLocalMoveAnim(false);
       }),
 
       gameEventBus.on(
         'cmd:sync-remote-posture',
-        ({ userId, mapId, posture, x, y, facing, phaseStartedAtMs, anchorX, anchorY }) => {
+        ({ userId, mapId, posture, x, y, facing, anchorX, anchorY }) => {
           const entity = this.remoteEntities.get(userId);
           if (!entity) return;
           if (
             posture === 'none' &&
-            (this.localPosture === 'hug' || this.localPosture === 'hold_hands') &&
+            isBondingKind(this.localPosture) &&
             entity.mapId === this.currentMapId &&
             Date.now() > this.coupleWalkFollowGraceUntilMs
           ) {
-            this.clearLocalPosture(true);
+            this.clearLocalPosture(true, true);
             this.playLocalMoveAnim(false);
           }
           entity.mapId = mapId;
           entity.posture = posture;
-          entity.phaseStartedAtMs = phaseStartedAtMs ?? Date.now();
           entity.anchorX = anchorX;
           entity.anchorY = anchorY;
           const s = this.avatarScale();
           if (posture !== 'none') {
-            const isPairedP0 = posture === 'hug' || posture === 'hold_hands';
+            const paired = isBondingKind(posture);
             let scaledX = x;
-            const scaledY = typeof anchorY === 'number' && isPairedP0 ? anchorY : y;
-            if (isPairedP0 && typeof anchorX === 'number') {
+            const scaledY = typeof anchorY === 'number' && paired ? anchorY : y;
+            if (paired && typeof anchorX === 'number') {
               const sideSign = x < anchorX ? -1 : 1;
-              const halfPx = posture === 'hug' ? 6.6 * s : 7.6 * s;
+              const halfPx = (posture === 'hold_hands' ? HOLD_HANDS_SPACING_PX / 2 : posture === 'hug' ? 6.6 : 7.6) * s;
               scaledX = anchorX + sideSign * halfPx;
             }
             const dist = Math.hypot(scaledX - entity.sprite.x, scaledY - entity.sprite.y);
@@ -2633,12 +2637,12 @@ export class WorldScene extends Phaser.Scene {
             entity.targetY = scaledY;
             entity.facing = facing;
             entity.facing8 = facing;
-            if (!isPairedP0 || dist <= 1.5 || dist > 48 * s) {
+            if (!paired || dist <= 1.5) {
               entity.sprite.setPosition(scaledX, scaledY);
             }
           }
           const stillApproaching =
-            (posture === 'hug' || posture === 'hold_hands') &&
+            isBondingKind(posture) &&
             Math.hypot(entity.targetX - entity.sprite.x, entity.targetY - entity.sprite.y) > 1.5;
           playAvatarPostureAnim(
             this,
@@ -3126,6 +3130,7 @@ export class WorldScene extends Phaser.Scene {
     const companionMoved =
       !moved && !approachMoved ? this.updateHoldHandsCompanion(dtSec) : false;
     const totalMoved = moved || approachMoved || companionMoved;
+    this.holdHandsFollowing = companionMoved;
     this.localMoving = totalMoved;
     this.updateCoupleAnimationOverlay(now, totalMoved);
     const npcActorObstacles: ActorCollider[] = [];
@@ -3237,8 +3242,9 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    const running = !typingEditable && Boolean(this.wasd?.SHIFT.isDown || this.touchSprint);
-    const speed = 78 * (running ? 1.45 : 1) * (this.tilePx() >= 64 ? 2.5 : 1);
+    const holdingHands = this.localPosture === 'hold_hands';
+    const running = !typingEditable && !holdingHands && Boolean(this.wasd?.SHIFT.isDown || this.touchSprint);
+    const speed = 78 * (holdingHands ? 0.78 : running ? 1.45 : 1) * (this.tilePx() >= 64 ? 2.5 : 1);
     const manualMag = Math.hypot(vx, vy);
 
     // The joystick controller already applies its radial deadzone. Applying a
@@ -3531,7 +3537,7 @@ export class WorldScene extends Phaser.Scene {
       this.localSprite,
       this.localTextureKey,
       this.localPosture,
-      this.localFacing8,
+      preserveHoldHands ? this.localFacing : this.localFacing8,
       false,
       false,
     );
@@ -3946,7 +3952,7 @@ export class WorldScene extends Phaser.Scene {
   private updateCoupleApproach(dtSec: number): boolean {
     const target = this.coupleApproachTarget;
     if (!target || !this.localSprite) return false;
-    if (this.localPosture !== 'hug' && this.localPosture !== 'hold_hands') {
+    if (!isBondingKind(this.localPosture)) {
       this.coupleApproachTarget = null;
       return false;
     }
@@ -3975,6 +3981,7 @@ export class WorldScene extends Phaser.Scene {
       this.localFacing8 = target.facing;
       this.coupleApproachTarget = null;
       this.playLocalMoveAnim(false, false);
+      this.emitLocalMovement('idle', true);
       return false;
     }
     this.localFacing = this.vectorToDirection(dx, dy);
@@ -4013,22 +4020,18 @@ export class WorldScene extends Phaser.Scene {
       return false;
     }
 
-    const partnerWalking =
-      partner.anim === 'walk' ||
-      Math.hypot(partner.targetX - partner.sprite.x, partner.targetY - partner.sprite.y) > 0.5;
-    if (!partnerWalking && dist <= 18 * s) {
-      if (this.localFacing !== partner.facing) {
-        this.localFacing = partner.facing;
-        this.localFacing8 = partner.facing8 ?? partner.facing;
-        this.playLocalMoveAnim(false, false);
-      }
-      return false;
-    }
+    // Only a manual walk leads the pair. A follow step sent by the other
+    // player must not start a second follow loop in this client.
+    if (partner.posture !== 'hold_hands' || partner.holdHandsFollowing) return false;
+    const partnerDriving = partner.anim === 'walk' && !this.remoteFilter.isStale(partner.sessionId, Date.now());
+    if (!partnerDriving && !this.holdHandsFollowing) return false;
 
-    const preferLeft = this.localSprite.x <= partner.sprite.x;
+    const sideways = partner.facing === 'left' || partner.facing === 'right';
+    const sideOffset = sideways ? this.localSprite.y - partner.sprite.y : this.localSprite.x - partner.sprite.x;
+    const preferLeft = sideOffset === 0 ? this.localSprite.x <= partner.sprite.x : sideOffset < 0;
     const target = computeHoldHandsCompanionTarget({
-      leaderX: partner.sprite.x,
-      leaderY: partner.sprite.y,
+      leaderX: partner.targetX,
+      leaderY: partner.targetY,
       leaderFacing: partner.facing,
       followerX: this.localSprite.x,
       followerY: this.localSprite.y,
@@ -4040,12 +4043,12 @@ export class WorldScene extends Phaser.Scene {
     const dx = target.x - this.localSprite.x;
     const dy = target.y - this.localSprite.y;
     const gDist = Math.hypot(dx, dy);
-    if (gDist <= 2) {
-      if (!partnerWalking && this.localFacing !== partner.facing) {
-        this.localFacing = partner.facing;
-        this.localFacing8 = partner.facing8 ?? partner.facing;
-        this.playLocalMoveAnim(false, false);
-      }
+    if (gDist <= 1.25 * s) {
+      const turned = this.localFacing !== partner.facing || this.localFacing8 !== (partner.facing8 ?? partner.facing);
+      this.localFacing = partner.facing;
+      this.localFacing8 = partner.facing8 ?? partner.facing;
+      this.playLocalMoveAnim(false, false);
+      if (turned) this.emitLocalMovement('idle', true);
       return false;
     }
 
@@ -4056,8 +4059,8 @@ export class WorldScene extends Phaser.Scene {
     const my = (dy / gDist) * step;
     const moved = this.tryMovePixel(mx, my);
     if (moved) {
-      this.localFacing = partnerWalking || gDist > 6 * s ? this.vectorToDirection(dx, dy) : partner.facing;
-      this.localFacing8 = resolveFacing8(dx, dy, this.localFacing);
+      this.localFacing = partner.facing;
+      this.localFacing8 = partner.facing8 ?? partner.facing;
       this.playLocalMoveAnim(true, false);
       this.emitCurrentTile(false);
     }
@@ -4075,6 +4078,48 @@ export class WorldScene extends Phaser.Scene {
       ? partner.anim === 'walk' ||
         Math.hypot(partner.targetX - partner.sprite.x, partner.targetY - partner.sprite.y) > 0.5
       : false;
+    const kind = this.localPosture;
+    const now = Date.now();
+    const elapsed = now - this.couplePhaseStartedAtMs;
+    const scale = this.avatarScale();
+    const canvas = this.game.canvas;
+    let renderedBonding = false;
+    if (isBondingKind(kind)) {
+      const pose = sampleBondingClip(kind, elapsed);
+      const distance = partner ? Phaser.Math.Distance.Between(
+        this.localSprite.x, this.localSprite.y, partner.sprite.x, partner.sprite.y,
+      ) : Infinity;
+      const paired = partner?.posture === kind && distance <= 36 * scale;
+      if ((!pose && kind !== 'hold_hands') ||
+        (!paired && kind !== 'hold_hands' && now > this.coupleWalkFollowGraceUntilMs)) {
+        this.clearLocalPosture(true);
+        this.playLocalMoveAnim(false);
+      } else if (paired && partner && localMember && elapsed >= 0 && pose &&
+        (kind !== 'hold_hands' || pose.frame === 0 || (!this.coupleApproachTarget && !localMoving && !partnerMoving))) {
+        renderedBonding = this.coupleBondingRenderer?.render(kind, elapsed,
+          { sprite: this.localSprite, avatar: localMember.avatarConfig, facing: this.localFacing },
+          { sprite: partner.sprite, avatar: partnerMember?.avatarConfig ?? partner.avatarConfig, facing: partner.facing },
+          scale) ?? false;
+      }
+    }
+    const releasing = kind === 'none' && partner && !localMoving &&
+      this.coupleBondingRenderer?.renderRelease(now, this.localSprite, partner.sprite, scale);
+    renderedBonding ||= Boolean(releasing);
+    if (renderedBonding && this.coupleBondingRenderer) {
+      canvas.dataset.coupleBonding = this.coupleBondingRenderer.kind;
+      canvas.dataset.coupleBondingFrame = String(this.coupleBondingRenderer.frame + 1);
+      canvas.dataset.coupleBondingHeart = String(this.coupleBondingRenderer.heartVisible);
+      canvas.dataset.coupleBondingNative = String(this.coupleBondingRenderer.artworkAlpha === 0);
+    } else {
+      this.coupleBondingRenderer?.clear();
+      delete canvas.dataset.coupleBonding;
+      delete canvas.dataset.coupleBondingFrame;
+      delete canvas.dataset.coupleBondingHeart;
+      delete canvas.dataset.coupleBondingNative;
+    }
+    const renderGameplayArms = kind === 'hold_hands'
+      ? elapsed >= getBondingContactAtMs(kind) && (!renderedBonding || this.coupleBondingRenderer?.artworkAlpha === 0)
+      : !this.coupleBondingRenderer?.usesArtwork && (!renderedBonding || (!releasing && this.coupleBondingRenderer?.frame !== 0));
     this.coupleAnimationRenderer.update({
       localX: this.localSprite.x,
       localY: this.localSprite.y,
@@ -4091,11 +4136,16 @@ export class WorldScene extends Phaser.Scene {
       phaseStartedAtMs: this.couplePhaseStartedAtMs,
       releaseStartedAtMs: this.coupleReleaseStartedAtMs,
       releasing: Boolean(this.coupleReleaseStartedAtMs),
-      sameRoom: Boolean(partner && partner.mapId === this.currentMapId),
-      scale: this.avatarScale(),
+      sameRoom: Boolean(partner && renderGameplayArms),
+      scale,
       timeMs,
     });
     const phase = this.coupleAnimationRenderer.lastRenderedPhase;
+    if (import.meta.env.DEV) {
+      const handFacing = this.coupleAnimationRenderer.lastHoldHandsFacing;
+      if (handFacing) canvas.dataset.coupleHandFacing = handFacing;
+      else delete canvas.dataset.coupleHandFacing;
+    }
     if (phase === 'none') {
       delete this.game.canvas.dataset.couplePhase;
       delete this.game.canvas.dataset.coupleHandGap;
@@ -4107,12 +4157,15 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  private clearLocalPosture(emit: boolean): void {
+  private clearLocalPosture(emit: boolean, releaseBonding = false): void {
     const hadPosture = this.localPosture !== 'none';
     this.localPosture = 'none';
+    this.holdHandsFollowing = false;
     this.couplePhaseStartedAtMs = 0;
     this.coupleReleaseStartedAtMs = null;
     this.coupleApproachTarget = null;
+    if (releaseBonding) this.coupleBondingRenderer?.beginRelease(Date.now());
+    else this.coupleBondingRenderer?.clear();
     if (this.localBlanket) {
       this.localBlanket.setVisible(false);
     }
@@ -4367,9 +4420,14 @@ export class WorldScene extends Phaser.Scene {
       ...position,
       vx,
       vy,
-      ...(anim === 'walk' ? { facing8: this.localFacing8, ...(this.wasd?.SHIFT.isDown || this.touchSprint ? { running: true } : {}) } : {}),
+      ...(anim === 'walk' ? {
+        facing8: this.localFacing8,
+        ...(this.localPosture !== 'hold_hands' && (this.wasd?.SHIFT.isDown || this.touchSprint) ? { running: true } : {}),
+      } : {}),
       anim,
       posture: this.localPosture,
+      ...(anim === 'walk' && this.localPosture === 'hold_hands' && (this.holdHandsFollowing || this.coupleApproachTarget)
+        ? { holdHandsFollowing: true } : {}),
       heldItemSku: this.heldItem.itemSku,
       heldItemKind: this.heldItem.itemKind,
       heldIconId: this.heldItem.iconId,
@@ -4384,7 +4442,7 @@ export class WorldScene extends Phaser.Scene {
     sessionId: string,
     position: Pick<
       MovementPacket,
-      'mapId' | 'x' | 'y' | 'facing' | 'facing8' | 'anim' | 'posture' | 'heldItemSku' | 'heldItemKind' | 'heldIconId' | 'heldPropsIconId'
+      'mapId' | 'x' | 'y' | 'facing' | 'facing8' | 'anim' | 'posture' | 'holdHandsFollowing' | 'heldItemSku' | 'heldItemKind' | 'heldIconId' | 'heldPropsIconId'
     >,
     fallbackNickname?: string,
     fallbackAvatarConfig?: AvatarConfig,
@@ -4423,6 +4481,7 @@ export class WorldScene extends Phaser.Scene {
       facing: position.facing,
       facing8: position.facing8,
       anim: position.anim,
+      holdHandsFollowing: position.holdHandsFollowing === true,
       posture: position.posture ?? presence?.posture ?? 'none',
       textureKey: texKey,
       avatarConfig,
@@ -4552,7 +4611,7 @@ export class WorldScene extends Phaser.Scene {
     entity: RemoteAvatarEntity,
     position: Pick<
       MovementPacket,
-      'mapId' | 'x' | 'y' | 'vx' | 'vy' | 'seq' | 'facing' | 'facing8' | 'anim' | 'posture' | 'heldItemSku' | 'heldItemKind' | 'heldIconId' | 'heldPropsIconId'
+      'mapId' | 'x' | 'y' | 'vx' | 'vy' | 'seq' | 'facing' | 'facing8' | 'anim' | 'posture' | 'holdHandsFollowing' | 'heldItemSku' | 'heldItemKind' | 'heldIconId' | 'heldPropsIconId'
     > | Pick<MovementPacket, 'mapId' | 'x' | 'y' | 'facing' | 'facing8' | 'anim'>,
     snap: boolean,
   ): void {
@@ -4561,12 +4620,18 @@ export class WorldScene extends Phaser.Scene {
     entity.targetY = position.y;
     entity.facing = position.facing;
     entity.anim = position.anim;
+    entity.holdHandsFollowing = 'holdHandsFollowing' in position && position.holdHandsFollowing === true;
+    const wirePosture = 'posture' in position ? position.posture : undefined;
     if ('facing8' in position && position.facing8) {
       entity.facing8 = position.facing8;
     } else if (position.anim === 'walk') {
       const dx = position.x - entity.sprite.x;
       const dy = position.y - entity.sprite.y;
       entity.facing8 = resolveFacing8(dx, dy, entity.facing8 ?? entity.facing);
+    } else if (wirePosture === 'hold_hands' || entity.posture === 'hold_hands') {
+      // A walk clip can leave an old 8-way direction behind. The idle packet
+      // still carries the direction both avatars should use for the clasp.
+      entity.facing8 = position.facing;
     }
     if ('heldItemKind' in position && position.heldItemKind !== undefined) {
       entity.heldItem = heldItemFromWire(position);
@@ -4589,21 +4654,12 @@ export class WorldScene extends Phaser.Scene {
       snap,
     );
 
-    const hugApproaching =
-      entity.posture === 'hug' &&
-      Date.now() - (entity.phaseStartedAtMs ?? 0) <= HUG_APPROACH_MS + 220;
-    if (
-      snap ||
-      (position.anim === 'walk' && entity.posture !== 'hold_hands' && !hugApproaching)
-    ) {
-      entity.posture =
-        position.anim === 'idle' && 'posture' in position && position.posture
-          ? position.posture
-          : 'none';
-      if (entity.posture !== 'lie_bed') entity.blanket?.setVisible(false);
-    } else if ('posture' in position && position.posture && position.anim === 'idle') {
-      entity.posture = position.posture;
+    if (wirePosture && (isBondingKind(wirePosture) || position.anim === 'idle')) {
+      entity.posture = wirePosture;
+    } else if (snap || (position.anim === 'walk' && (wirePosture || !isBondingKind(entity.posture)))) {
+      entity.posture = 'none';
     }
+    if (entity.posture !== 'lie_bed') entity.blanket?.setVisible(false);
     if (snap) {
       const s = this.avatarScale();
       entity.sprite.setPosition(position.x, position.y);
@@ -4643,10 +4699,7 @@ export class WorldScene extends Phaser.Scene {
       const moving = next.moving;
       const stale = this.remoteFilter.isStale(entity.sessionId, now);
       const remoteMoving = (entity.anim === 'walk' || moving) && !stale;
-      const hugApproaching =
-        entity.posture === 'hug' &&
-        now - (entity.phaseStartedAtMs ?? 0) <= HUG_APPROACH_MS + 220;
-      if (moving && entity.posture !== 'hold_hands' && !hugApproaching) {
+      if (moving && !isBondingKind(entity.posture)) {
         entity.posture = 'none';
         entity.blanket?.setVisible(false);
       }
@@ -5144,6 +5197,8 @@ export class WorldScene extends Phaser.Scene {
     this.coupleAffectionIcon = null;
     this.coupleAnimationRenderer?.destroy();
     this.coupleAnimationRenderer = null;
+    this.coupleBondingRenderer?.destroy();
+    this.coupleBondingRenderer = null;
     this.farmTouchGraphics?.destroy();
     this.farmTouchGraphics = null;
     this.farmHoverGraphics?.destroy();

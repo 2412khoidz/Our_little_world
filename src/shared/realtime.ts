@@ -23,6 +23,7 @@ export const movementPacketSchema = z.object({
   facing8: z.enum(FACING8_VALUES).optional(),
   anim: z.enum(['idle', 'walk']),
   running: z.boolean().optional(),
+  holdHandsFollowing: z.boolean().optional(),
   posture: z
     .enum([
       'none',
@@ -33,6 +34,8 @@ export const movementPacketSchema = z.object({
       'hold_hands',
       'hug',
       'kiss',
+      'kiss_cheek',
+      'kiss_deep',
       'lean_shoulder',
       'dance',
       'give_flower',

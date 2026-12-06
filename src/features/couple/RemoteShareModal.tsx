@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { Check, Copy, Globe, RefreshCw, ShieldCheck, Smartphone, X } from 'lucide-react';
 
@@ -16,12 +16,12 @@ interface RemoteShareModalProps {
   onClose: () => void;
 }
 
-async function fetchRemoteShareStatusJson(): Promise<{
+async function fetchRemoteShareStatusJson(signal: AbortSignal): Promise<{
   ok: boolean;
   data?: RemoteShareStatus;
   message?: string;
 }> {
-  const res = await fetch('/api/dev-lan/remote-share');
+  const res = await fetch('/api/dev-lan/remote-share', { signal, cache: 'no-store' });
   return (await res.json()) as { ok: boolean; data?: RemoteShareStatus; message?: string };
 }
 
@@ -31,58 +31,49 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadStatus = useCallback(async () => {
-    if (!import.meta.env.DEV) return;
-    try {
-      const json = await fetchRemoteShareStatusJson();
-      if (json.ok && json.data) {
-        setStatus(json.data);
-      } else if (!json.ok && json.message) {
-        setError(json.message);
-      }
-    } catch {
-      setError('Không kết nối được với máy chủ chia sẻ.');
-    }
-  }, []);
-
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    let cancelled = false;
-    void fetchRemoteShareStatusJson()
-      .then((json) => {
-        if (cancelled) return;
+    if (!import.meta.env.DEV || busy) return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const json = await fetchRemoteShareStatusJson(controller.signal);
+        if (controller.signal.aborted) return;
         if (json.ok && json.data) {
           setStatus(json.data);
-        } else if (!json.ok && json.message) {
-          setError(json.message);
+          setError(null);
+        } else {
+          setStatus(null);
+          setError(json.message ?? 'Không kiểm tra được đường link chia sẻ.');
         }
-      })
-      .catch(() => {
-        if (!cancelled) setError('Không kết nối được với máy chủ chia sẻ.');
-      });
-    return () => {
-      cancelled = true;
+      } catch {
+        if (controller.signal.aborted) return;
+        setStatus(null);
+        setError('Không kết nối được với máy chủ chia sẻ.');
+      }
+      if (!controller.signal.aborted) timer = window.setTimeout(() => void poll(), 1200);
     };
-  }, []);
+    void poll();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [busy]);
 
-  useEffect(() => {
-    if (!import.meta.env.DEV || !status?.active || status.tunnelStatus !== 'starting') return;
-    const timer = window.setInterval(() => {
-      void loadStatus();
-    }, 1200);
-    return () => window.clearInterval(timer);
-  }, [loadStatus, status?.active, status?.tunnelStatus]);
-
-  const primaryUrl = status?.active && status.tunnelStatus !== 'starting'
-    ? status.publicShareUrl ?? (status.tunnelStatus === 'error' || status.tunnelStatus === 'idle' ? status.shareUrl : null)
+  const publicUrl = !busy && status?.active && status.tunnelStatus === 'ready'
+    ? status.publicShareUrl ?? null
     : null;
+  const lanUrl = !busy && status?.active && (status.tunnelStatus === 'error' || status.tunnelStatus === 'idle')
+    ? status.lanShareUrl
+    : null;
+  const primaryUrl = publicUrl ?? lanUrl;
   const shareQr = useMemo(() => {
-    if (!primaryUrl) return null;
+    if (!publicUrl) return null;
     const qr = qrcode(0, 'M');
-    qr.addData(primaryUrl);
+    qr.addData(publicUrl);
     qr.make();
     return qr.createDataURL(4);
-  }, [primaryUrl]);
+  }, [publicUrl]);
 
   if (!import.meta.env.DEV) return null;
 
@@ -112,8 +103,10 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
     setBusy(true);
     setError(null);
     try {
-      await fetch('/api/dev-lan/remote-share', { method: 'DELETE' });
-      await loadStatus();
+      const res = await fetch('/api/dev-lan/remote-share', { method: 'DELETE' });
+      const json = (await res.json()) as { ok: boolean; data?: RemoteShareStatus; message?: string };
+      if (res.ok && json.ok && json.data) setStatus(json.data);
+      else setError(json.message ?? 'Không tắt được chia sẻ từ xa.');
     } catch {
       setError('Không tắt được chia sẻ từ xa.');
     } finally {
@@ -146,7 +139,7 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
         </div>
 
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink-soft)' }}>
-          Tạo đường link HTTPS riêng tư qua Cloudflare Tunnel để bạn gái vào thẳng nhân vật{' '}
+          Tạo đường link HTTPS riêng tư để bạn gái vào thẳng nhân vật{' '}
           <strong>Nắng</strong> chỉ với một chạm — không cần cài VPN hay Tailscale.
         </p>
 
@@ -197,7 +190,7 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
 
               {status.tunnelStatus === 'starting' && (
                 <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ink-muted)' }} data-testid="remote-share-starting-note">
-                  Đang tạo một đường link HTTPS bền vững duy nhất (hoạt động ổn định khi chuyển Wi-Fi ↔ 5G)... thường mất 3–10 giây.
+                  Đang kiểm tra link từ Internet. Mã QR sẽ hiện khi có thể kết nối.
                 </p>
               )}
 
@@ -213,6 +206,7 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
                     type="text"
                     readOnly
                     value={primaryUrl}
+                    aria-label={lanUrl ? 'Link Wi-Fi nội bộ' : 'Link mời HTTPS'}
                     data-testid="remote-share-url-input"
                     onFocus={(e) => e.currentTarget.select()}
                     style={{
@@ -250,7 +244,7 @@ export function RemoteShareModal({ onClose }: RemoteShareModalProps) {
 
               {status.tunnelStatus === 'error' && primaryUrl && (
                 <p style={{ margin: 0, fontSize: 12, color: '#b4483a' }}>
-                  Lưu ý: Link Wi-Fi nội bộ ở trên không tự kết nối lại được nếu người thương chuyển sang 4G/5G. Hãy thử bấm «Đổi link mới» khi mạng ổn định để lấy link HTTPS.
+                  Lưu ý: Link ở trên chỉ dùng khi hai thiết bị ở cùng mạng Wi-Fi. Hãy thử bấm «Đổi link mới» khi mạng ổn định để lấy link HTTPS.
                 </p>
               )}
             </div>

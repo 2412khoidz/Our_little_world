@@ -4,9 +4,10 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
-import { ensureCloudflaredBinary, waitForTunnelReadiness } from './olwTunnelBinary.mjs';
+import { ensureCloudflaredBinary, probeTunnel, waitForTunnelReadiness } from './olwTunnelBinary.mjs';
 
 const upstreamAgent = new http.Agent({ keepAlive: true, maxSockets: 64 });
 const REMOTE_DIST_DIR = path.resolve('.olw-remote-dist');
@@ -358,159 +359,181 @@ function renderAuthRequiredHtml() {
 </html>`;
 }
 
-async function defaultTunnelSpawner(proxyPort, probeToken, onReady, onError) {
-  let activeChild = null;
+export async function defaultTunnelSpawner(proxyPort, probeToken, onReady, onError, {
+  spawnProcess = spawn,
+  findBinary = ensureCloudflaredBinary,
+  waitForProbe = waitForTunnelReadiness,
+  checkProbe = probeTunnel,
+  healthIntervalMs = 5_000,
+} = {}) {
+  const probePath = '/__probe/' + probeToken;
+  let active = null;
   let cancelled = false;
-  let readyEmitted = false;
 
-  const killChild = (child) => {
-    if (!child) return;
-    try {
-      if (!child.killed) child.kill('SIGKILL');
-    } catch {
-      /* ignore */
-    }
+  const stopAttempt = (attempt, kill = true) => {
+    if (active === attempt) active = null;
+    attempt.controller.abort();
+    if (!kill) return;
+    const { child } = attempt;
+    if (child.exitCode != null || child.signalCode != null) return;
     if (process.platform === 'win32' && child.pid) {
-      try {
-        spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-      } catch {
-        /* ignore */
-      }
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+        .once('error', () => child.kill());
+    } else {
+      child.kill();
     }
   };
 
-  const close = () => {
-    cancelled = true;
-    killChild(activeChild);
-    activeChild = null;
+  const loseTunnel = (attempt, kill) => {
+    stopAttempt(attempt, kill);
+    onError('Đường link HTTPS đã mất kết nối. Bấm «Đổi link mới» để tạo lại mã QR.');
   };
 
-  const spawnAndWaitForOrigin = (command, args, expectedProvider, timeoutMs) =>
+  const watchTunnel = async (attempt, origin) => {
+    const { signal } = attempt.controller;
+    let failures = 0;
+    try {
+      while (!signal.aborted) {
+        await delay(healthIntervalMs, undefined, { signal, ref: false });
+        const healthy = await checkProbe(origin, probePath, { signal });
+        if (signal.aborted || active !== attempt) return;
+        failures = healthy ? 0 : failures + 1;
+        if (failures >= 2) {
+          loseTunnel(attempt, true);
+          return;
+        }
+      }
+    } catch {
+      if (!signal.aborted && active === attempt) loseTunnel(attempt, true);
+    }
+  };
+
+  const spawnAndWaitForOrigin = (command, args, provider, timeoutMs) =>
     new Promise((resolve) => {
       let child;
-      let logBuf = '';
+      try {
+        child = spawnProcess(command, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      } catch (err) {
+        resolve({ ok: false, log: '', reason: err instanceof Error ? err.message : String(err) });
+        return;
+      }
+      const attempt = { child, controller: new AbortController(), ready: false };
+      active = attempt;
+      let log = '';
       let settled = false;
-      let timer = null;
 
       const finish = (result) => {
         if (settled) return;
         settled = true;
-        if (timer) clearTimeout(timer);
-        if (!result.ok) {
-          killChild(child);
-        }
+        clearTimeout(timer);
+        attempt.controller.signal.removeEventListener('abort', onAbort);
+        if (!result.ok) stopAttempt(attempt, result.kill !== false);
         resolve(result);
       };
+      const onAbort = () => finish({ ok: false, log, reason: 'Đã hủy', kill: false });
+      const timer = setTimeout(() => finish({
+        ok: false, log, reason: 'Hết thời gian chờ ' + provider,
+      }), timeoutMs);
+      attempt.controller.signal.addEventListener('abort', onAbort, { once: true });
 
-      try {
-        child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-        activeChild = child;
-      } catch (err) {
-        finish({ ok: false, log: '', reason: err instanceof Error ? err.message : String(err) });
-        return;
+      function onChunk(chunk) {
+        const text = String(chunk);
+        log = (log + text).slice(-8192);
+        const extracted = extractTunnelOrigin(text) ?? extractTunnelOrigin(log);
+        if (extracted?.provider === provider) {
+          finish({ ok: true, attempt, url: extracted.origin, provider });
+        }
       }
 
-      timer = setTimeout(() => {
-        finish({ ok: false, log: logBuf, reason: `Hết thời gian chờ ${expectedProvider}` });
-      }, timeoutMs);
-
-      const onChunk = (chunk) => {
-        const text = String(chunk);
-        logBuf += text;
-        if (logBuf.length > 8192) logBuf = logBuf.slice(-4096);
-        if (cancelled) {
-          finish({ ok: false, log: logBuf, reason: 'cancelled' });
-          return;
+      function onExit(reason) {
+        if (active !== attempt) return;
+        if (!settled) {
+          finish({ ok: false, log, reason, kill: false });
+        } else if (attempt.ready) {
+          loseTunnel(attempt, false);
+        } else {
+          stopAttempt(attempt, false);
         }
-        const extracted = extractTunnelOrigin(text) ?? extractTunnelOrigin(logBuf);
-        if (extracted && extracted.provider === expectedProvider) {
-          finish({ ok: true, child, url: extracted.origin, provider: extracted.provider });
-        }
-      };
+      }
 
       child.stdout?.on('data', onChunk);
       child.stderr?.on('data', onChunk);
-      child.once('error', (err) => {
-        finish({ ok: false, log: logBuf, reason: err instanceof Error ? err.message : String(err) });
-      });
-      child.once('exit', (code) => {
-        if (!settled) {
-          finish({ ok: false, log: logBuf, reason: `Thoát với mã ${code ?? 'unknown'}` });
-        } else if (!cancelled && readyEmitted && activeChild === child) {
-          activeChild = null;
-        }
-      });
+      child.once('error', (err) => onExit(err.message));
+      child.once('exit', (code) => onExit('Tiến trình đã thoát (' + (code ?? 'đã dừng') + ')'));
     });
 
-  void (async () => {
-    let saw429 = false;
-    let firstReason = '';
+  const publishIfReady = async (result, timeoutMs) => {
+    const { attempt, url, provider } = result;
+    const { signal } = attempt.controller;
+    if (!await waitForProbe(url, probePath, { timeoutMs, signal })) {
+      if (active === attempt) stopAttempt(attempt);
+      return false;
+    }
+    if (cancelled || signal.aborted || active !== attempt) return false;
+    attempt.ready = true;
+    onReady(url, provider);
+    void watchTunnel(attempt, url);
+    return true;
+  };
 
-    // Attempt 1: Cloudflare Quick Tunnel
+  void (async () => {
+    let limited = false;
+    let firstReason = '';
     try {
-      const binPath = await ensureCloudflaredBinary();
+      const binPath = await findBinary();
       if (cancelled) return;
       const cf = await spawnAndWaitForOrigin(
         binPath,
-        ['tunnel', '--url', `http://127.0.0.1:${proxyPort}`, '--no-autoupdate'],
+        ['tunnel', '--url', 'http://127.0.0.1:' + proxyPort, '--no-autoupdate'],
         'cloudflared',
-        14_000,
+        18_000,
       );
       if (cancelled) return;
       if (cf.ok) {
-        await waitForTunnelReadiness(cf.url, `/__probe/${probeToken}`, { timeoutMs: 8_000 });
-        if (cancelled) return;
-        readyEmitted = true;
-        onReady(cf.url, 'cloudflared');
-        return;
+        if (await publishIfReady(cf, 20_000)) return;
+        firstReason = 'link Cloudflare chưa phản hồi';
+      } else {
+        limited = /\b429\b|Tunnelstore/i.test(cf.log);
+        firstReason = cf.reason;
       }
-      saw429 = /\b429\b|Tunnelstore/i.test(cf.log);
-      firstReason = cf.reason;
     } catch (err) {
-      firstReason = err instanceof Error ? err.message : 'cloudflared unavailable';
+      if (active) stopAttempt(active);
+      firstReason = err instanceof Error ? err.message : 'không tìm thấy cloudflared';
     }
-
     if (cancelled) return;
 
-    // Attempt 2: SSH reverse tunnel fallback via localhost.run (supports *.app.lhr.life)
     const nullDev = process.platform === 'win32' ? 'NUL' : '/dev/null';
-    const sshArgs = [
+    const lhr = await spawnAndWaitForOrigin('ssh', [
       '-T',
-      '-o',
-      'StrictHostKeyChecking=no',
-      '-o',
-      `UserKnownHostsFile=${nullDev}`,
-      '-o',
-      'ConnectTimeout=10',
-      '-o',
-      'BatchMode=yes',
-      '-o',
-      'ServerAliveInterval=25',
-      '-o',
-      'ServerAliveCountMax=3',
-      '-o',
-      'ExitOnForwardFailure=yes',
-      '-R',
-      `80:127.0.0.1:${proxyPort}`,
+      '-o', 'StrictHostKeyChecking=no',
+      '-o', 'UserKnownHostsFile=' + nullDev,
+      '-o', 'ConnectTimeout=10',
+      '-o', 'BatchMode=yes',
+      '-o', 'ServerAliveInterval=25',
+      '-o', 'ServerAliveCountMax=3',
+      '-o', 'ExitOnForwardFailure=yes',
+      '-R', '80:127.0.0.1:' + proxyPort,
       'nokey@localhost.run',
-    ];
-    const lhr = await spawnAndWaitForOrigin('ssh', sshArgs, 'localhost.run', 15_000);
+    ], 'localhost.run', 15_000);
     if (cancelled) return;
-    if (lhr.ok) {
-      await waitForTunnelReadiness(lhr.url, `/__probe/${probeToken}`, { timeoutMs: 12_000 });
-      if (cancelled) return;
-      readyEmitted = true;
-      onReady(lhr.url, 'localhost.run');
-      return;
-    }
+    if (lhr.ok && await publishIfReady(lhr, 12_000)) return;
+    if (cancelled) return;
+    const detail = limited ? 'Cloudflare Quick Tunnel đang giới hạn kết nối (429)'
+      : 'Không mở được Cloudflare (' + (firstReason || 'lỗi mạng') + ')';
+    const fallbackReason = lhr.ok ? 'link chưa phản hồi' : lhr.reason;
+    onError(detail + ' và máy chủ dự phòng cũng chưa sẵn sàng (' + fallbackReason
+      + '). Bạn có thể đổi link mới hoặc dùng link Wi-Fi nếu ở cùng mạng.');
+  })().catch(() => {
+    if (active) stopAttempt(active);
+    if (!cancelled) onError('Không kiểm tra được đường link HTTPS. Bấm «Đổi link mới» để thử lại.');
+  });
 
-    const detail = saw429
-      ? 'Cloudflare Quick Tunnel đang giới hạn kết nối (429 — thử tắt WARP/VPN nếu đang bật)'
-      : `Không khởi tạo được đường hầm Cloudflare (${firstReason || 'lỗi mạng'})`;
-    onError(`${detail} và máy chủ dự phòng cũng không kết nối được (${lhr.reason}). Bạn vẫn có thể dùng link Wi-Fi LAN bên dưới.`);
-  })();
-
-  return { close };
+  return {
+    close() {
+      cancelled = true;
+      if (active) stopAttempt(active);
+    },
+  };
 }
 
 function bindProxyServer(sessionRef) {
@@ -769,7 +792,7 @@ function buildInfo(session) {
   const rawLanShareUrl = session.recommendedLanIp
     ? `http://${session.recommendedLanIp}:${session.proxyPort}/__share/${session.pairToken}`
     : null;
-  const publicShareUrl = session.tunnelOrigin
+  const publicShareUrl = session.tunnelStatus === 'ready' && session.tunnelOrigin
     ? `${session.tunnelOrigin}/__share/${session.pairToken}`
     : null;
   // Never expose a temporary 192.168.x.x LAN URL while the HTTPS tunnel is starting or once ready;
@@ -900,7 +923,7 @@ export async function startRemoteShare(options) {
 
   if (wantTunnel) {
     const spawner = options?.tunnelSpawner ?? defaultTunnelSpawner;
-    session.tunnelHandle = await spawner(
+    const handle = await spawner(
       port,
       session.probeToken,
       (origin, provider) => {
@@ -912,10 +935,14 @@ export async function startRemoteShare(options) {
       },
       (errText) => {
         if (session.closed) return;
+        session.tunnelOrigin = null;
+        session.provider = null;
         session.tunnelStatus = 'error';
         session.tunnelError = errText;
       },
     );
+    if (session.closed) handle?.close?.();
+    else session.tunnelHandle = handle;
   }
 
   return buildInfo(session);

@@ -2,6 +2,7 @@ import dns from 'node:dns';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
@@ -183,25 +184,35 @@ export async function ensureCloudflaredBinary(options = {}) {
   return finalPath;
 }
 
-export async function waitForTunnelReadiness(publicOrigin, probePath, options = {}) {
-  const timeoutMs = options.timeoutMs ?? 8_000;
-  const deadline = Date.now() + timeoutMs;
-  const url = new URL(probePath, publicOrigin).toString();
-  await new Promise((r) => setTimeout(r, 450));
+export async function probeTunnel(publicOrigin, probePath, { signal, timeoutMs = 2_500 } = {}) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  try {
+    const res = await fetch(new URL(probePath, publicOrigin), {
+      redirect: 'error',
+      cache: 'no-store',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (res.status !== 200) {
+      await res.body?.cancel();
+      return false;
+    }
+    return (await res.text()) === 'ok';
+  } catch {
+    return false;
+  }
+}
 
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(url, {
-        method: 'GET',
-        signal: AbortSignal.timeout(2_500),
-      });
-      if (res.ok) {
+export async function waitForTunnelReadiness(publicOrigin, probePath, { timeoutMs = 20_000, signal } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (!signal?.aborted && Date.now() < deadline) {
+      if (await probeTunnel(publicOrigin, probePath, { signal, timeoutMs: Math.max(1, Math.min(2_500, deadline - Date.now())) })) {
         return true;
       }
-    } catch {
-      /* tunnel DNS / edge propagating */
+      await delay(450, undefined, { signal });
     }
-    await new Promise((r) => setTimeout(r, 350));
+  } catch (err) {
+    if (err?.name !== 'AbortError') throw err;
   }
   return false;
 }

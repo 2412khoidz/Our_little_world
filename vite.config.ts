@@ -9,6 +9,7 @@ import { devLanServerPlugin } from './scripts/devLanServerPlugin.mjs';
 import productionPublicFiles from './scripts/production-public-files.json' with { type: 'json' };
 
 const privateArtDir = 'assets/private-unified';
+const privateBondingFile = privateArtDir + '/bonding.png';
 const privateArtFiles = ['world.png', 'world-props.png', 'avatars.png', 'manifest.json', 'props-manifest.json', 'CREDITS.md']
   .map((file) => privateArtDir + '/' + file);
 const privateAudioDir = 'assets/private-audio/music';
@@ -159,8 +160,9 @@ function remoteNoPwaStub(): Plugin {
   };
 }
 
-function approvedPublicAssets(privateBuild: boolean, existingPrivateAudio: readonly string[]): Plugin {
-  const extraFiles = privateBuild ? [...privateArtFiles, ...existingPrivateAudio] : [];
+function approvedPublicAssets(privateBuild: boolean, existingPrivateAudio: readonly string[], hasBondingArt: boolean): Plugin {
+  const extraFiles = privateBuild ? [...privateArtFiles, ...existingPrivateAudio,
+    ...(hasBondingArt ? [privateBondingFile] : [])] : [];
   return {
     name: 'olw-approved-public-assets',
     apply: 'build',
@@ -189,6 +191,8 @@ export default defineConfig(({ command, mode }) => {
   const existingPrivateAudio = privateAudioFiles.filter((file) => existsSync(resolve('public', file)));
   const privateAudioActive = (privateBuild || remoteCoupleBuild || command === 'serve') && existingPrivateAudio.length > 0;
   const privatePreviewActive = privateBuild || forcePrivateArt || ((command === 'serve' || remoteCoupleBuild) && localAtlasReady);
+  const hasBondingArt = (privateBuild || remoteCoupleBuild || command === 'serve') &&
+    privatePreviewActive && existsSync(resolve('public', privateBondingFile));
   if ((privateBuild || forcePrivateArt) && !localAtlasReady) {
     throw new Error('Thiếu atlas riêng. Chạy npm run assets:atlas:private trước hoặc copy owner handoff zip.');
   }
@@ -205,6 +209,7 @@ export default defineConfig(({ command, mode }) => {
         }
       : {}),
     'import.meta.env.VITE_OLW_PRIVATE_ART': JSON.stringify(privatePreviewActive),
+    'import.meta.env.VITE_OLW_BONDING_ART': JSON.stringify(hasBondingArt),
     'import.meta.env.VITE_OLW_PRIVATE_AUDIO': JSON.stringify(privateAudioActive),
     'import.meta.env.VITE_OLW_EXTENDED_WORLD': JSON.stringify(
       forceExtendedWorld || privatePreviewActive || true,
@@ -221,7 +226,7 @@ export default defineConfig(({ command, mode }) => {
     devMobileTransportOptimize(),
     ...(remoteCoupleBuild
       ? [remoteNoPwaStub()]
-      : [approvedPublicAssets(privateBuild, existingPrivateAudio)]),
+      : [approvedPublicAssets(privateBuild, existingPrivateAudio, hasBondingArt)]),
     devLanServerPlugin({
       stateFilePath: process.env.OLW_DEV_LAN_STATE_FILE || undefined,
     }),
