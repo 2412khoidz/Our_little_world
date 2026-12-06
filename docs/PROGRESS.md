@@ -4,7 +4,12 @@
 
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
 
-*Cập nhật lần cuối: 30/11/2026*
+*Cập nhật lần cuối: 06/12/2026*
+
+## M3g V21 và thiết bị thật — OWNER APPROVED
+
+- V21 đã vào main. Chủ dự án xác nhận câu cá và vòng nghiệm thu thiết bị thật đã duyệt. Đây là xác nhận của chủ dự án, không ghi thêm số ca hoặc kết quả theo từng thiết bị. [Bàn giao V21](handovers/M3G_FISHING_V21.md)
+- Supabase Cloud tạm hoãn theo quyết định chủ dự án. Tiếp tục Dev LAN và ưu tiên Đời sống chung. Nhà và khám phá tiếp tục nâng cấp riêng. [Roadmap và phân công](NEXT_MISSIONS.md#ưu-tiên-hiện-tại--đời-sống-chung-trên-dev-lan)
 
 ## INV.2-HF — Dụng cụ dư và xử lý vật phẩm
 
@@ -495,7 +500,7 @@ Di chuyển thường giới hạn 8 Hz, ngưỡng 2 px tích lũy và cập nh�
 
 ## 16. Final World Stabilization, Real Cat Vocalizations, Remote Tunnel Share & P0 Natural Couple Animations (`antigravity/unified-neon-carbon`)
 
-*Cập nhật lần cuối: 26/11/2026*
+*Cập nhật lần cuối: 06/12/2026*
 
 - **Lịch sử & Tag khôi phục:** Giữ tag `backup/owner-accepted-baseline` tại `4cfc3b7` và giữ lịch sử sạch từ `9646e5c` (có lưu ý commit `a0c8f80` trước đó về regression locomotion mèo đã được khắc phục trong pipeline hợp nhất).
 - **Địa hình độ cao kiểu Pokémon & Tài nguyên âm nhạc (`tileElevation.ts`, `zonePropColliders.ts`, `gameAudioManager.ts`):**

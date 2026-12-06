@@ -23,5 +23,5 @@ V21 tiếp nối V20 tại `873c9dc5ae59add45e2b094658334678d1e56bc1` trên nhá
 Lệnh và tên save playtest giữ như [V20](./M3G_FISHING_V20.md#chạy-thử). Cấu hình playtest này dùng Dev LAN, phần tích hợp Supabase giữ phạm vi như V20.
 
 - Vitest tập trung xác nhận ví chỉ đổi khi bán và không trả tiền lặp, mồi bột trừ đúng phí, hao đồ qua khởi động lại, điểm phao hợp lệ, lịch sử V20, hồ cá khác nhau và NPC nằm trên ô đi được. Suite rộng trước lần bổ sung kiểm tra NPC có 1.111 ca qua. Hai suite donor Canvas vẫn lỗi sẵn vì jsdom thiếu Canvas 2D.
-- Playwright chạy world với PC, hai client và Chromium cảm ứng. Ca cảm ứng theo LAN HTTP kiểm tra API UUID vắng mặt, nút giữ/thả và analog trong hai chiều xoay màn hình. Safari trên iPhone thật còn chờ playtest.
+- Playwright chạy world với PC, hai client và Chromium cảm ứng. Ca cảm ứng theo LAN HTTP kiểm tra API UUID vắng mặt, nút giữ/thả và analog trong hai chiều xoay màn hình. Cập nhật 06/12/2026. Chủ dự án xác nhận V21 và vòng nghiệm thu thiết bị thật đã duyệt. Không có số liệu chi tiết theo thiết bị trong bàn giao này.
 - Typecheck, lint, build và các guard production, asset riêng tư đã chạy qua.

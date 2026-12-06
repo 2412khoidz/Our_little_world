@@ -7,6 +7,22 @@
 
 ---
 
+## Ưu tiên hiện tại — Đời sống chung trên Dev LAN
+
+Chủ dự án đã duyệt V21 và nghiệm thu thiết bị thật. Supabase Cloud tạm hoãn. Các việc C2 câu cá, INV.2 Cloud, FARM.0 Cloud và runtime NET.2/Admin Cloud giữ trong backlog. Nhà và khám phá tiếp tục trên nhánh riêng.
+
+**Mốc nghiệm thu đầu tiên:** Mây tạo một buổi hẹn, Nắng xem và tiếp tục ở phiên khác, cả hai có thể gặp tại vườn để uống trà và lưu một dòng kỷ niệm. Lịch và kỷ niệm còn sau reload hoặc restart host. Bài riêng tư chỉ tác giả đọc được. Không cần chờ đúng giờ, nâng nhà hay kiếm vật phẩm hiếm để thử mốc này.
+
+| Job | Giao cho agent | Phạm vi và đầu ra |
+| --- | --- | --- |
+| **SL.1A · Dữ liệu và quyền** | Backend | Rà và tái sử dụng `sharedLifeTypes.ts`, `devLanSharedLifeHandlers.mjs`. Chốt hợp đồng lịch hẹn và nhật ký chung/riêng, quyền theo thành viên, lưu bền, retry và đồng bộ hai client. Giao schema, fixture và test quyền riêng tư, tranh chấp, restart. |
+| **SL.1B · Góc kỷ niệm** | UI | Làm một màn hình tiếng Việt mở từ nhà hoặc menu, với lịch hẹn và nhật ký. Dùng fixture theo hợp đồng SL.1A để làm song song. Dùng lại modal, thư và album nếu phù hợp. Kiểm mobile dọc/ngang, trạng thái trống, lỗi lưu và focus. |
+| **SL.2 · Trà chiều ở vườn** | World interaction | Sau SL.1, gắn một điểm hẹn ở vườn hiện có. Hỗ trợ xem lại, một người đến trước, và lưu kỷ niệm tùy chọn. Dùng art và posture hiện có. Không tạo map mới. |
+| **SL.3 · Nấu và ăn cùng nhau** | Cooking | Sau khi chốt góc bếp với agent Home Progression, dùng `src/shared/cooking/` cho một món đầu tiên. Chốt tiêu nguyên liệu đúng một lần, hai người có thể chia vai và cùng ngồi ăn. Mở thêm công thức sau nghiệm thu. |
+| **SL.4 · Mở rộng đời sống** | Tách khi mốc đầu đã duyệt | Wishlist, picnic ở bãi biển, quà và ảnh kỷ niệm, cùng hoạt ảnh đôi nâng cao. Mở theo giá trị playtest và khả năng tái sử dụng. |
+
+**Thứ tự giao việc:** Bắt đầu SL.1A và SL.1B song song sau khi chốt dữ liệu mẫu. Agent tích hợp giữ các điểm nối chung trong `App.tsx`, menu, relay và `WorldScene.ts`, ghép trên worktree riêng từ main mới nhất rồi chạy QA hai client trên bản sao save. SL.2 nối sau SL.1, SL.3 phối hợp với nhánh Nhà. Mỗi job bàn giao SHA, test mục tiêu và cách chơi thử. Chờ chủ dự án duyệt trước khi promote.
+
 ## Tổng quan Điều phối (Parallel vs Sequential)
 
 ```text
