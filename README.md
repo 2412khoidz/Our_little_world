@@ -2,11 +2,11 @@
 
 **Our Little World** là một cozy game 2D pixel art kết hợp không gian số riêng tư dành cho một cặp đôi yêu xa — được thiết kế ưu tiên **iPhone Safari / PWA** và **Windows Chrome / Edge**.
 
-Hiện tại phiên bản **Canonical Stable Baseline (`v0.2.5` trên nhánh `main`)** đã hợp nhất đầy đủ trải nghiệm chơi cùng nhau từ `integration/olw-canonical-rc1` sau playtest phê duyệt của chủ dự án. Xem [chỉ mục tài liệu](docs/README.md) và [tiến độ dự án](docs/PROGRESS.md).
+Trên main tại `a33e53c`, host Dev LAN mở sẵn kho vật lý INV.2, câu cá V21 và các động tác bonding. Mốc gameplay kế tiếp là nấu và ăn cùng nhau từ sản phẩm trong kho thật. [Roadmap gameplay](docs/MASTER_ROADMAP.md) · [Nhiệm vụ đầu tiên](docs/NEXT_MISSIONS.md) · [Tiến độ đã nghiệm thu](docs/PROGRESS.md).
 
 ---
 
-## Tính năng trong Canonical Baseline (`v0.2.5`)
+## Tính năng tại mốc phát hành `v0.2.5`
 
 - **Thế giới riêng tư cho 2 người (`Mây` & `Nắng`) + NET.1.1 Multiplayer:**
   - Vận chuyển realtime **WebSocket** (`ws`) qua **Dev LAN Relay** + **Cloudflare Quick Tunnel** (`npm run host:couple`), hỗ trợ **Remote Partner Auto-Join** qua link `/__share/<token>` vào thẳng thế giới chung với vai `Nắng`, heartbeat ping/pong, reconnect backoff/watchdog, điều phối chuyển động mượt (`RemoteMotionInterpolator`) và khóa quyền host trên client từ xa (`HTTP 403`).

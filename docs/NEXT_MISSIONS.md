@@ -1,64 +1,45 @@
-# Next Development Missions (`docs/NEXT_MISSIONS.md`)
+# Việc triển khai tiếp theo
 
-**M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.
+## Bữa tối đầu tiên của Mây và Nắng
 
-*Cập nhật: 27/11/2026 | Canonical Baseline: `main` (`v0.2.5+`) | Đã phê duyệt & hợp nhất kiểm kê tài nguyên **`M3a`** ([ASSET_LIBRARY_INVENTORY.md](art/ASSET_LIBRARY_INVENTORY.md), [ASSET_REUSE_BACKLOG.md](art/ASSET_REUSE_BACKLOG.md), [asset-library-inventory.json](art/asset-library-inventory.json))*
-*Mọi mission dưới đây bắt buộc khởi tạo worktree riêng bằng `npm run worktree:new -- --name <slug>` từ `origin/main` và tuân thủ [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md).*
+**Giao ngay một bản chơi từ ruộng hoặc ao tới bàn ăn.** Trong một buổi, hai người chọn món, đem nguyên liệu của chính mình về, làm hai việc bổ sung cho nhau ở bếp rồi ngồi xuống ăn. Mở lại game vẫn thấy món vừa làm trong sổ món của nhà. Đây là một dòng lưu cho món đã nấu, đủ dùng ngay cả khi nhật ký và lịch hẹn còn đang phát triển. [Thứ tự và lý do chọn](MASTER_ROADMAP.md)
 
----
+### Bắt đầu từ một mẻ súp
 
-## Ưu tiên hiện tại — Đời sống chung trên Dev LAN
+1. Từ `origin/main` mới nhất, tạo worktree bằng script của repo và dùng một bản sao save. Trên host thường, đi bộ từ kho hoặc luống đến vị trí nấu rồi tới chỗ ngồi. Chốt vị trí đi bộ tới được trên cả Windows và điện thoại. Thử đường lấy **hai cà rốt và một thảo mộc** thật qua INV.2. Đối chiếu cả việc vật phẩm có trong danh mục và việc thực sự lấy được qua UI.
+2. Nối một mẻ `carrot_soup` từ đầu đến cuối. Tại cùng một góc bếp, một người sơ chế, người kia canh lửa và dọn món. Cả hai nhìn thấy người kia làm gì. Dùng hình lát cà rốt, hơi nước và đổi trạng thái trên chảo để báo nhịp. Chơi một mình có thể làm lần lượt. Dọn lên bàn cho hai người ăn và ghi món đầu tiên. Hai người có thể đổi vai khi nấu mẻ sau.
+3. Khi mẻ súp đã chơi được, thêm đúng một lựa chọn khác bằng `herb_carp` (một `carp_pond` và một `wild_herb`). Kiểm đường lấy cá từ ao qua V21. Làm rõ dấu hiệu trở cá để người chơi cảm thấy chế biến cá khác sơ chế rau. Giữ thao tác ngắn, cho phép món ăn được ở mức cơ bản và một kết quả đẹp hơn khi phối hợp tốt.
+4. Cung cấp một save QA tốc độ thường có đủ đồ để thử ngay, cùng chỉ dẫn kiếm chúng từ game. Nếu nguyên liệu từ save thường chưa vào được INV.2, sửa đúng điểm chuyển món hoặc chọn nguồn hợp lệ trong phạm vi hai món. Điều kiện bàn giao vẫn là đi được qua luồng chính trên save thường. [Công thức](../src/shared/cooking/recipes.ts) · [Điểm thu lượm đã định nghĩa](../src/shared/economy/forage.ts) · [Cá ở ao](../src/shared/fishing/progression/catalog.ts)
 
-Chủ dự án đã duyệt V21 và nghiệm thu thiết bị thật. Supabase Cloud tạm hoãn. Các việc C2 câu cá, INV.2 Cloud, FARM.0 Cloud và runtime NET.2/Admin Cloud giữ trong backlog. Nhà và khám phá tiếp tục trên nhánh riêng.
+### Phạm vi giao việc
 
-**Mốc nghiệm thu đầu tiên:** Mây tạo một buổi hẹn, Nắng xem và tiếp tục ở phiên khác, cả hai có thể gặp tại vườn để uống trà và lưu một dòng kỷ niệm. Lịch và kỷ niệm còn sau reload hoặc restart host. Bài riêng tư chỉ tác giả đọc được. Không cần chờ đúng giờ, nâng nhà hay kiếm vật phẩm hiếm để thử mốc này.
+| Người phụ trách | Đầu ra cho cùng một bản chơi |
+| --- | --- |
+| Gameplay và máy chủ | Dùng máy trạng thái bếp và vai `prep`/`heat` hiện có. Chốt thời điểm đặt nguyên liệu, xử lý hủy/mất mạng, tiêu đúng một lần và cách giao món trên bàn. Lưu tiến độ theo nhà. Trước khi làm UI, giao ví dụ trạng thái lúc thiếu nguyên liệu, đang nấu, đã dọn và đã ăn. |
+| Tương tác và mỹ thuật | Một góc nấu, một bàn, hai món dễ phân biệt. Hỗ trợ phím/chuột và cảm ứng dọc/ngang, đọc được trong HUD thật. Người chờ có thể quan sát, chuẩn bị hoặc tham gia bước tiếp. Dùng lại sprite, chỗ ngồi và lời mời đang có trong game. |
+| Tích hợp và playtest | Nối điểm tương tác vào game thường, kiểm hai tài khoản qua QR, so lượng đồ trước/sau, thử ngắt phiên và mở lại. Bàn giao commit, hướng dẫn mở game và bản sao save tốc độ thường. Ghi câu trả lời của từng người sau buổi thử. |
 
-| Job | Giao cho agent | Phạm vi và đầu ra |
-| --- | --- | --- |
-| **SL.1A · Dữ liệu và quyền** | Backend | Rà và tái sử dụng `sharedLifeTypes.ts`, `devLanSharedLifeHandlers.mjs`. Chốt hợp đồng lịch hẹn và nhật ký chung/riêng, quyền theo thành viên, lưu bền, retry và đồng bộ hai client. Giao schema, fixture và test quyền riêng tư, tranh chấp, restart. |
-| **SL.1B · Góc kỷ niệm** | UI | Làm một màn hình tiếng Việt mở từ nhà hoặc menu, với lịch hẹn và nhật ký. Dùng fixture theo hợp đồng SL.1A để làm song song. Dùng lại modal, thư và album nếu phù hợp. Kiểm mobile dọc/ngang, trạng thái trống, lỗi lưu và focus. |
-| **SL.2 · Trà chiều ở vườn** | World interaction | Sau SL.1, gắn một điểm hẹn ở vườn hiện có. Hỗ trợ xem lại, một người đến trước, và lưu kỷ niệm tùy chọn. Dùng art và posture hiện có. Không tạo map mới. |
-| **SL.3 · Nấu và ăn cùng nhau** | Cooking | Sau khi chốt góc bếp với agent Home Progression, dùng `src/shared/cooking/` cho một món đầu tiên. Chốt tiêu nguyên liệu đúng một lần, hai người có thể chia vai và cùng ngồi ăn. Mở thêm công thức sau nghiệm thu. |
-| **SL.4 · Mở rộng đời sống** | Tách khi mốc đầu đã duyệt | Wishlist, picnic ở bãi biển, quà và ảnh kỷ niệm, cùng hoạt ảnh đôi nâng cao. Mở theo giá trị playtest và khả năng tái sử dụng. |
+Một người có thể làm tuần tự cả ba phần. Nếu có hai agent, chốt mẫu trạng thái và điểm nối trước, sau đó chia máy chủ và tương tác. Điểm đầu để đọc là [máy trạng thái bếp](../src/shared/cooking/cookingMachine.ts), [giao dịch kho vật lý](../src/server/devLanPhysicalInventoryRoute.ts), [công thức xưởng](../src/shared/farming/workshops.ts) và [kiểm thử bếp](../tests/unit/cooking.test.ts).
 
-**Thứ tự giao việc:** Bắt đầu SL.1A và SL.1B song song sau khi chốt dữ liệu mẫu. Agent tích hợp giữ các điểm nối chung trong `App.tsx`, menu, relay và `WorldScene.ts`, ghép trên worktree riêng từ main mới nhất rồi chạy QA hai client trên bản sao save. SL.2 nối sau SL.1, SL.3 phối hợp với nhánh Nhà. Mỗi job bàn giao SHA, test mục tiêu và cách chơi thử. Chờ chủ dự án duyệt trước khi promote.
+Ở bản thử, người nấu dọn món trực tiếp lên bàn dùng chung. Máy chủ ghi nhận một lần theo mẻ. Một người có thể ngồi vào sau. Món xưởng giữ công dụng hiện hành. Hai luồng dùng cùng mã nguyên liệu. Mẻ dọn ra bàn có một đích nhận duy nhất. Khi hết nguyên liệu, người chơi thấy còn thiếu gì và đi đâu kiếm. Nhà lớn, vật phẩm hiếm, nhà hàng, bảng điểm và Cloud nằm ngoài phạm vi mẻ thử.
 
-## Tổng quan Điều phối (Parallel vs Sequential)
+### Bài nghiệm thu
 
-```text
-[M3a Audit, M3b 32 SKUs, M3c/M3c.1/M3c.2 Livestock & Ambient, M0 Phase 1 HUD, M1 Billiards V4.1] (COMPLETED & OWNER APPROVED in Canonical RC2)
-         │
-         ▼ (Remaining V0.2.x polish & features)
-[M0 Follow-up: Auxiliary Mobile Menu Improvements] (PENDING) ──┐
-[M2: Natural Couple Animations (ĐÃ DUYỆT)] ─────────────┼─▶ Complete V0.2.x
-[M3d: Animated Processing Machines & Env VFX] (CHỜ DUYỆT) ───────┤
-[M3e: Fishing Artwork & Anim Transplant] (CHỜ DUYỆT) ────────────┘
-                                                                      │
-                                                                      ▼
-                                                     [M4: Home Progression & Shop (V0.2.4)]
-                                                     (Reserved: Building Upgrade Assets)
-                                                                      │
-                              ┌───────────────────────────────────────┴────────────────────┐
-                              ▼                                                            ▼
-[M5: Interactive Cooking UI (V0.3)]                      [M6: Real Shared Life UI (Diary/Calendar/Picnic)]
-(Reserved: Food Assets)                                  (Reserved: Gifts, Tea, Flowers & Picnic Assets)
-[M7: S0-5b Cinema Transport Benchmark (Spike)]  (Chạy độc lập song song bất kỳ lúc nào có iPhone 4G)
-                              │
-                              ▼ (Chỉ chạy M8 khi M7 PASS Go)
-[M8: Cinema Player + Subtitles & Co-op Minigames (V0.4)]
-                              │
-                              ▼
-[M9: Living Polish, Save Backup/Restore & Mobile Perf (V0.5)] ──▶ [M10: Our Island Expansion (V1.0)]
-```
+- **Thử không hướng dẫn.** Mở save QA có nguyên liệu ở tốc độ thường. Chỉ nói “tối nay hai đứa tự làm một món ăn”. Mục tiêu thử là tìm ra cách bắt đầu trong hai phút và dọn được món trong mười phút. Ghi điểm phải nhắc, thời gian thực và nguyên nhân. Đây là mục tiêu thiết kế, không phải giới hạn thời gian chơi. Trên save thường, kiểm riêng đường kiếm nguyên liệu và ghi cả thời gian chờ cây lớn.
+- **Thử hai vai.** Mây sơ chế, Nắng canh lửa trên iPhone, sau đó đổi vai hoặc đổi món. Mỗi người chỉ ra được một dấu hiệu đã dùng để quyết định hành động, thấy được kết quả của người kia và tự chọn điều muốn làm khác ở lần sau. Nếu một vai phần lớn thời gian chỉ chờ, đổi nhịp hoặc trao cho họ một quyết định có tác dụng trước khi thêm công thức.
+- **Thử chơi lệch giờ.** Một người làm một mình, rời đi sau khi dọn, người kia vào lại cùng nhà khi host mở. Món còn đúng trạng thái trên bàn. Sau khi dùng, sổ món còn khi restart. Người vắng mặt giữa chừng quay lại được từ trạng thái chung. Xử lý dừng hoặc bỏ mẻ để mất mạng không âm thầm làm cháy đồ.
+- **Thử tính toàn vẹn.** Hai người dùng nguyên liệu cuối cùng, gửi lặp yêu cầu, hủy và reconnect ở các bước khác nhau. Đối soát từng mẻ, nguyên liệu, kho và ví trên save cũ lẫn save mới. Ví dụ, với hai cà rốt và một thảo mộc, hai yêu cầu nấu đồng thời chỉ có thể hoàn tất một mẻ súp. Nhận hoặc dùng món rồi gửi lại yêu cầu vẫn chỉ ghi một kết quả.
+- **Chốt cảm giác.** Hỏi riêng từng người “Đoạn nào bạn muốn tự làm lại?” và “Nếu mai vào chơi, bạn muốn chuẩn bị gì?”. Ghi lời thật và những chỗ tap nhầm hoặc người kia phải chỉ. Qua được kiểm thử máy chủ mới chứng minh món ăn lưu đúng. Chỉ mở rộng nội dung sau khi hai người đã chơi thấy vui. [Chuẩn chất lượng của từng mốc](MASTER_ROADMAP.md#chất-lượng-phải-đạt-ở-từng-mốc)
 
-### Quy tắc Phân bổ Tài nguyên & Ranh giới Thực thi (Asset Reservation & Scope Boundary)
-- **Phân biệt rõ Tài nguyên sẵn có vs Gameplay đã triển khai:** Toàn bộ 28 pack trong `asset-library-inventory.json` (`8,079` sprite PNG duy nhất) chỉ là **tài nguyên donor sẵn có** để trích xuất chọn lọc — **không đồng nghĩa** với tính năng gameplay đã hoạt động trên `main`. Hiện tại trên `main` mới triển khai Deep Farming Checkpoints A–G, Billiards V2, Pet Care 3D và Couple P0; các hệ thống ở M0–M10 chỉ được tính là đã hoàn tất sau khi có mã nguồn, test và nghiệm thu riêng.
-- **Đặt chỗ tài nguyên theo từng Mission (không import sớm vào atlas hiện tại):**
-  - **M4 (Home Progression):** Giữ riêng tài nguyên nâng cấp công trình (`FarmRanchLife/05_Buildings_Machines/Buildings/{barn_level1..3,coop_level1..3,artisan_shed}`, `Ranch_Props`, icon nội thất `Shikashi v2` & `world-props.png`).
-  - **M5 (Interactive Cooking):** Giữ riêng tài nguyên món ăn, đồ uống & nguyên liệu bếp (`Ghostpixxells`, `Free_pixel_food_16x16`, `food-melle`, `food-ocal`, `food-glitch`, `lpc-food-v2`, trà/cà phê/cua ghẹ trong `FarmRanchLife`).
-  - **M6 (Shared Life):** Giữ riêng tài nguyên quà tặng, tách trà, hoa & picnic (`food-fleurman`, `yoshinos` `birthday_cake`/dango/fruit bowls/hoa `lily`/`poppy`/`dandelion`, quà kỷ niệm).
+**Prompt có thể giao nguyên văn**
 
----
+> Làm bản chơi “Bữa tối đầu tiên của Mây và Nắng” theo đề bài trong `docs/NEXT_MISSIONS.md` ở workspace chính. Đọc đề bài trước khi tạo worktree từ origin/main. Bàn giao mẻ súp cà rốt chơi được trước, rồi thêm cá chép thảo mộc. Đi từ vật phẩm INV.2 thật đến một bàn ăn trong bản đồ hiện tại. Cho hai người chia vai, chơi một mình và tiếp tục sau khi vào lại. Dùng lại luật cooking, xưởng, kho và sprite OLW. Kiểm hai client, bảo toàn nguyên liệu, cảm giác thao tác trên điện thoại và đường vào bằng QR. Giao SHA, save QA riêng tốc độ thường, lệnh chạy và cách thử cả hai món.
+
+## Bàn giao và phạm vi các mission trước
+
+M2 bonding, INV.2 và V21 đã vào main. SL.1A/B, SL.2 và SL.3 là các đề bài con có thể dùng lại khi phát triển đời sống đôi. Ưu tiên sản phẩm và mốc giao đầu tiên nằm ở đầu tài liệu này. [Lịch sử nghiệm thu](PROGRESS.md) · [Bản phân công ở mốc a33e53c](https://github.com/2412khoidz/Our_little_world/blob/a33e53c74028e4e0378d00f0fae5210d8af458a3/docs/NEXT_MISSIONS.md)
+
+Các thẻ dưới đây lưu phạm vi, phụ thuộc, tài nguyên và tiêu chí của từng mission tại thời điểm lập. Trạng thái mới hơn xem ở [PROGRESS.md](PROGRESS.md).
 
 ## Mission 0 — Mobile-first HUD, Touch Controls & Global Fullscreen (`V0.2.x` · `Phase 1 OWNER APPROVED & INTEGRATED`)
 - **Trạng thái hiện tại:** **Phase 1 đã được chủ dự án phê duyệt và hợp nhất vào `main`** (`feat/mobile-first-hud` @ `cfd3099`). **Lưu ý:** Hạng mục **tối ưu menu phụ trợ (auxiliary menu optimization)** vẫn chưa hoàn thành (`PLANNED` cho đợt polish tiếp theo) và không được đánh dấu hoàn tất.

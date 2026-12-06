@@ -1,5 +1,9 @@
 # Progress Tracker — Our Little World
 
+## 06/12/2026 · Kế hoạch gameplay sau V21 và bonding
+
+Đã rà README, các bàn giao, nhánh thử nghiệm và luật nấu tại `a33e53c`. Hai suite Vitest về luật bếp và mốc thời gian nấu qua 46/46 ca. Kết quả này chỉ bao phủ domain. Mốc đề xuất tiếp theo đưa một bữa ăn từ nguyên liệu INV.2 đến bàn ăn thật trong game. Trải nghiệm đó còn chờ triển khai và playtest với hai người. [Roadmap](MASTER_ROADMAP.md) · [Đề bài](NEXT_MISSIONS.md).
+
 ## M2 — Sáu động tác bonding trong game · OWNER APPROVED
 
 Bản đã duyệt tại `b84b46d` mở nắm tay đi dạo, ôm, tựa vai và ba kiểu hôn qua thanh Cảm xúc. Mỗi lượt cần người kia đồng ý. Tim pixel khởi phát ở khung chạm đầu tiên. Atlas Mây/Nắng đã duyệt được dùng khi có tài nguyên riêng. Bản public và avatar tùy biến dựng tư thế từ cấu hình nhân vật hiện tại. [Cách chơi thử và đóng gói atlas](gameplay/COUPLE_INTERACTIONS.md#sáu-động-tác-bonding-trong-game)
@@ -23,7 +27,7 @@ Bản chỉnh nắm tay cho Mây và Nắng đứng gần, nhìn cùng hướng 
 ## M3g V21 và thiết bị thật — OWNER APPROVED
 
 - V21 đã vào main. Chủ dự án xác nhận câu cá và vòng nghiệm thu thiết bị thật đã duyệt. Đây là xác nhận của chủ dự án, không ghi thêm số ca hoặc kết quả theo từng thiết bị. [Bàn giao V21](handovers/M3G_FISHING_V21.md)
-- Supabase Cloud tạm hoãn theo quyết định chủ dự án. Tiếp tục Dev LAN và ưu tiên Đời sống chung. Nhà và khám phá tiếp tục nâng cấp riêng. [Roadmap và phân công](NEXT_MISSIONS.md#ưu-tiên-hiện-tại--đời-sống-chung-trên-dev-lan)
+- Supabase Cloud tạm hoãn theo quyết định chủ dự án. Tiếp tục Dev LAN và ưu tiên Đời sống chung. Nhà và khám phá tiếp tục nâng cấp riêng. [Roadmap và phân công](https://github.com/2412khoidz/Our_little_world/blob/a33e53c74028e4e0378d00f0fae5210d8af458a3/docs/NEXT_MISSIONS.md#ưu-tiên-hiện-tại--đời-sống-chung-trên-dev-lan)
 
 ## INV.2 và câu cá V21 mặc định trong Dev LAN
 

@@ -16,7 +16,7 @@ Toàn bộ tài liệu kiến trúc, nghiên cứu, thiết kế và kế hoạc
 - [docs/V02_TASK_BOARD.md](V02_TASK_BOARD.md) — Bảng nhiệm vụ P0 đang chạy.
 
 ## 2. Lộ trình, Tiến độ, Quyết định & Nghiệm thu
-- [docs/MASTER_ROADMAP.md](MASTER_ROADMAP.md) — Lộ trình đã duyệt `Spike 0 → V0.1 → V1.0+` (đã thay thế `ROADMAP.md`).
+- [docs/MASTER_ROADMAP.md](MASTER_ROADMAP.md) — Định hướng gameplay cho hai người, nghiên cứu đối chiếu và các mốc playtest. [Đề bài làm ngay](NEXT_MISSIONS.md) · [Tóm tắt](ROADMAP.md).
 - [docs/IMPLEMENTATION_BACKLOG.md](IMPLEMENTATION_BACKLOG.md) — Task phân rã sẵn (`OLW-*`) kèm đầy đủ contract, invariants & test cases để giao DeepSeek V4.1 Flash.
 - [docs/PROGRESS.md](PROGRESS.md) — Nhật ký tiến độ thực tế, các bài test đã pass & hạng mục chờ thiết bị thật.
 - [docs/MILESTONE_ACCEPTANCE.md](MILESTONE_ACCEPTANCE.md) — Bảng nghiệm thu `18` tiêu chí V0.1 & tiêu chí thoát các phiên bản sau.

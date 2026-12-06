@@ -3,23 +3,7 @@
 *Cập nhật: 27/11/2026 | Canonical Baseline: `main` (`e5de4ac`, release `v0.2.5+`)*
 *Phân rã nhiệm vụ nhỏ cho **Codex / Claude / DeepSeek / Gemini** qua worktree riêng (`npm run worktree:new -- --name <slug>`). Chuẩn bàn giao theo [CANONICAL_BASELINE.md](CANONICAL_BASELINE.md) và [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md).*
 
-> [!IMPORTANT]
-> **Backlog V3 Hiện hành:** Phần lớn task trong `Phần A` lịch sử dưới đây (`V0.1-1..7`, `OLW-010-01..03`, `V0.1.5`, `V0.2.0`) đã được hợp nhất vào canonical `main` (`v0.2.5`). Danh sách **Mission hành động hiện tại (`M0`..`M10`)** nằm tại **[NEXT_MISSIONS.md](NEXT_MISSIONS.md)** cùng kết quả kiểm kê tài nguyên **`M3a` (`OWNER APPROVED`)** tại **[ASSET_REUSE_BACKLOG.md](art/ASSET_REUSE_BACKLOG.md)**:
-> - **Đã hoàn tất & duyệt (`RC2` trên `main`):** **M0 Phase 1** (Mobile HUD & Fullscreen), **M1** (Billiards V4.1 + Fair Start), **M3a** (Asset Audit), **M3b** (32 SKU fixes), **M3c / M3c.1 / M3c.2** (Animated Livestock, Portraits & Ambient Animals).
-> - **M0 Follow-up (`PENDING`):** Cải tiến/tối ưu menu phụ trợ (auxiliary mobile menu improvements).
-> - **M2 (`V0.2.x` · `PLANNED`):** Couple P1 Animations (`kiss`, `lean_shoulder`, `dance`, `give_flower`)
-> - **M3d–M3e (`V0.2.x` · chờ chủ dự án duyệt hình ảnh):** Animated Processing Machines/VFX (`M3d`) & Fishing Artwork/Anim Transplant (`M3e`)
-> - **M4 (`V0.2.4`):** Home Progression (Shop nội thất 4 phong cách + mở rộng nhà giữ nguyên đồ cũ)
-> - **M5 (`V0.3`):** Interactive Cooking UI (`src/shared/cooking/`) nối nguyên liệu nông trại
-> - **M6 (`V0.3`):** Persistent Shared Life UI (Nhật ký, Wishlist, Lịch hẹn, Picnic)
-> - **M7 (`S0-5b` Spike):** Cinema VPN-less WAN Transport Benchmark (Windows → iPhone 4G)
-> - **M8 (`V0.4`):** Home Cinema Player + Subtitles & WS cho `Caro/Othello/Battleship/Memory`
-> - **M9 (`V0.5`):** Shop Art Unity, NPC depth, Save Backup/Restore & Mobile Perf
-> - **M10 (`V1.0`):** Our Island Expansion
->
-> Mục **`OLW-010-05` / `OLW-010-06`** (Supabase Cloud SQL & Cloudflare Pages HTTPS 24/7) chuyển sang **`DEFERRED`** (chỉ chạy khi chuyển sang vận hành cloud). Mục **`Phần A` bên dưới được giữ nguyên làm tài liệu tham chiếu lịch sử.**
-
----
+Các nhiệm vụ dưới đây lưu phạm vi kỹ thuật từ V3. Để bắt đầu trên main hiện tại, dùng [nhiệm vụ Bữa tối đầu tiên](NEXT_MISSIONS.md) và [thứ tự phát triển gameplay](MASTER_ROADMAP.md).
 
 ## Phần A — Tài liệu Tham chiếu Lịch sử (`V0.1` · `S0-5b` · `V0.1.5` · `V0.2.0`)
 
