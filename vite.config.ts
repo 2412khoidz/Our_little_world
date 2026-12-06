@@ -181,6 +181,7 @@ function approvedPublicAssets(privateBuild: boolean, existingPrivateAudio: reado
 export default defineConfig(({ command, mode }) => {
   const privateBuild = mode === 'private-art';
   const remoteCoupleBuild = command === 'build' && mode === 'remote-couple';
+  const physicalInventory = process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY !== '0';
   const forcePrivateArt =
     process.env.VITE_OLW_PRIVATE_ART === '1' || process.env.VITE_OLW_PRIVATE_ART === 'true';
   const forceExtendedWorld =
@@ -199,15 +200,10 @@ export default defineConfig(({ command, mode }) => {
 
   return {
   define: {
-    ...(remoteCoupleBuild
-      ? {
-          'import.meta.env.DEV': 'true',
-          'import.meta.env.VITE_OLW_PHYSICAL_INVENTORY': JSON.stringify(
-            process.env.VITE_OLW_PHYSICAL_INVENTORY ??
-              (process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY === '1' ? '1' : ''),
-          ),
-        }
-      : {}),
+    ...(remoteCoupleBuild ? { 'import.meta.env.DEV': 'true' } : {}),
+    'import.meta.env.VITE_OLW_PHYSICAL_INVENTORY': JSON.stringify(
+      (command === 'serve' || remoteCoupleBuild) && physicalInventory ? '1' : '0',
+    ),
     'import.meta.env.VITE_OLW_PRIVATE_ART': JSON.stringify(privatePreviewActive),
     'import.meta.env.VITE_OLW_BONDING_ART': JSON.stringify(hasBondingArt),
     'import.meta.env.VITE_OLW_PRIVATE_AUDIO': JSON.stringify(privateAudioActive),
@@ -228,6 +224,7 @@ export default defineConfig(({ command, mode }) => {
       ? [remoteNoPwaStub()]
       : [approvedPublicAssets(privateBuild, existingPrivateAudio, hasBondingArt)]),
     devLanServerPlugin({
+      physicalInventory,
       stateFilePath: process.env.OLW_DEV_LAN_STATE_FILE || undefined,
     }),
     ...(remoteCoupleBuild

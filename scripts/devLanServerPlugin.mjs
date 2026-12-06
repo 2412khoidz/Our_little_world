@@ -290,6 +290,7 @@ export function createDevLanHandler({
   getTryHandleDonorDevLan = () => null,
   getTryHandlePhysicalInventory = () => null,
   worldFishingEnabled = false,
+  migrateWorldInventory,
   getCreateLivingWorld = () => null,
   getWorldAdminRules = () => null,
   adminEnvironment = process.env,
@@ -298,11 +299,14 @@ export function createDevLanHandler({
   farmAuthority,
 } = {}) {
   let db = createInitialDb();
+  let originalSave;
   try {
     if (fs.existsSync(stateFilePath)) {
-      db = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
+      originalSave = fs.readFileSync(stateFilePath);
+      db = JSON.parse(originalSave.toString('utf8'));
     }
-  } catch {
+  } catch (error) {
+    if (migrateWorldInventory) throw new Error('Không đọc được save Dev LAN. Save được giữ nguyên.', { cause: error });
     db = createInitialDb();
   }
   db.petCareSessions ??= {};
@@ -330,8 +334,21 @@ export function createDevLanHandler({
   let migratedInventory = false;
   for (const worldId of Object.keys(db.worlds)) {
     if (initializeDevLanWorldInventory(loadedV015, worldId, startupTime)) migratedInventory = true;
+    if (migrateWorldInventory?.(db, worldId)) migratedInventory = true;
   }
-  if (migratedInventory) saveDb();
+  if (migratedInventory) {
+    if (migrateWorldInventory && originalSave) {
+      const hash = crypto.createHash('sha256').update(originalSave).digest('hex').slice(0, 16);
+      const stem = path.basename(stateFilePath, path.extname(stateFilePath));
+      const backup = path.join(path.dirname(stateFilePath), stem + '-before-inv2-' + hash + '.json');
+      try {
+        fs.writeFileSync(backup, originalSave, { flag: 'wx' });
+      } catch (error) {
+        if (error.code !== 'EEXIST' || !fs.readFileSync(backup).equals(originalSave)) throw error;
+      }
+    }
+    saveDb();
+  }
 
   function getWorldForUser(userId) {
     for (const [worldId, members] of Object.entries(db.memberships)) {
@@ -1693,7 +1710,7 @@ export function devLanServerPlugin(options = {}) {
   return {
     name: 'olw-dev-lan-server',
     apply: 'serve',
-    configureServer(server) {
+    async configureServer(server) {
       let tryHandleFarmDevLan = null;
       let tryHandleDonorDevLan = null;
       let createLivingWorld = null;
@@ -1726,12 +1743,9 @@ export function devLanServerPlugin(options = {}) {
           return null;
         });
       const stateFilePath = options.stateFilePath || process.env.OLW_DEV_LAN_STATE_FILE || undefined;
-      const physicalEnabled = process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY === '1';
-      if (physicalEnabled && !/^\.dev-lan-state-inv2-[a-z0-9_-]+\.json$/i.test(path.basename(stateFilePath ?? ''))) {
-        throw new Error('INV.2 cần save riêng .dev-lan-state-inv2-*.json.');
-      }
+      const physicalEnabled = options.physicalInventory ?? process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY !== '0';
       const physicalRoute = physicalEnabled
-        ? server.ssrLoadModule('/src/server/devLanPhysicalInventoryRoute.ts')
+        ? await server.ssrLoadModule('/src/server/devLanPhysicalInventoryRoute.ts')
         : null;
       let adminRules = null;
       const adminRulesReady = server.ssrLoadModule('/src/server/worldAdminRules.ts')
@@ -1748,6 +1762,9 @@ export function devLanServerPlugin(options = {}) {
         getCreateLivingWorld: () => createLivingWorld,
         getTryHandlePhysicalInventory: () => physicalRoute,
         worldFishingEnabled: physicalEnabled,
+        migrateWorldInventory: physicalRoute
+          ? (db, worldId) => physicalRoute.migrateDevLanWorldInventory(db, worldId, V015_CATALOG)
+          : undefined,
         getTryHandleFarmDevLan: () => tryHandleFarmDevLan ?? farmRoutePromise,
         getTryHandleDonorDevLan: () => tryHandleDonorDevLan ?? donorRoutePromise,
         getServerPort: () => {

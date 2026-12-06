@@ -36,6 +36,8 @@ export default defineConfig({
     env: {
       ...process.env,
       OLW_DEV_LAN_STATE_FILE: pwStateFile,
+      // Historical specs exercise legacy Dev LAN unless they opt into the physical rules.
+      OLW_DEV_LAN_PHYSICAL_INVENTORY: process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY ?? '0',
       VITE_OLW_PRIVATE_ART: process.env.VITE_OLW_PRIVATE_ART ?? '',
       VITE_OLW_DONOR_CARE_FAST: process.env.VITE_OLW_DONOR_CARE_FAST ?? '',
       VITE_OLW_DONOR_PET_CARE: process.env.VITE_OLW_DONOR_PET_CARE ?? '',

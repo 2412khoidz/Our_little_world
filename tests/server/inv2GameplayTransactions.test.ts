@@ -2,7 +2,7 @@
 import { FARM_WORLD_INTERACTABLES } from '../../src/shared/world/farmPlotContract';
 import { buildTiledWorldInteractableTargets } from '../../src/shared/world/tiledWorldInteractables';
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -32,10 +32,11 @@ afterEach(async () => {
   for (const cleanup of disposable.splice(0).reverse()) await cleanup();
 });
 
-async function host(filename: string, physicalMode: boolean, worldFishingEnabled = false) {
+async function host(filename: string, physicalMode: boolean, worldFishingEnabled = false, migrateOnStart = false) {
   const handler = createDevLanHandler({
     stateFilePath: filename,
     worldFishingEnabled,
+    migrateWorldInventory: migrateOnStart ? (db, worldId) => physical.migrateDevLanWorldInventory(db, worldId, []) : undefined,
     getWorldAdminRules: () => worldRules,
     getTryHandleFarmDevLan: () => tryHandleFarmDevLan,
     getTryHandleDonorDevLan: () => tryHandleDonorDevLan,
@@ -165,6 +166,40 @@ function qty(view: PhysicalInventoryView, sku: string) {
 }
 
 describe('INV.2d physical gameplay authority over the Dev LAN API', () => {
+  it('upgrades the ordinary save once, keeps a byte-identical backup and serves both players from it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'olw-inv2-startup-'));
+    disposable.push(() => rm(dir, { recursive: true, force: true }));
+    const filename = join(dir, '.dev-lan-state.json');
+    const legacy = await host(filename, false);
+    const seeded = await legacy.call('/seed-couple', {});
+    const worldId = seeded.body.data.world.id as string;
+    await legacy.stop();
+
+    const original = await readFile(filename, 'utf8');
+    const oldSave = JSON.parse(original);
+    const upgraded = await host(filename, true, true, true);
+    const backups = (await readdir(dir)).filter((name) => name.startsWith('.dev-lan-state-before-inv2-'));
+    expect(backups).toHaveLength(1);
+    expect(await readFile(join(dir, backups[0]!), 'utf8')).toBe(original);
+
+    const raw = await readFile(filename, 'utf8');
+    const current = JSON.parse(raw);
+    expect(current.v015.inventory[worldId]).toBeUndefined();
+    expect(current.v015.physicalInventory[worldId].schemaVersion).toBe(1);
+    expect(current.v015.wallets).toEqual(oldSave.v015.wallets);
+    expect(current.worlds).toEqual(oldSave.worlds);
+    expect(current.placements).toEqual(oldSave.placements);
+    await upgraded.stop();
+
+    const restarted = await host(filename, true, true, true);
+    expect(await readFile(filename, 'utf8')).toBe(raw);
+    expect(await readdir(dir)).toHaveLength(2);
+    for (const actor of [may, nang]) {
+      expect((await restarted.call('/inventory/physical?worldId=' + worldId, undefined, actor)).status).toBe(200);
+      expect((await restarted.call('/fishing?worldId=' + worldId, undefined, actor)).status).toBe(200);
+    }
+  });
+
   it('commits one of two simultaneous tool disposals and keeps the receipt after restart', async () => {
     const maker = { instanceId: 'paid-may', durability: 22, provenance: { source: 'purchase' } };
     const partner = { instanceId: 'paid-nang', durability: 9 };

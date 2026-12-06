@@ -202,6 +202,22 @@ export function loadPhysicalGameplayState(db: PhysicalDevLanDatabase, worldId: s
   return migratePhysicalInventory(undefined, worldId, db.v015.inventory[worldId] ?? [], getPhysicalCatalog(entries));
 }
 
+/** Upgrade a saved world before either player can issue inventory transactions. */
+export function migrateDevLanWorldInventory(db: PhysicalDevLanDatabase, worldId: string, entries: readonly InventoryCatalogItem[]): boolean {
+  const { v015 } = db;
+  const existing = v015.physicalInventory?.[worldId];
+  if (existing) {
+    if (v015.inventory[worldId]?.some(({ qty }) => qty !== 0)) {
+      throw new PhysicalInventoryError('INVALID', 'Save chứa cả ba lô cũ và kho vật lý. Save được giữ nguyên.');
+    }
+    return false;
+  }
+  const state = loadPhysicalGameplayState(db, worldId, withFishingShopInventory(entries));
+  (v015.physicalInventory ??= {})[worldId] = state;
+  delete v015.inventory[worldId];
+  return true;
+}
+
 export { PhysicalInventoryError };
 
 function toLegacySnapshot(ctx: Context, state: PhysicalInventory): InventorySnapshot {

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Plugin } from 'vite';
+import type { PhysicalDevLanDatabase } from '../src/server/devLanPhysicalInventoryRoute';
 
 export interface DevLanMiddleware {
   (req: IncomingMessage, res: ServerResponse, next?: () => void): Promise<void>;
@@ -16,6 +17,7 @@ export function createDevLanHandler(options?: {
   getTryHandleDonorDevLan?: () => unknown;
   getTryHandlePhysicalInventory?: () => unknown;
   worldFishingEnabled?: boolean;
+  migrateWorldInventory?: (db: PhysicalDevLanDatabase, worldId: string) => boolean;
   getCreateLivingWorld?: () => unknown;
   getWorldAdminRules?: () => unknown;
   adminEnvironment?: NodeJS.ProcessEnv;
@@ -28,4 +30,4 @@ export function createDevLanHandler(options?: {
     sseKeepaliveMs?: number;
   };
 }): DevLanMiddleware;
-export function devLanServerPlugin(options?: { stateFilePath?: string; farmAuthority?: { nowMs?: () => number }; adminEnvironment?: NodeJS.ProcessEnv }): Plugin;
+export function devLanServerPlugin(options?: { physicalInventory?: boolean; stateFilePath?: string; farmAuthority?: { nowMs?: () => number }; adminEnvironment?: NodeJS.ProcessEnv }): Plugin;

@@ -25,6 +25,10 @@ Bản chỉnh nắm tay cho Mây và Nắng đứng gần, nhìn cùng hướng 
 - V21 đã vào main. Chủ dự án xác nhận câu cá và vòng nghiệm thu thiết bị thật đã duyệt. Đây là xác nhận của chủ dự án, không ghi thêm số ca hoặc kết quả theo từng thiết bị. [Bàn giao V21](handovers/M3G_FISHING_V21.md)
 - Supabase Cloud tạm hoãn theo quyết định chủ dự án. Tiếp tục Dev LAN và ưu tiên Đời sống chung. Nhà và khám phá tiếp tục nâng cấp riêng. [Roadmap và phân công](NEXT_MISSIONS.md#ưu-tiên-hiện-tại--đời-sống-chung-trên-dev-lan)
 
+## INV.2 và câu cá V21 mặc định trong Dev LAN
+
+Host và phiên vào qua QR dùng chung chế độ kho vật lý. Save kho cũ được chuyển một lần ở lúc khởi động, với bản dự phòng trước chuyển đổi. Kho cũ và kho vật lý không cùng ghi lên một nhà. Supabase Cloud vẫn tạm hoãn.
+
 ## INV.2-HF — Dụng cụ dư và xử lý vật phẩm
 
 - INV.2-HF kiểm tra dụng cụ trong kho trước khi cấp thêm. Bán và bỏ món dư dùng xác nhận, giữ lại món cuối còn dùng được. [Điều tra và cách chơi thử](reports/INV2_TOOL_DISPOSAL_HOTFIX.md)

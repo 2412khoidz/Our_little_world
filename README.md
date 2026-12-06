@@ -51,6 +51,7 @@ npm run dev
 ```
 
 - Mở `http://localhost:5173` trên máy Host (**Mây**), tạo hoặc tiếp tục thế giới và bật bảng **Chia sẻ qua mạng ngoài** để lấy link `https://*.trycloudflare.com/__share/<token>` gửi cho **Nắng** trên iPhone Safari / thiết bị cùng Wi-Fi (`http://<IP-máy-Windows>:5173`).
+- Kho vật lý INV.2 và câu cá V21 mặc định bật khi chạy Dev LAN, kể cả khi Nắng vào qua QR. Lần đầu mở save kho cũ, máy chủ giữ một bản sao có hậu tố before-inv2 và chuyển đổi ngay trên đường dẫn save đang dùng.
 - File save cục bộ (`.dev-lan-state.json`) và thông số dev switcher chỉ tồn tại khi `import.meta.env.DEV === true`, bị loại hoàn toàn khỏi production build (`npm run build`).
 - Để chạy build/preview profile private trên máy cục bộ (yêu cầu đã chạy `npm run assets:atlas:private` khi có pack nguồn): `npm run build:private` và `npm run preview:private`.
 

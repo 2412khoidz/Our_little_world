@@ -18,8 +18,7 @@ let remoteBuildInFlight = null;
 
 function currentRemoteBundleEnvSig() {
   return JSON.stringify({
-    physVite: process.env.VITE_OLW_PHYSICAL_INVENTORY ?? '',
-    physLan: process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY ?? '',
+    physicalInventory: process.env.OLW_DEV_LAN_PHYSICAL_INVENTORY !== '0',
     privArt: process.env.VITE_OLW_PRIVATE_ART ?? '',
     extWorld: process.env.VITE_OLW_EXTENDED_WORLD ?? '',
     donorEcon: process.env.VITE_OLW_DONOR_ECONOMY ?? '',
