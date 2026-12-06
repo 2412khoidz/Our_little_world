@@ -10,7 +10,9 @@ Mở thanh **Cảm xúc** khi đứng gần người thương rồi chọn **N�
 
 Atlas đã duyệt dành cho Mây và Nắng mặc định có thể đóng gói từ thư mục sáu sprite đã duyệt bằng `node scripts/pack-private-bonding.mjs <thư-mục-sprite-preview>`. Bước này tạo `public/assets/private-unified/bonding.png` trong thư mục tài nguyên riêng của bản chơi. Máy chủ dev và bản private dùng atlas khi có. Bản public và avatar tùy biến dùng các tư thế dựng từ cấu hình avatar của chính người chơi. Cả hai cách dùng cùng thời điểm chạm và cùng hiệu ứng tim. Kính được ẩn trong tư thế bonding, với trang phục và kiểu tóc lấy từ nhân vật hiện tại.
 
-Avatar thường và atlas bonding đều dùng lọc pixel `NEAREST`. Sáu động tác mở và kết bằng khung avatar hiện tại ở đúng vị trí và hướng nhìn, với biến thể không kính trong lúc bonding. Khi chọn buông tay, buông ôm hoặc đứng dậy, hai avatar chuyển qua đoạn tách rồi trở về tư thế đứng. Phím di chuyển vẫn ngắt ngay.
+Avatar thường và atlas bonding đều dùng lọc pixel `NEAREST`. Sáu động tác mở và kết bằng khung avatar hiện tại ở đúng vị trí và hướng nhìn, với biến thể không kính trong lúc bonding. Khi chọn buông tay, buông ôm hoặc đứng dậy, hai avatar chuyển qua đoạn tách rồi trở về tư thế đứng. Phím di chuyển ngắt các động tác ôm, tựa vai và hôn.
+
+Khi nắm tay, hai nhân vật đứng sát bên và nhìn cùng hướng. Cả hai đều có thể dẫn đường. Người còn lại tự bước theo với nhịp đi dạo. Bàn tay chạm nhau khi hai cổ tay với tới, với khuỷu tay hơi cong.
 
 ---
 
@@ -21,7 +23,7 @@ Kiểm tra trực tiếp file nguồn `Modern Interiors Free` (`Adam/Alex/Amelia
 | # | Tương tác | Yêu cầu cả 2 online? | Cơ chế thực hiện | Xử lý hình ảnh ở `0₫` (Trung thực với sprite Free) | Mốc |
 |---|---|---|---|---|---|
 | 1 | **Ôm nhau** | Có (Invite/Accept) | Tiến lại 2 ô kề nhau quay mặt vào nhau | Ghép pose đứng kề cận sát biên `4px` + rung lắc nhẹ + **bong bóng tim pixel nổi lên** | `V0.1.5` |
-| 2 | **Nắm tay đi dạo** | Có (Invite/Accept) | Follower avatar bám bước trễ `12px` theo leader | Hai avatar đi cùng hướng sát nhau + hạt lấp lánh gắn giữa 2 tay | `V0.2+` |
+| 2 | **Nắm tay đi dạo** | Có (Invite/Accept) | Một người bước đi, người kia tự đi bên cạnh | Cùng hướng, khuỷu tay hơi cong và tim pixel lúc chạm tay | `V0.2+` |
 | 3 | **Ngồi chung Sofa** | Không (tự ngồi hoặc ngồi cạnh) | Bấm vào slot trái/phải của sofa dài | Dùng **sprite `sit` / `sit2` có sẵn** quay xuống xem TV / nhìn nhau | `V0.1.5` |
 | 4 | **Ngồi ghế ngoài vườn** | Không / Có | Ghế băng gỗ cạnh ao & hoa | Dùng **sprite `sit` / `sit2` có sẵn** | `V0.1.5` |
 | 5 | **Nằm nghỉ cạnh nhau** | Không / Có | Leo lên slot trái/phải giường đôi | Đặt sprite đầu `idle` tựa gối + **lớp phủ chăn pixel (`cover blanket overlay`)** đè phần thân | `V0.1.5` |

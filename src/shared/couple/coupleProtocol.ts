@@ -22,12 +22,7 @@ export function resolveCoupleAcceptPose(
   isInviter: boolean,
 ): { x: number; y: number; facing: Direction } {
   const meta = getCoupleInteractionMeta(kind);
-  const halfSpacing =
-    kind === 'hug'
-      ? 5
-      : kind === 'hold_hands'
-        ? 6
-        : Math.max(4, Math.round(meta.spacingPx / 2));
+  const halfSpacing = kind === 'hug' ? 5 : Math.max(4, Math.round(meta.spacingPx / 2));
   return {
     x: anchorX + (isInviter ? -halfSpacing : halfSpacing),
     y: anchorY,

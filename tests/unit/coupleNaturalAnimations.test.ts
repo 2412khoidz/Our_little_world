@@ -134,6 +134,24 @@ describe('Natural P0 couple animations & docked invite visibility', () => {
     expect(contactS2.anchorY).not.toBeCloseTo(restingIdleS2.anchorY, 1);
   });
 
+  it('bends the elbows in formation and refuses a clasp across a wide gap or mismatched facing', () => {
+    const base = { ax: 100, ay: 120, aFacing: 'down', bx: 114, by: 120, bFacing: 'down',
+      reachAlpha: 1, walkPhaseRad: 0, moving: false, scale: 1 } as const;
+    const idle = computeSharedHandAnchor(base);
+    expect(idle.reachable).toBe(true);
+    expect(idle.distPx).toBeLessThan(0.1);
+    expect(idle.leftArm.elbow.y).toBeGreaterThan(idle.leftArm.shoulder.y);
+
+    const profile = computeSharedHandAnchor({ ...base, bx: 107.5, by: 127.5, aFacing: 'right', bFacing: 'right', moving: true });
+    expect(profile.reachable).toBe(true);
+    expect(profile.distPx).toBeLessThan(0.1);
+
+    const distant = computeSharedHandAnchor({ ...base, bx: 124 });
+    expect(distant.reachable).toBe(false);
+    expect(distant.distPx).toBeGreaterThan(2);
+    expect(computeSharedHandAnchor({ ...base, bFacing: 'left' }).reachable).toBe(false);
+  });
+
   it('evaluates deterministic P0 hug and hold_hands phase state machines', () => {
     const t0 = 10_000;
     expect(evaluateCouplePhase('hug', t0, t0 + 100).phase).toBe('approach');

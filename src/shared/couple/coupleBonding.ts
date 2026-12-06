@@ -51,9 +51,14 @@ function samplePose(frame: number, elapsed: number, duration: number): BondingPo
   return { frame, artworkAlpha, motion, heartElapsedMs: -1 };
 }
 
+export function getBondingContactAtMs(kind: BondingKind): number {
+  const { holds, contact } = BONDING_CLIPS[kind];
+  return holds.slice(0, contact.frame).reduce((total, ms) => total + ms, 0);
+}
+
 export function sampleBondingClip(kind: BondingKind, elapsedMs: number): BondingPose | null {
   const clip: BondingClip = BONDING_CLIPS[kind];
-  const contactAt = clip.holds.slice(0, clip.contact.frame).reduce((total, ms) => total + ms, 0);
+  const contactAt = getBondingContactAtMs(kind);
   let remaining = Math.max(0, elapsedMs);
   for (const [frame, duration] of clip.holds.entries()) {
     if (remaining < duration || clip.holdAt === frame) {

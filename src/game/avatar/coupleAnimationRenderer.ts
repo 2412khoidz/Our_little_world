@@ -4,7 +4,7 @@ import {
   OUTFIT_COLOR_OPTIONS,
   SKIN_TONE_OPTIONS,
 } from '../../shared/avatar';
-import { computeSharedHandAnchor } from '../../shared/couple/coupleHandKinematics';
+import { computeSharedHandAnchor, type TwoBoneArmPose } from '../../shared/couple/coupleHandKinematics';
 import {
   evaluateCouplePhase,
   type CoupleAnimationPhase,
@@ -35,7 +35,6 @@ export interface CoupleRenderFrameInput {
 
 interface PaletteRgb {
   skin: number;
-  skinShade: number;
   outfit: number;
   outfitShade: number;
 }
@@ -53,7 +52,6 @@ function resolveAvatarColors(config: AvatarConfig | null): PaletteRgb {
     OUTFIT_COLOR_OPTIONS.find((o) => o.id === safe.outfitColor) ?? OUTFIT_COLOR_OPTIONS[1]!;
   return {
     skin: hexToNumber(skin.baseHex),
-    skinShade: hexToNumber(skin.shadeHex),
     outfit: hexToNumber(outfit.baseHex),
     outfitShade: hexToNumber(outfit.shadeHex),
   };
@@ -61,7 +59,7 @@ function resolveAvatarColors(config: AvatarConfig | null): PaletteRgb {
 
 /**
  * Dual-layer (background behind-body + foreground over-body) pixel-perfect P0 couple arm & hand
- * contact renderer. Draws real FABRIK-linked arms/hands for hold_hands and wrapped multi-layer
+ * contact renderer. Draws jointed arms for hold_hands and wrapped multi-layer
  * embrace arms for hug without ever substituting emojis or text labels.
  */
 export class CoupleAnimationRenderer {
@@ -70,6 +68,7 @@ export class CoupleAnimationRenderer {
 
   lastRenderedPhase: CoupleAnimationPhase | 'none' = 'none';
   lastHandGapPx = Infinity;
+  lastHoldHandsFacing: Direction | null = null;
 
   constructor(scene: Phaser.Scene) {
     this.backGfx = scene.add.graphics().setDepth(9000);
@@ -143,9 +142,35 @@ export class CoupleAnimationRenderer {
     }
   }
 
+  private drawHoldHandsSleeve(
+    gfx: Phaser.GameObjects.Graphics, arm: TwoBoneArmPose, palette: PaletteRgb, s: number,
+  ): void {
+    const points = [arm.shoulder, arm.elbow, arm.wrist];
+    for (const [outline, color] of [[true, OUTLINE_HEX], [false, palette.outfit]] as const) {
+      gfx.fillStyle(color);
+      for (let segment = 0; segment < points.length - 1; segment++) {
+        const from = points[segment]!;
+        const to = points[segment + 1]!;
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) / s));
+        for (let i = 0; i <= steps; i++) {
+          const x = this.snap(from.x + (to.x - from.x) * i / steps, s);
+          const y = this.snap(from.y + (to.y - from.y) * i / steps, s);
+          if (outline) {
+            gfx.fillRect(x - s, y, 3 * s, s);
+            gfx.fillRect(x, y - s, s, 3 * s);
+          } else {
+            gfx.fillRect(x, y, s, s);
+          }
+        }
+      }
+    }
+  }
+
   update(input: CoupleRenderFrameInput): void {
     this.backGfx.clear();
     this.frontGfx.clear();
+    this.lastHandGapPx = Infinity;
+    this.lastHoldHandsFacing = null;
 
     const kind =
       input.localPosture === 'hug' || input.localPosture === 'hold_hands'
@@ -171,7 +196,7 @@ export class CoupleAnimationRenderer {
       return;
     }
 
-    if (input.partnerPosture !== kind && !input.releasing && kind !== 'hold_hands') {
+    if (input.partnerPosture !== kind && !input.releasing) {
       this.backGfx.setVisible(false);
       this.frontGfx.setVisible(false);
       this.lastRenderedPhase = 'none';
@@ -186,7 +211,8 @@ export class CoupleAnimationRenderer {
     });
     this.lastRenderedPhase = phaseSnap.phase;
 
-    const leftIsLocal = input.localX <= input.partnerX;
+    const leftIsLocal = input.localX < input.partnerX ||
+      (input.localX === input.partnerX && input.localY <= input.partnerY);
     const lx = leftIsLocal ? input.localX : input.partnerX;
     const ly = leftIsLocal ? input.localY : input.partnerY;
     const lFacing = leftIsLocal ? input.localFacing : input.partnerFacing;
@@ -217,89 +243,20 @@ export class CoupleAnimationRenderer {
         moving,
         scale: s,
       });
-      this.lastHandGapPx = contactPose.distPx;
-
-      const bothFacingAway = lFacing === 'up' && rFacing === 'up';
-      const targetLayer = bothFacingAway ? this.backGfx : this.frontGfx;
-
-      // Left partner inner arm (shoulder -> elbow -> wrist)
-      this.drawPixelArmSegment(
-        targetLayer,
-        contactPose.leftArm.shoulder.x,
-        contactPose.leftArm.shoulder.y,
-        contactPose.leftArm.elbow.x,
-        contactPose.leftArm.elbow.y,
-        leftPalette.outfit,
-        leftPalette.outfitShade,
-        s,
-      );
-      this.drawPixelArmSegment(
-        targetLayer,
-        contactPose.leftArm.elbow.x,
-        contactPose.leftArm.elbow.y,
-        contactPose.leftArm.wrist.x,
-        contactPose.leftArm.wrist.y,
-        leftPalette.outfit,
-        leftPalette.outfitShade,
-        s,
-      );
-
-      // Right partner inner arm (shoulder -> elbow -> wrist)
-      this.drawPixelArmSegment(
-        targetLayer,
-        contactPose.rightArm.shoulder.x,
-        contactPose.rightArm.shoulder.y,
-        contactPose.rightArm.elbow.x,
-        contactPose.rightArm.elbow.y,
-        rightPalette.outfit,
-        rightPalette.outfitShade,
-        s,
-      );
-      this.drawPixelArmSegment(
-        targetLayer,
-        contactPose.rightArm.elbow.x,
-        contactPose.rightArm.elbow.y,
-        contactPose.rightArm.wrist.x,
-        contactPose.rightArm.wrist.y,
-        rightPalette.outfit,
-        rightPalette.outfitShade,
-        s,
-      );
-
-      // Interlaced touching hand clasp rendered pixel-accurate at shared anchor
-      if (phaseSnap.contactWeight > 0.35) {
-        this.drawPixelBlock(
-          targetLayer,
-          contactPose.leftArm.wrist.x,
-          contactPose.leftArm.wrist.y,
-          1.45,
-          1.45,
-          leftPalette.skin,
-          s,
-        );
-        this.drawPixelBlock(
-          targetLayer,
-          contactPose.rightArm.wrist.x,
-          contactPose.rightArm.wrist.y,
-          1.45,
-          1.45,
-          rightPalette.skin,
-          s,
-        );
-        this.drawPixelBlock(
-          targetLayer,
-          contactPose.anchorX,
-          contactPose.anchorY,
-          1.1,
-          0.9,
-          leftPalette.skinShade,
-          s,
-          false,
-        );
-      } else {
-        this.drawPixelBlock(targetLayer, contactPose.leftArm.wrist.x, contactPose.leftArm.wrist.y, 1.35, 1.35, leftPalette.skin, s);
-        this.drawPixelBlock(targetLayer, contactPose.rightArm.wrist.x, contactPose.rightArm.wrist.y, 1.35, 1.35, rightPalette.skin, s);
+      if (!contactPose.reachable || contactPose.distPx > s || phaseSnap.contactWeight < 0.85) {
+        this.lastRenderedPhase = 'none';
+        return;
       }
+      this.lastHandGapPx = contactPose.distPx;
+      this.lastHoldHandsFacing = lFacing;
+      const layer = lFacing === 'down' ? this.frontGfx : this.backGfx;
+      this.drawHoldHandsSleeve(layer, contactPose.leftArm, leftPalette, s);
+      this.drawHoldHandsSleeve(layer, contactPose.rightArm, rightPalette, s);
+      const x = this.snap(contactPose.anchorX - 0.5 * s, s);
+      const y = this.snap(contactPose.anchorY, s);
+      layer.fillStyle(OUTLINE_HEX).fillRect(x - s, y, 4 * s, s).fillRect(x, y - s, 2 * s, 3 * s);
+      layer.fillStyle(leftPalette.skin).fillRect(x, y, s, s);
+      layer.fillStyle(rightPalette.skin).fillRect(x + s, y, s, s);
       return;
     }
 

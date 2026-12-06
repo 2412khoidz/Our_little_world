@@ -2,6 +2,7 @@ import type { CoupleAnimationPhase } from './coupleStateMachine';
 import type { Direction, MapId } from '../types';
 import type { EnvInteractionHookKind } from '../world/envInteractionHooks';
 import { isBondingKind } from './coupleBonding';
+import { HOLD_HANDS_SPACING_PX } from './couplePairLocomotion';
 
 export type CoupleEmoteId = 'heart' | 'wave' | 'sleepy' | 'cheer' | 'miss_you';
 export type CoupleInteractionKind =
@@ -49,7 +50,7 @@ export const COUPLE_INTERACTION_OPTIONS: readonly CoupleInteractionOption[] = [
     acceptBtnVi: 'Nắm tay nhé',
     activeStatusVi: 'Đang nắm tay',
     acceptedToastVi: 'Hai bạn đang nắm tay nhau đi dạo 💛',
-    spacingPx: 12,
+    spacingPx: HOLD_HANDS_SPACING_PX,
     facePartner: false,
     emoteSymbol: 'heart',
   },

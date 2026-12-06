@@ -114,13 +114,15 @@ export class CoupleBondingRenderer {
     const rightIsMay = avatarConfigsEqual(bareFace(right.avatar), bareFace(DEFAULT_AVATAR_PARTNER_A));
     const rightIsNang = avatarConfigsEqual(right.avatar, DEFAULT_AVATAR_PARTNER_B);
     const leftIsNang = avatarConfigsEqual(left.avatar, DEFAULT_AVATAR_PARTNER_B);
-    const useArt = this.hasArtwork && ((leftIsMay && rightIsNang) || (rightIsMay && leftIsNang));
+    const useArt = this.hasArtwork && ((leftIsMay && rightIsNang) || (rightIsMay && leftIsNang)) &&
+      (kind !== 'hold_hands' || (left.facing === 'down' && right.facing === 'down'));
     this.isAuthoredPose = useArt;
     const artworkAlpha = useArt ? pose.artworkAlpha : 0;
     this.artworkAlpha = artworkAlpha;
     this.pair.setVisible(artworkAlpha > 0);
     if (artworkAlpha > 0) {
-      this.pair.setTexture(ATLAS_KEY, kind + ':' + pose.frame).setFlipX(rightIsMay)
+      const artworkFrame = kind === 'hold_hands' && pose.frame === 6 && this.releaseStartedAt === null ? 5 : pose.frame;
+      this.pair.setTexture(ATLAS_KEY, kind + ':' + artworkFrame).setFlipX(rightIsMay)
         .setDepth(depth).setPosition(Math.round(x), Math.round(y)).setScale(scale).setAlpha(artworkAlpha);
     }
     if (artworkAlpha < 1) {

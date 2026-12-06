@@ -87,10 +87,26 @@ test('two players consent, see all six contact hearts, and can cancel or separat
         expect(right.frame, kind).toBe(firstContact);
         expect(Math.abs(left.at - right.at), kind).toBeLessThan(250);
 
-        const release = kind === 'hold_hands' || kind === 'hug' || kind === 'lean_shoulder'
-          ? b.getByTestId('couple-quick-exit-btn').click()
-          : Promise.resolve();
-        await Promise.all([observeNativeFrame(a, kind, 8), observeNativeFrame(b, kind, 8), release]);
+        const endFrames = Promise.all([observeNativeFrame(a, kind, 8), observeNativeFrame(b, kind, 8)]);
+        if (kind === 'hold_hands') {
+          await endFrames;
+          await Promise.all([canvasA, canvasB].map((canvas) =>
+            expect(canvas).toHaveAttribute('data-couple-hand-facing', 'down')));
+          for (const [driver, key, direction] of [[a, 'ArrowRight', 'right'], [b, 'ArrowLeft', 'left']] as const) {
+            await driver.keyboard.down(key);
+            try {
+              await Promise.all([canvasA, canvasB].map((canvas) =>
+                expect(canvas).toHaveAttribute('data-couple-hand-facing', direction)));
+            } finally {
+              await driver.keyboard.up(key);
+            }
+            await Promise.all([canvasA, canvasB].map((canvas) => expect(canvas).toHaveAttribute('data-couple-phase', 'idle')));
+          }
+          await b.getByTestId('couple-quick-exit-btn').click();
+        } else {
+          const release = kind === 'hug' || kind === 'lean_shoulder' ? b.getByTestId('couple-quick-exit-btn').click() : null;
+          await Promise.all([endFrames, release]);
+        }
         await expect(canvasA).toHaveAttribute('data-local-posture', 'none');
         await expect(canvasB).toHaveAttribute('data-local-posture', 'none');
         await expect(hug).toBeEnabled();
