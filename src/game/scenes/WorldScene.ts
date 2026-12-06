@@ -2547,7 +2547,7 @@ export class WorldScene extends Phaser.Scene {
         'cmd:apply-local-posture',
         ({ posture, x, y, facing, phaseStartedAtMs, anchorX, anchorY }) => {
           if (posture === 'none') {
-            this.clearLocalPosture(false);
+            this.clearLocalPosture(false, true);
             this.playLocalMoveAnim(false);
             return;
           }
@@ -2597,7 +2597,7 @@ export class WorldScene extends Phaser.Scene {
       ),
 
       gameEventBus.on('cmd:cancel-local-posture', () => {
-        this.clearLocalPosture(true);
+        this.clearLocalPosture(true, true);
         this.playLocalMoveAnim(false);
       }),
 
@@ -2612,7 +2612,7 @@ export class WorldScene extends Phaser.Scene {
             entity.mapId === this.currentMapId &&
             Date.now() > this.coupleWalkFollowGraceUntilMs
           ) {
-            this.clearLocalPosture(true);
+            this.clearLocalPosture(true, true);
             this.playLocalMoveAnim(false);
           }
           entity.mapId = mapId;
@@ -4078,7 +4078,8 @@ export class WorldScene extends Phaser.Scene {
         Math.hypot(partner.targetX - partner.sprite.x, partner.targetY - partner.sprite.y) > 0.5
       : false;
     const kind = this.localPosture;
-    const elapsed = Date.now() - this.couplePhaseStartedAtMs;
+    const now = Date.now();
+    const elapsed = now - this.couplePhaseStartedAtMs;
     const scale = this.avatarScale();
     const canvas = this.game.canvas;
     let renderedBonding = false;
@@ -4089,26 +4090,31 @@ export class WorldScene extends Phaser.Scene {
       ) : Infinity;
       const paired = partner?.posture === kind && distance <= 36 * scale;
       if ((!pose && kind !== 'hold_hands') ||
-        (!paired && kind !== 'hold_hands' && Date.now() > this.coupleWalkFollowGraceUntilMs)) {
+        (!paired && kind !== 'hold_hands' && now > this.coupleWalkFollowGraceUntilMs)) {
         this.clearLocalPosture(true);
         this.playLocalMoveAnim(false);
       } else if (paired && partner && localMember && elapsed >= 0 && pose &&
-        (kind !== 'hold_hands' || (!this.coupleApproachTarget && !localMoving && !partnerMoving))) {
+        (kind !== 'hold_hands' || pose.frame === 0 || (!this.coupleApproachTarget && !localMoving && !partnerMoving))) {
         renderedBonding = this.coupleBondingRenderer?.render(kind, elapsed,
-          { sprite: this.localSprite, avatar: localMember.avatarConfig },
-          { sprite: partner.sprite, avatar: partnerMember?.avatarConfig ?? partner.avatarConfig },
+          { sprite: this.localSprite, avatar: localMember.avatarConfig, facing: this.localFacing },
+          { sprite: partner.sprite, avatar: partnerMember?.avatarConfig ?? partner.avatarConfig, facing: partner.facing },
           scale) ?? false;
       }
     }
+    const releasing = kind === 'none' && partner && !localMoving &&
+      this.coupleBondingRenderer?.renderRelease(now, this.localSprite, partner.sprite, scale);
+    renderedBonding ||= Boolean(releasing);
     if (renderedBonding && this.coupleBondingRenderer) {
-      canvas.dataset.coupleBonding = kind;
+      canvas.dataset.coupleBonding = this.coupleBondingRenderer.kind;
       canvas.dataset.coupleBondingFrame = String(this.coupleBondingRenderer.frame + 1);
       canvas.dataset.coupleBondingHeart = String(this.coupleBondingRenderer.heartVisible);
+      canvas.dataset.coupleBondingNative = String(this.coupleBondingRenderer.artworkAlpha === 0);
     } else {
       this.coupleBondingRenderer?.clear();
       delete canvas.dataset.coupleBonding;
       delete canvas.dataset.coupleBondingFrame;
       delete canvas.dataset.coupleBondingHeart;
+      delete canvas.dataset.coupleBondingNative;
     }
     this.coupleAnimationRenderer.update({
       localX: this.localSprite.x,
@@ -4126,7 +4132,8 @@ export class WorldScene extends Phaser.Scene {
       phaseStartedAtMs: this.couplePhaseStartedAtMs,
       releaseStartedAtMs: this.coupleReleaseStartedAtMs,
       releasing: Boolean(this.coupleReleaseStartedAtMs),
-      sameRoom: Boolean(partner && !this.coupleBondingRenderer?.usesArtwork),
+      sameRoom: Boolean(partner && !this.coupleBondingRenderer?.usesArtwork &&
+        (!renderedBonding || (!releasing && this.coupleBondingRenderer?.frame !== 0))),
       scale,
       timeMs,
     });
@@ -4142,13 +4149,14 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  private clearLocalPosture(emit: boolean): void {
+  private clearLocalPosture(emit: boolean, releaseBonding = false): void {
     const hadPosture = this.localPosture !== 'none';
     this.localPosture = 'none';
     this.couplePhaseStartedAtMs = 0;
     this.coupleReleaseStartedAtMs = null;
     this.coupleApproachTarget = null;
-    this.coupleBondingRenderer?.clear();
+    if (releaseBonding) this.coupleBondingRenderer?.beginRelease(Date.now());
+    else this.coupleBondingRenderer?.clear();
     if (this.localBlanket) {
       this.localBlanket.setVisible(false);
     }

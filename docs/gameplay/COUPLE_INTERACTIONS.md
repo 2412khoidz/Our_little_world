@@ -10,6 +10,8 @@ Mở thanh **Cảm xúc** khi đứng gần người thương rồi chọn **N�
 
 Atlas đã duyệt dành cho Mây và Nắng mặc định có thể đóng gói từ thư mục sáu sprite đã duyệt bằng `node scripts/pack-private-bonding.mjs <thư-mục-sprite-preview>`. Bước này tạo `public/assets/private-unified/bonding.png` trong thư mục tài nguyên riêng của bản chơi. Máy chủ dev và bản private dùng atlas khi có. Bản public và avatar tùy biến dùng các tư thế dựng từ cấu hình avatar của chính người chơi. Cả hai cách dùng cùng thời điểm chạm và cùng hiệu ứng tim. Kính được ẩn trong tư thế bonding, với trang phục và kiểu tóc lấy từ nhân vật hiện tại.
 
+Avatar thường và atlas bonding đều dùng lọc pixel `NEAREST`. Sáu động tác mở và kết bằng khung avatar hiện tại ở đúng vị trí và hướng nhìn, với biến thể không kính trong lúc bonding. Khi chọn buông tay, buông ôm hoặc đứng dậy, hai avatar chuyển qua đoạn tách rồi trở về tư thế đứng. Phím di chuyển vẫn ngắt ngay.
+
 ---
 
 ## 1. Danh mục 13 Tương tác & Khả năng Sprite Thực tế (`0₫`)

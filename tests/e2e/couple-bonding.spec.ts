@@ -34,6 +34,15 @@ async function observeContact(page: Page, kind: string) {
   return sample;
 }
 
+async function observeNativeFrame(page: Page, kind: string, frame: 1 | 8) {
+  await page.waitForFunction(({ kind, frame }) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-couple-bonding]');
+    return canvas?.dataset.coupleBonding === kind &&
+      Number(canvas.dataset.coupleBondingFrame) === frame &&
+      canvas.dataset.coupleBondingNative === 'true';
+  }, { kind, frame }, { timeout: 6500 });
+}
+
 test('two players consent, see all six contact hearts, and can cancel or separate', async ({
   page: a, browser, request, baseURL,
 }, testInfo) => {
@@ -70,27 +79,35 @@ test('two players consent, see all six contact hearts, and can cancel or separat
         const [left, right] = await Promise.all([
           observeContact(a, kind),
           observeContact(b, kind),
+          observeNativeFrame(a, kind, 1),
+          observeNativeFrame(b, kind, 1),
           b.getByTestId('couple-hug-accept').click(),
         ]);
         expect(left.frame, kind).toBe(firstContact);
         expect(right.frame, kind).toBe(firstContact);
         expect(Math.abs(left.at - right.at), kind).toBeLessThan(250);
 
-        if (kind === 'hug') {
-          await b.keyboard.down('ArrowLeft');
-          try {
-            await expect(canvasB).toHaveAttribute('data-local-posture', 'none');
-          } finally {
-            await b.keyboard.up('ArrowLeft');
-          }
-        } else if (kind === 'hold_hands' || kind === 'lean_shoulder') {
-          await b.getByTestId('couple-quick-exit-btn').click();
-        }
+        const release = kind === 'hold_hands' || kind === 'hug' || kind === 'lean_shoulder'
+          ? b.getByTestId('couple-quick-exit-btn').click()
+          : Promise.resolve();
+        await Promise.all([observeNativeFrame(a, kind, 8), observeNativeFrame(b, kind, 8), release]);
         await expect(canvasA).toHaveAttribute('data-local-posture', 'none');
         await expect(canvasB).toHaveAttribute('data-local-posture', 'none');
         await expect(hug).toBeEnabled();
       });
     }
+
+    await hug.click();
+    await expect(toast).toBeVisible();
+    await b.getByTestId('couple-hug-accept').click();
+    await expect(canvasB).toHaveAttribute('data-couple-bonding', 'hug');
+    await b.keyboard.down('ArrowLeft');
+    try {
+      await expect(canvasB).toHaveAttribute('data-local-posture', 'none');
+    } finally {
+      await b.keyboard.up('ArrowLeft');
+    }
+    await expect(canvasA).toHaveAttribute('data-local-posture', 'none');
   } finally {
     await second.close();
   }

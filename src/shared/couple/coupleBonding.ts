@@ -2,6 +2,7 @@ import type { CouplePostureKind } from './coupleTypes';
 
 export const BONDING_START_LEAD_MS = 300;
 export const BONDING_HEART_MS = 360;
+const SEAM_BLEND_MS = 120;
 
 interface BondingClip {
   holds: readonly number[];
@@ -22,19 +23,70 @@ export const BONDING_CLIPS = {
 
 export type BondingKind = keyof typeof BONDING_CLIPS;
 
+export interface BondingPose {
+  frame: number;
+  artworkAlpha: number;
+  motion: number;
+  heartElapsedMs: number;
+}
+
 export function isBondingKind(posture: CouplePostureKind): posture is BondingKind {
   return Object.hasOwn(BONDING_CLIPS, posture);
 }
 
-export function sampleBondingClip(kind: BondingKind, elapsedMs: number) {
+function ease(progress: number): number {
+  const t = Math.min(1, Math.max(0, progress));
+  return t * t * (3 - 2 * t);
+}
+
+const motionKeys = [0, 0, 0.4, 0.75, 0.95, 1, 0.45, 0];
+
+function samplePose(frame: number, elapsed: number, duration: number): BondingPose {
+  const progress = ease(elapsed / duration);
+  const startMotion = motionKeys[frame]!;
+  const motion = startMotion + ((motionKeys[frame + 1] ?? startMotion) - startMotion) * progress;
+  const artworkAlpha = frame === 0 || frame === 7 ? 0 :
+    frame === 1 ? ease(elapsed / SEAM_BLEND_MS) :
+      frame === 6 ? ease((duration - elapsed) / SEAM_BLEND_MS) : 1;
+  return { frame, artworkAlpha, motion, heartElapsedMs: -1 };
+}
+
+export function sampleBondingClip(kind: BondingKind, elapsedMs: number): BondingPose | null {
   const clip: BondingClip = BONDING_CLIPS[kind];
   const contactAt = clip.holds.slice(0, clip.contact.frame).reduce((total, ms) => total + ms, 0);
   let remaining = Math.max(0, elapsedMs);
   for (const [frame, duration] of clip.holds.entries()) {
     if (remaining < duration || clip.holdAt === frame) {
-      return { frame, heartElapsedMs: elapsedMs - contactAt };
+      const sample = samplePose(frame, Math.min(remaining, duration), duration);
+      if (clip.holdAt === frame) sample.motion = motionKeys[frame]!;
+      sample.heartElapsedMs = elapsedMs - contactAt;
+      return sample;
     }
     remaining -= duration;
   }
   return null;
+}
+
+export function sampleBondingRelease(kind: BondingKind, from: BondingPose, elapsedMs: number): BondingPose | null {
+  const clip: BondingClip = BONDING_CLIPS[kind];
+  if (clip.holdAt !== undefined && from.frame === clip.holdAt) {
+    // Continue from the held pose through the existing separation frames.
+    let remaining = elapsedMs;
+    for (let frame = clip.holdAt + 1; frame < clip.holds.length; frame++) {
+      const duration = Math.min(140, clip.holds[frame]!);
+      if (remaining < duration) return samplePose(frame, remaining, duration);
+      remaining -= duration;
+    }
+    return null;
+  }
+  // An early exit returns from the current pose instead of advancing to contact.
+  const duration = 250;
+  if (elapsedMs >= duration) return null;
+  const weight = 1 - ease(elapsedMs / 160);
+  return {
+    frame: weight > 0 ? from.frame : 7,
+    artworkAlpha: from.artworkAlpha * weight,
+    motion: from.motion * weight,
+    heartElapsedMs: -1,
+  };
 }

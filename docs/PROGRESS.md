@@ -8,6 +8,8 @@ Playwright chạy hai phiên Dev LAN và đạt trên Chromium desktop lẫn vie
 
 Lint, typecheck, build public, build private và production guard đã chạy thành công. Atlas bonding chỉ có trong build private và nằm ngoài precache.
 
+Bản chỉnh tiếp theo dùng lọc `NEAREST` cho avatar thường và các tư thế bonding. Cả sáu động tác đi qua khung avatar đang dùng khi vào và thoát. Khi thoát bằng nút, tư thế đang giữ chuyển nhẹ qua khung tách. Playwright xác nhận khung đầu, khung cuối và điểm bật tim cho cả sáu động tác trên hai phiên Chromium desktop và màn hình iPhone giả lập. Đã nhìn trực tiếp trong game ở Tựa vai và Hôn môi.
+
 > **M3f.0b trên `feat/m3f-foundation` (29/11/2026)** đã sửa tiến độ cây, regrow cà chua, giao dịch thu hoạch và kiểm tra tầm tương tác Dev LAN. Số liệu kiểm thử hai phiên Dev LAN và Postgres cục bộ ở [bàn giao](handovers/M3F_FOUNDATION.md). M3f.1 còn NO-GO production tới khi nghiệm thu range Cloud với NET.2 và iPhone thật.
 
 **M0.2 — OWNER APPROVED:** Chủ dự án nghiệm thu 25/25, kết luận hoàn hảo, tại commit `ed9801d`. Đã hợp nhất vào main cục bộ. Kiểm chứng iPhone Safari/PWA thật và Supabase Cloud thật vẫn đang chờ. FARM.0 cần xác thực tầm tương tác nông trại tại máy chủ.

@@ -3,11 +3,6 @@ import { isPairedCouplePosture, type CouplePostureKind } from '../../shared/coup
 import { cardinalFromFacing8, type Facing8 } from '../../shared/movement/facing8';
 import { avatarWalkAnimKey } from '../art/avatarAtlasLayout';
 import { avatarIdleFrame } from '../art/phaserAvatarTexture';
-import {
-  coupleHugFrameName,
-  ensureCoupleHugFrames,
-  getCoupleHugTextureKey,
-} from './couplePairedPoseTextures';
 
 const DEFAULT_ORIGIN_Y = 0.88;
 const LIE_ORIGIN_Y = 0.95;
@@ -70,20 +65,6 @@ export function playAvatarPostureAnim(
     sprite.stop();
     sprite.setFrame(avatarIdleFrame(textureKey, cardinal));
     return;
-  }
-
-  if (posture === 'hug') {
-    resetAvatarSpriteOrigin(sprite);
-    const embraceDir: 'left' | 'right' = cardinal === 'left' ? 'left' : 'right';
-    if (ensureCoupleHugFrames(scene, textureKey)) {
-      const hugTexKey = getCoupleHugTextureKey(textureKey);
-      const hugFrame = coupleHugFrameName(embraceDir);
-      sprite.stop();
-      if (sprite.texture?.key !== hugTexKey || sprite.frame?.name !== hugFrame) {
-        sprite.setTexture(hugTexKey, hugFrame);
-      }
-      return;
-    }
   }
 
   if (isPairedCouplePosture(posture)) {

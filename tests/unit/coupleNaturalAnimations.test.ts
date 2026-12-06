@@ -23,7 +23,7 @@ import {
   COUPLE_ACTIVE_INTERACTION_OPTIONS,
   type CoupleInvitePayload,
 } from '../../src/shared/couple/coupleTypes';
-import { BONDING_CLIPS, sampleBondingClip } from '../../src/shared/couple/coupleBonding';
+import { BONDING_CLIPS, sampleBondingClip, sampleBondingRelease } from '../../src/shared/couple/coupleBonding';
 
 describe('Natural P0 couple animations & docked invite visibility', () => {
   beforeEach(() => {
@@ -56,11 +56,32 @@ describe('Natural P0 couple animations & docked invite visibility', () => {
   });
 
   it('starts the heart on contact, holds the cuddle, and ends a kiss', () => {
-    expect(sampleBondingClip('kiss', 704)).toEqual({ frame: 3, heartElapsedMs: -1 });
-    expect(sampleBondingClip('kiss', 705)).toEqual({ frame: 4, heartElapsedMs: 0 });
+    expect(sampleBondingClip('kiss', 704)).toMatchObject({ frame: 3, heartElapsedMs: -1 });
+    expect(sampleBondingClip('kiss', 705)).toMatchObject({ frame: 4, heartElapsedMs: 0 });
     expect(sampleBondingClip('kiss', 10_000)).toBeNull();
     expect(sampleBondingClip('hug', 10_000)?.frame).toBe(4);
     expect(sampleBondingClip('lean_shoulder', 10_000)?.frame).toBe(5);
+  });
+
+  it('starts all six poses with the native avatar and closes them without a second heart', () => {
+    for (const kind of Object.keys(BONDING_CLIPS) as Array<keyof typeof BONDING_CLIPS>) {
+      const clip = BONDING_CLIPS[kind];
+      const start = sampleBondingClip(kind, 0);
+      expect(start).toMatchObject({ frame: 0, artworkAlpha: 0, motion: 0 });
+      const contactAt = clip.holds.slice(0, clip.contact.frame).reduce((sum, duration) => sum + duration, 0);
+      const contact = sampleBondingClip(kind, contactAt)!;
+      expect(contact).toMatchObject({ frame: clip.contact.frame, artworkAlpha: 1, heartElapsedMs: 0 });
+      const lastAt = clip.holds.slice(0, -1).reduce((sum, duration) => sum + duration, 0);
+      const end = sampleBondingClip(kind, lastAt);
+      if (kind === 'hug' || kind === 'lean_shoulder') {
+        expect(sampleBondingRelease(kind, end!, kind === 'hug' ? 280 : 140))
+          .toMatchObject({ frame: 7, artworkAlpha: 0, motion: 0, heartElapsedMs: -1 });
+      } else {
+        expect(end).toMatchObject({ frame: 7, artworkAlpha: 0, motion: 0 });
+      }
+      expect(sampleBondingRelease(kind, contact, 160))
+        .toMatchObject({ frame: 7, artworkAlpha: 0, motion: 0, heartElapsedMs: -1 });
+    }
   });
 
   it('solves 2-bone FABRIK arm link and meets hands at shared midpoint anchor', () => {

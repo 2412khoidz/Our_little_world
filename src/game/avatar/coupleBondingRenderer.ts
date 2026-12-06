@@ -1,7 +1,14 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { avatarConfigsEqual, DEFAULT_AVATAR_PARTNER_A, DEFAULT_AVATAR_PARTNER_B } from '../../shared/avatar';
-import { BONDING_CLIPS, BONDING_HEART_MS, type BondingKind, sampleBondingClip } from '../../shared/couple/coupleBonding';
-import type { AvatarConfig } from '../../shared/types';
+import {
+  BONDING_CLIPS,
+  BONDING_HEART_MS,
+  type BondingKind,
+  type BondingPose,
+  sampleBondingClip,
+  sampleBondingRelease,
+} from '../../shared/couple/coupleBonding';
+import type { AvatarConfig, Direction } from '../../shared/types';
 import { ART_ATLAS_PATH } from '../art/atlasProfile';
 import { avatarIdleFrame, ensurePhaserAvatarTexture } from '../art/phaserAvatarTexture';
 
@@ -21,7 +28,7 @@ function bareFace(avatar: AvatarConfig): AvatarConfig {
   return avatar.accessory === 'glasses' ? { ...avatar, accessory: 'none' } : avatar;
 }
 
-type Actor = { sprite: Phaser.GameObjects.Sprite; avatar: AvatarConfig };
+type Actor = { sprite: Phaser.GameObjects.Sprite; avatar: AvatarConfig; facing: Direction };
 type HiddenActor = { sprite: Phaser.GameObjects.Sprite; alpha: number };
 
 export class CoupleBondingRenderer {
@@ -32,12 +39,17 @@ export class CoupleBondingRenderer {
   private rigAvatars: readonly [AvatarConfig, AvatarConfig] | null = null;
   private rigKeys: readonly [string, string] = ['', ''];
   private readonly hasArtwork: boolean;
+  private active: { kind: BondingKind; pose: BondingPose; local: Actor; partner: Actor } | null = null;
+  private releaseStartedAt: number | null = null;
+  private isAuthoredPose = false;
   frame = 0;
+  artworkAlpha = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.hasArtwork = scene.textures.exists(ATLAS_KEY);
     if (this.hasArtwork) {
       const atlas = scene.textures.get(ATLAS_KEY);
+      atlas.setFilter(Phaser.Textures.FilterMode.NEAREST);
       for (const [row, kind] of kinds.entries()) {
         for (let frame = 0; frame < BONDING_CLIPS[kind].holds.length; frame++) {
           const name = kind + ':' + frame;
@@ -59,10 +71,30 @@ export class CoupleBondingRenderer {
 
   render(kind: BondingKind, elapsed: number, local: Actor, partner: Actor, scale: number): boolean {
     const pose = sampleBondingClip(kind, elapsed);
-    if (!pose) {
-      this.clear();
-      return false;
-    }
+    if (!pose) return false;
+    this.releaseStartedAt = null;
+    this.draw(kind, pose, local, partner, scale);
+    this.active = { kind, pose, local, partner };
+    return true;
+  }
+
+  beginRelease(now: number): void {
+    if (this.active) this.releaseStartedAt ??= now;
+  }
+
+  renderRelease(
+    now: number, localSprite: Phaser.GameObjects.Sprite, partnerSprite: Phaser.GameObjects.Sprite, scale: number,
+  ): boolean {
+    const active = this.active;
+    if (this.releaseStartedAt === null || !active ||
+      active.local.sprite !== localSprite || active.partner.sprite !== partnerSprite) return false;
+    const pose = sampleBondingRelease(active.kind, active.pose, now - this.releaseStartedAt);
+    if (!pose) return false;
+    this.draw(active.kind, pose, active.local, active.partner, scale);
+    return true;
+  }
+
+  private draw(kind: BondingKind, pose: BondingPose, local: Actor, partner: Actor, scale: number): void {
     this.frame = pose.frame;
     if (this.hidden?.[0].sprite !== local.sprite || this.hidden?.[1].sprite !== partner.sprite) {
       this.clear();
@@ -83,13 +115,18 @@ export class CoupleBondingRenderer {
     const rightIsNang = avatarConfigsEqual(right.avatar, DEFAULT_AVATAR_PARTNER_B);
     const leftIsNang = avatarConfigsEqual(left.avatar, DEFAULT_AVATAR_PARTNER_B);
     const useArt = this.hasArtwork && ((leftIsMay && rightIsNang) || (rightIsMay && leftIsNang));
-    this.pair.setVisible(useArt);
-    if (useArt) {
+    this.isAuthoredPose = useArt;
+    const artworkAlpha = useArt ? pose.artworkAlpha : 0;
+    this.artworkAlpha = artworkAlpha;
+    this.pair.setVisible(artworkAlpha > 0);
+    if (artworkAlpha > 0) {
       this.pair.setTexture(ATLAS_KEY, kind + ':' + pose.frame).setFlipX(rightIsMay)
-        .setDepth(depth).setPosition(Math.round(x), Math.round(y)).setScale(scale);
-      for (const actor of this.actors) actor.setVisible(false);
+        .setDepth(depth).setPosition(Math.round(x), Math.round(y)).setScale(scale).setAlpha(artworkAlpha);
+    }
+    if (artworkAlpha < 1) {
+      this.renderAvatars(kind, useArt ? 0 : pose.motion, left, right, depth + 0.05, scale, 1 - artworkAlpha);
     } else {
-      this.renderAvatars(kind, pose.frame, left.avatar, right.avatar, x, y, depth, scale);
+      for (const actor of this.actors) actor.setVisible(false);
     }
 
     const { contact } = BONDING_CLIPS[kind];
@@ -103,7 +140,6 @@ export class CoupleBondingRenderer {
         Math.round(y + (contact.y - HEIGHT * ORIGIN_Y - 2 - 11 * heartProgress) * scale),
       ).setScale(scale).setDepth(depth + 0.2).setAlpha(Math.min(1, 2 * (1 - heartProgress)));
     }
-    return true;
   }
 
   get heartVisible(): boolean {
@@ -111,33 +147,39 @@ export class CoupleBondingRenderer {
   }
 
   get usesArtwork(): boolean {
-    return this.pair.visible;
+    return this.isAuthoredPose;
+  }
+
+  get kind(): BondingKind | undefined {
+    return this.active?.kind;
   }
 
   private renderAvatars(
-    kind: BondingKind, frame: number, left: AvatarConfig, right: AvatarConfig,
-    x: number, y: number, depth: number, scale: number,
+    kind: BondingKind, motion: number, left: Actor, right: Actor, depth: number, scale: number, alpha: number,
   ): void {
-    if (!this.rigAvatars || !avatarConfigsEqual(left, this.rigAvatars[0]) ||
-      !avatarConfigsEqual(right, this.rigAvatars[1])) {
-      this.rigAvatars = [left, right];
-      this.rigKeys = [ensurePhaserAvatarTexture(this.scene, bareFace(left)),
-        ensurePhaserAvatarTexture(this.scene, bareFace(right))];
+    if (!this.rigAvatars || !avatarConfigsEqual(left.avatar, this.rigAvatars[0]) ||
+      !avatarConfigsEqual(right.avatar, this.rigAvatars[1])) {
+      this.rigAvatars = [left.avatar, right.avatar];
+      this.rigKeys = [ensurePhaserAvatarTexture(this.scene, bareFace(left.avatar)),
+        ensurePhaserAvatarTexture(this.scene, bareFace(right.avatar))];
     }
     const clip = BONDING_CLIPS[kind];
-    const step = [0, 0.25, 0.65, 0.85, 1, 1, 0.4, 0][frame] ?? 0;
     const together = clip.facing === 'partner';
-    const gap = (together ? 9 - step * 4 : 8) * scale;
     for (const [index, actor] of this.actors.entries()) {
+      const source = index === 0 ? left : right;
       const side = index === 0 ? -1 : 1;
-      const facing = together && !(kind === 'kiss_cheek' && index === 0)
-        ? index === 0 ? 'right' : 'left'
-        : 'down';
+      const facing = kind === 'kiss_cheek' && index === 0 && motion > 0.25 ? 'down' : source.facing;
       const lean = kind === 'lean_shoulder' && index === 1 ? -14 : together ? -side * 5 : 0;
       const key = this.rigKeys[index]!;
-      actor.setTexture(key, avatarIdleFrame(key, facing))
-        .setPosition(Math.round(x + side * gap), Math.round(y))
-        .setScale(scale).setAngle(lean * step).setDepth(depth + index * 0.01).setVisible(true);
+      const liveFrame = source.sprite.frame.name;
+      const frame = facing === source.facing && this.scene.textures.get(key).has(liveFrame)
+        ? liveFrame
+        : avatarIdleFrame(key, facing);
+      const stepIn = together ? -side * 3 * scale * motion : 0;
+      actor.setTexture(key, frame)
+        .setPosition(source.sprite.x + stepIn, source.sprite.y)
+        .setScale(source.sprite.scaleX, source.sprite.scaleY).setAngle(lean * motion)
+        .setFlipX(source.sprite.flipX).setAlpha(alpha).setDepth(depth + index * 0.01).setVisible(true);
     }
   }
 
@@ -149,6 +191,10 @@ export class CoupleBondingRenderer {
       this.hidden = null;
     }
     this.pair.setVisible(false);
+    this.active = null;
+    this.releaseStartedAt = null;
+    this.isAuthoredPose = false;
+    this.artworkAlpha = 0;
     for (const actor of this.actors) actor.setVisible(false);
     this.heart.setVisible(false);
   }
